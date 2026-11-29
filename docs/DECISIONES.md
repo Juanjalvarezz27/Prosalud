@@ -44,7 +44,7 @@ Registro vivo de decisiones técnicas, supuestos (`S1`–`S17`) y avance por fas
 
 ## 3. Estado actual de avance
 
-- **Fase actual:** Fase 2 completada (`2.1`–`2.7`); siguiente: **Fase 3 — Catálogo de productos (`3.1`)**.
+- **Fase actual:** Fase 3 completada (`3.1`–`3.9`); siguiente: **Fase 4 — Clientes (`4.1`)**.
 - **Avance verificado:**
   - Proyecto Next.js (`16.4.6`), TypeScript y Tailwind v4 base arrancan (`next dev`) y compilan (`next build`) sin errores.
   - Prisma `7.10.1` configurado (`prisma7.config.ts`, `prisma/schema.prisma`, `src/lib/prisma.ts`) y conectado contra PostgreSQL `18.7` en Neon; prueba de lectura/escritura/limpieza verificada (`leftover: null`).
@@ -56,7 +56,7 @@ Registro vivo de decisiones técnicas, supuestos (`S1`–`S17`) y avance por fas
   - [x] Fase 0 — Fundamentos y sistema de diseño (`0.1`–`0.8`)
   - [x] Fase 1 — Autenticación, usuarios y roles (`1.1`–`1.8`)
   - [x] Fase 2 — Tasa BCV (`2.1`–`2.7`)
-  - [ ] Fase 3 — Catálogo de productos (`3.1`–`3.9`)
+  - [x] Fase 3 — Catálogo de productos (`3.1`–`3.9`)
   - [ ] Fase 4 — Clientes (`4.1`–`4.6`)
   - [ ] Fase 5 — Cotizaciones (`5.1`–`5.9`)
   - [ ] Fase 6 — Notas de entrega (`6.1`–`6.6`)

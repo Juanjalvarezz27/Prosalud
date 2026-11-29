@@ -6,6 +6,7 @@ import {
   ProductsListSkeleton,
 } from "@/src/components/catalog/products-list";
 import { checkPagePermission } from "@/src/lib/auth/current-user";
+import { hasPermission } from "@/src/lib/auth/permissions";
 import { getBcvIndicatorData } from "@/src/lib/bcv/queries";
 import { listProductsPaginated } from "@/src/lib/catalog/queries";
 
@@ -46,7 +47,10 @@ async function AuthorizedProductsContent({ searchParams }: ProductosPageProps) {
       userName={user.name}
       userRole={userRole}
     >
-      <ProductsList initialData={initialData} />
+      <ProductsList
+        initialData={initialData}
+        canManage={hasPermission(user.role, "products:manage")}
+      />
     </AppShell>
   );
 }

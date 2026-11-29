@@ -28,6 +28,12 @@ export interface CategoryOption {
   isActive: boolean;
 }
 
+export interface CategoryManageItem extends CategoryOption {
+  productCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface ProductListResponse extends PaginatedResult<ProductListItem> {
   filters: {
     q: string;
@@ -36,6 +42,11 @@ export interface ProductListResponse extends PaginatedResult<ProductListItem> {
     status: string;
   };
   categories: CategoryOption[];
+}
+
+export interface ProductDetailItem extends ProductListItem {
+  categoryIsActive: boolean;
+  createdAt: string;
 }
 
 // Consulta paginada real en servidor para el catálogo de productos (3.2)
@@ -102,4 +113,74 @@ export async function listProductsPaginated(
     filters,
     categories,
   };
+}
+
+// Consulta de detalle de un producto por ID para vista y API (3.3)
+export async function getProductDetailById(
+  id: string
+): Promise<ProductDetailItem | null> {
+  const row = await prisma.product.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      description: true,
+      categoryId: true,
+      category: {
+        select: {
+          name: true,
+          isActive: true,
+        },
+      },
+      priceDivisas: true,
+      priceReferencial: true,
+      priceStatus: true,
+      isActive: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  });
+
+  if (!row) return null;
+
+  return {
+    id: row.id,
+    description: row.description,
+    categoryId: row.categoryId,
+    categoryName: row.category.name,
+    categoryIsActive: row.category.isActive,
+    priceDivisas: row.priceDivisas ? row.priceDivisas.toFixed(2) : null,
+    priceReferencial: row.priceReferencial
+      ? row.priceReferencial.toFixed(2)
+      : null,
+    priceStatus: row.priceStatus,
+    isActive: row.isActive,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+// Lista todas las categorías con su conteo de productos para gestión admin (3.4)
+export async function listCategoriesWithCounts(): Promise<CategoryManageItem[]> {
+  const rows = await prisma.category.findMany({
+    orderBy: [{ isActive: "desc" }, { name: "asc" }],
+    select: {
+      id: true,
+      name: true,
+      isActive: true,
+      createdAt: true,
+      updatedAt: true,
+      _count: {
+        select: { products: true },
+      },
+    },
+  });
+
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    isActive: row.isActive,
+    productCount: row._count.products,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  }));
 }

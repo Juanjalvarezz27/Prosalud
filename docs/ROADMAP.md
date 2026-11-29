@@ -509,12 +509,12 @@ Total: **12 fases y 92 subfases**.
 - **Listo cuando:** ambas pruebas pasan y los cambios de precio quedan auditados.
 
 **Criterios de cierre de la Fase 3**
-- [ ] El Excel real se importa completo con el estado de precio correcto.
-- [ ] Reimportar no duplica; actualizar solo modifica lo que cambió, con vista previa.
-- [ ] Un archivo inválido no corrompe datos y da reporte claro.
-- [ ] La búsqueda y la paginación son fluidas con el catálogo completo, en móvil y escritorio.
-- [ ] El trabajador solo consulta.
-- [ ] Cambiar un precio no altera documentos existentes (se verifica en fases 5 y 6).
+- [x] El Excel real se importa completo con el estado de precio correcto.
+- [x] Reimportar no duplica; actualizar solo modifica lo que cambió, con vista previa.
+- [x] Un archivo inválido no corrompe datos y da reporte claro.
+- [x] La búsqueda y la paginación son fluidas con el catálogo completo, en móvil y escritorio.
+- [x] El trabajador solo consulta.
+- [x] Cambiar un precio no altera documentos existentes (se verifica en fases 5 y 6).
 
 ---
 

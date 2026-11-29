@@ -2,12 +2,23 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Eye, Package, Search } from "lucide-react";
+import { useRouter } from "next/navigation";
+import {
+  Eye,
+  FileSpreadsheet,
+  Package,
+  Pencil,
+  Plus,
+  Power,
+  Search,
+  Tag,
+} from "lucide-react";
 import {
   Badge,
   Button,
   Card,
   DataTable,
+  IconActionButton,
   Input,
   Pagination,
   Select,
@@ -18,6 +29,7 @@ import {
 import { useUrlSearchFilters } from "@/src/hooks/use-url-filters";
 import { formatUsd } from "@/src/lib/format";
 import { parseCents } from "@/src/lib/money";
+import { notify } from "@/src/lib/notify";
 import {
   getPriceStatusLabel,
   getPriceStatusVariant,
@@ -27,9 +39,11 @@ import type {
   ProductListItem,
   ProductListResponse,
 } from "@/src/lib/catalog/queries";
+import { ProductFormModal } from "./product-form-modal";
 
 export interface ProductsListProps {
   initialData: ProductListResponse;
+  canManage?: boolean;
 }
 
 function formatOptionalUsd(value: string | null): string {
@@ -114,6 +128,52 @@ const PRODUCT_COLUMNS: Array<DataTableColumn<ProductListItem>> = [
   },
 ];
 
+function buildProductColumns(params: {
+  canManage: boolean;
+  onEdit: (row: ProductListItem) => void;
+  onToggleStatus: (row: ProductListItem) => void;
+}): Array<DataTableColumn<ProductListItem>> {
+  const base = PRODUCT_COLUMNS.slice(0, -1);
+  return [
+    ...base,
+    {
+      key: "actions",
+      header: params.canManage ? "Acciones" : "",
+      align: "right",
+      render: (row) => (
+        <div className="inline-flex items-center justify-end gap-1.5">
+          <Link
+            href={`/productos/${row.id}`}
+            aria-label={`Ver detalle de ${row.description}`}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--ps-text-secondary)] transition hover:bg-[var(--ps-surface-subtle)] hover:text-[var(--ps-text)]"
+          >
+            <Eye className="h-4 w-4" aria-hidden="true" />
+          </Link>
+          {params.canManage ? (
+            <>
+              <IconActionButton
+                label="Editar producto"
+                onClick={() => params.onEdit(row)}
+              >
+                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+              </IconActionButton>
+              <IconActionButton
+                label={
+                  row.isActive ? "Desactivar producto" : "Reactivar producto"
+                }
+                variant={row.isActive ? "danger" : "outline"}
+                onClick={() => params.onToggleStatus(row)}
+              >
+                <Power className="h-3.5 w-3.5" aria-hidden="true" />
+              </IconActionButton>
+            </>
+          ) : null}
+        </div>
+      ),
+    },
+  ];
+}
+
 export function ProductsListSkeleton() {
   return (
     <Card layer={1} padding="lg" className="space-y-4">
@@ -137,9 +197,56 @@ export function ProductsListSkeleton() {
 }
 
 // Listado paginado en servidor con búsqueda instantánea y tarjetas en móvil (3.2)
-export function ProductsList({ initialData }: ProductsListProps) {
+export function ProductsList({
+  initialData,
+  canManage = false,
+}: ProductsListProps) {
+  const router = useRouter();
   const { query, setQuery, isPending, applyFilter } = useUrlSearchFilters(
     initialData.filters.q
+  );
+  const [modalOpen, setModalOpen] = React.useState(false);
+  const [editingProduct, setEditingProduct] =
+    React.useState<ProductListItem | null>(null);
+
+  const handleToggleStatus = React.useCallback(
+    async (row: ProductListItem) => {
+      const nextActive = !row.isActive;
+      try {
+        const res = await fetch(`/api/products/${row.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "toggle_status", isActive: nextActive }),
+        });
+        const data = (await res.json()) as { error?: string };
+        if (!res.ok) {
+          notify.error(data.error ?? "No se pudo cambiar el estado.");
+          return;
+        }
+        notify.success(
+          nextActive ? "Producto reactivado" : "Producto desactivado"
+        );
+        router.refresh();
+      } catch {
+        notify.error("Error de conexión al actualizar el producto.");
+      }
+    },
+    [router]
+  );
+
+  const columns = React.useMemo(
+    () =>
+      buildProductColumns({
+        canManage,
+        onEdit: (row) => {
+          setEditingProduct(row);
+          setModalOpen(true);
+        },
+        onToggleStatus: (row) => {
+          void handleToggleStatus(row);
+        },
+      }),
+    [canManage, handleToggleStatus]
   );
 
   const handleResetFilters = () => {
@@ -171,7 +278,36 @@ export function ProductsList({ initialData }: ProductsListProps) {
   );
 
   return (
-    <Card layer={1} padding="lg" className="space-y-4">
+    <div className="space-y-4">
+      {canManage ? (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Link
+            href="/productos/importar"
+            className="ps-pressable inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[var(--ps-border)] bg-white px-4 text-xs font-semibold text-[var(--ps-text)] shadow-xs transition hover:bg-[var(--ps-surface-subtle)]"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
+            Importar Excel
+          </Link>
+          <Link
+            href="/productos/categorias"
+            className="ps-pressable inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[var(--ps-border)] bg-white px-4 text-xs font-semibold text-[var(--ps-text)] shadow-xs transition hover:bg-[var(--ps-surface-subtle)]"
+          >
+            <Tag className="h-3.5 w-3.5" aria-hidden="true" />
+            Gestionar categorías
+          </Link>
+          <Button
+            size="sm"
+            onClick={() => {
+              setEditingProduct(null);
+              setModalOpen(true);
+            }}
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Nuevo producto
+          </Button>
+        </div>
+      ) : null}
+      <Card layer={1} padding="lg" className="space-y-4">
       <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
         <div className="md:col-span-5">
           <Input
@@ -228,7 +364,7 @@ export function ProductsList({ initialData }: ProductsListProps) {
       ) : (
         <DataTable
           data={initialData.items}
-          columns={PRODUCT_COLUMNS}
+          columns={columns}
           keyExtractor={(row) => row.id}
           emptyTitle="Sin productos para mostrar"
           emptyDescription={
@@ -237,49 +373,79 @@ export function ProductsList({ initialData }: ProductsListProps) {
               : "Aún no hay productos registrados en el catálogo."
           }
           renderMobileCard={(row) => (
-            <Link
-              href={`/productos/${row.id}`}
-              className="ps-pressable block rounded-[var(--ps-radius-md)] border border-[var(--ps-border)] bg-white p-3.5 transition hover:border-[var(--ps-accent)]"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-[var(--ps-text)]">
-                    {row.description}
-                  </p>
-                  <p className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--ps-text-secondary)]">
-                    <Package className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{row.categoryName}</span>
-                    {!row.isActive ? <span>· Inactivo</span> : null}
-                  </p>
+            <div className="rounded-[var(--ps-radius-md)] border border-[var(--ps-border)] bg-white p-3.5">
+              <Link href={`/productos/${row.id}`} className="block">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-[var(--ps-text)]">
+                      {row.description}
+                    </p>
+                    <p className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--ps-text-secondary)]">
+                      <Package className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{row.categoryName}</span>
+                      {!row.isActive ? <span>· Inactivo</span> : null}
+                    </p>
+                  </div>
+                  <Badge variant={getPriceStatusVariant(row.priceStatus)}>
+                    {getPriceStatusLabel(row.priceStatus)}
+                  </Badge>
                 </div>
-                <Badge variant={getPriceStatusVariant(row.priceStatus)}>
-                  {getPriceStatusLabel(row.priceStatus)}
-                </Badge>
-              </div>
-              <div className="mt-3 grid grid-cols-2 gap-2 border-t border-[var(--ps-border)] pt-2.5 text-xs">
-                <div>
-                  <span className="block text-[var(--ps-text-secondary)]">
-                    PVP Divisas
-                  </span>
-                  <span className="ps-tabular font-semibold text-[var(--ps-text)]">
-                    {formatOptionalUsd(row.priceDivisas)}
-                  </span>
+                <div className="mt-3 grid grid-cols-2 gap-2 border-t border-[var(--ps-border)] pt-2.5 text-xs">
+                  <div>
+                    <span className="block text-[var(--ps-text-secondary)]">
+                      PVP Divisas
+                    </span>
+                    <span className="ps-tabular font-semibold text-[var(--ps-text)]">
+                      {formatOptionalUsd(row.priceDivisas)}
+                    </span>
+                  </div>
+                  <div className="text-right">
+                    <span className="block text-[var(--ps-text-secondary)]">
+                      PVP Referencial
+                    </span>
+                    <span className="ps-tabular font-semibold text-[var(--ps-text)]">
+                      {formatOptionalUsd(row.priceReferencial)}
+                    </span>
+                  </div>
                 </div>
-                <div className="text-right">
-                  <span className="block text-[var(--ps-text-secondary)]">
-                    PVP Referencial
-                  </span>
-                  <span className="ps-tabular font-semibold text-[var(--ps-text)]">
-                    {formatOptionalUsd(row.priceReferencial)}
-                  </span>
+              </Link>
+              {canManage ? (
+                <div className="mt-3 flex items-center justify-end gap-2 border-t border-[var(--ps-border)] pt-2.5">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setEditingProduct(row);
+                      setModalOpen(true);
+                    }}
+                  >
+                    Editar
+                  </Button>
+                  <Button
+                    variant={row.isActive ? "danger" : "outline"}
+                    size="sm"
+                    onClick={() => void handleToggleStatus(row)}
+                  >
+                    {row.isActive ? "Desactivar" : "Reactivar"}
+                  </Button>
                 </div>
-              </div>
-            </Link>
+              ) : null}
+            </div>
           )}
         />
       )}
 
       <Pagination pagination={initialData.pagination} itemLabel="productos" />
     </Card>
+    {canManage ? (
+      <ProductFormModal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        categories={initialData.categories}
+        product={editingProduct}
+        onSaved={() => router.refresh()}
+      />
+    ) : null}
+    </div>
   );
 }
