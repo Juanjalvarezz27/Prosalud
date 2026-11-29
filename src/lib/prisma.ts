@@ -8,10 +8,16 @@ const globalForPrisma = globalThis as unknown as {
 
 // Inicializa PrismaClient con el adaptador oficial de PostgreSQL
 function createPrismaClient() {
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) {
+  const rawUrl = process.env.DATABASE_URL;
+  if (!rawUrl) {
     throw new Error("DATABASE_URL no está definida en las variables de entorno.");
   }
+
+  // Evita el warning de pg v8 sobre sslmode=require manteniendo verificación completa
+  const connectionString =
+    rawUrl.includes("sslmode=require") && !rawUrl.includes("uselibpqcompat=")
+      ? rawUrl.replace("sslmode=require", "sslmode=verify-full")
+      : rawUrl;
 
   const adapter = new PrismaPg({ connectionString });
   return new PrismaClient({ adapter });

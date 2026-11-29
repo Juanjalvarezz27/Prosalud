@@ -1,49 +1,59 @@
 import * as React from "react";
 import { AppShell } from "@/src/components/layout/app-shell";
 import { AccessDenied } from "@/src/components/auth/access-denied";
-import { Card, CardDescription, CardHeader, CardTitle, SkeletonTable } from "@/src/components/ui";
+import { UsersList, UsersListSkeleton } from "@/src/components/users/users-list";
 import { checkPagePermission } from "@/src/lib/auth/current-user";
+import { listUsersPaginated } from "@/src/lib/users/queries";
 
-async function AuthorizedUsersPage() {
+interface UsersPageProps {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+async function AuthorizedUsersContent({ searchParams }: UsersPageProps) {
   const { user, allowed, deniedMessage } = await checkPagePermission(
     "/usuarios",
     "users:manage"
   );
 
+  if (!allowed) {
+    return (
+      <AppShell
+        title="Usuarios y Roles"
+        subtitle="Administración de accesos del sistema (R12)"
+        userName={user.name}
+        userRole={user.role === "ADMIN" ? "admin" : "trabajador"}
+      >
+        <AccessDenied message={deniedMessage} />
+      </AppShell>
+    );
+  }
+
+  const resolvedParams = await searchParams;
+  const initialData = await listUsersPaginated(resolvedParams);
+
   return (
     <AppShell
       title="Usuarios y Roles"
-      subtitle="Administración de accesos del sistema (R12)"
+      subtitle="Administra las cuentas y permisos del equipo"
       userName={user.name}
-      userRole={user.role === "ADMIN" ? "admin" : "trabajador"}
+      userRole="admin"
     >
-      {!allowed ? (
-        <AccessDenied message={deniedMessage} />
-      ) : (
-        <Card layer={1} padding="lg">
-          <CardHeader>
-            <CardTitle>Gestión de usuarios habilitada para administrador</CardTitle>
-            <CardDescription>
-              El control de permisos ya está activo en el servidor. En las siguientes subfases (1.6 y 1.7) verás aquí el listado paginado y la creación/edición de usuarios.
-            </CardDescription>
-          </CardHeader>
-        </Card>
-      )}
+      <UsersList initialData={initialData} currentUserId={user.id} />
     </AppShell>
   );
 }
 
-// Ruta protegida por rol ADMIN en servidor (1.5)
-export default function UsuariosPage() {
+// Listado paginado de usuarios protegido por rol ADMIN en servidor (1.6)
+export default function UsuariosPage({ searchParams }: UsersPageProps) {
   return (
     <React.Suspense
       fallback={
         <div className="ps-canvas min-h-screen w-full p-4 sm:p-6">
-          <SkeletonTable rows={4} columns={4} />
+          <UsersListSkeleton />
         </div>
       }
     >
-      <AuthorizedUsersPage />
+      <AuthorizedUsersContent searchParams={searchParams} />
     </React.Suspense>
   );
 }

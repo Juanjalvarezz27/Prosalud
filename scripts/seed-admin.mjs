@@ -15,10 +15,14 @@ function generateId() {
 }
 
 async function main() {
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) {
+  const rawUrl = process.env.DATABASE_URL;
+  if (!rawUrl) {
     throw new Error("DATABASE_URL no está definida en .env");
   }
+  const connectionString =
+    rawUrl.includes("sslmode=require") && !rawUrl.includes("uselibpqcompat=")
+      ? rawUrl.replace("sslmode=require", "sslmode=verify-full")
+      : rawUrl;
 
   const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
   const password = process.env.ADMIN_PASSWORD;
