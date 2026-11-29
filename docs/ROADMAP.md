@@ -261,6 +261,13 @@ Estos cálculos deben cumplirse al centavo y servir como pruebas de aceptación.
 
 ### 5.6 Convenciones de interfaz obligatorias
 
+**Tarjetas de listados y acceso al detalle**
+- Los listados presentados como tarjetas (como productos y clientes) deben permitir abrir el detalle haciendo clic o tocando cualquier zona libre de la tarjeta.
+- La tarjeta debe comunicar que es interactiva con cursor de mano en escritorio, un estado hover sutil y foco visible al navegar con teclado; en móvil, la interacción no debe depender del hover.
+- Las acciones secundarias (ver ficha, editar u otras) permanecen visibles y operan de forma independiente, sin activar el clic de la tarjeta.
+- En las tarjetas de productos, el estado del precio se ubica a la izquierda de las acciones del pie de tarjeta.
+- Aplicar este patrón a nuevas vistas basadas en tarjetas y mantenerlo coherente entre módulos.
+
 **Tipografía — Poppins**
 - Poppins es la fuente principal de todo el sistema (y de los PDF cuando sea posible).
 - Se **mezclan pesos** para crear jerarquía: **Bold/SemiBold** para títulos y cifras destacadas, **Medium** para subtítulos, etiquetas y botones, **Regular** para el cuerpo de texto; un peso ligero solo para textos secundarios si aporta.

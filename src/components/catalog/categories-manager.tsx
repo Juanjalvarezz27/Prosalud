@@ -2,22 +2,18 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Pencil, Plus, Power, Search, Tag } from "lucide-react";
+import { Eye, Pencil, Plus, Power, Search, Tag } from "lucide-react";
 import {
   Badge,
   Button,
-  Card,
   ConfirmDialog,
-  DataTable,
   EmptyState,
   IconActionButton,
   Input,
   Modal,
   Pagination,
   Skeleton,
-  SkeletonField,
   SkeletonTable,
-  type DataTableColumn,
 } from "@/src/components/ui";
 import { useUrlSearchFilters } from "@/src/hooks/use-url-filters";
 import { ProductDetailModal } from "./product-detail-modal";
@@ -26,7 +22,7 @@ import {
   getPriceStatusLabel,
   getPriceStatusVariant,
 } from "@/src/lib/catalog/labels";
-import { formatUsd } from "@/src/lib/format";
+import { formatNumberVe, formatUsd } from "@/src/lib/format";
 import { parseCents } from "@/src/lib/money";
 import { notify } from "@/src/lib/notify";
 import type {
@@ -42,74 +38,6 @@ function formatOptionalUsd(value: string | null): string {
   return formatUsd(parseCents(value));
 }
 
-function buildCategoryProductColumns(
-  onViewProduct: (productId: string) => void,
-  onEditProduct: (product: ProductListItem) => void
-): Array<DataTableColumn<ProductListItem>> {
-  return [
-    {
-      key: "description",
-      header: "Producto",
-      render: (row) => (
-        <div className="flex flex-col gap-0.5">
-          <button
-            type="button"
-            onClick={() => onViewProduct(row.id)}
-            className="cursor-pointer text-left font-medium text-[var(--ps-text)] hover:text-[var(--ps-accent)] hover:underline"
-          >
-            {row.description}
-          </button>
-          {!row.isActive ? (
-            <span className="text-xs text-[var(--ps-text-secondary)]">
-              Inactivo
-            </span>
-          ) : null}
-        </div>
-      ),
-    },
-    {
-      key: "priceDivisas",
-      header: "PVP Divisas",
-      align: "right",
-      cellClassName:
-        "ps-tabular whitespace-nowrap font-medium text-[var(--ps-text)]",
-      render: (row) => formatOptionalUsd(row.priceDivisas),
-    },
-    {
-      key: "priceReferencial",
-      header: "PVP Referencial",
-      align: "right",
-      cellClassName:
-        "ps-tabular whitespace-nowrap font-medium text-[var(--ps-text)]",
-      render: (row) => formatOptionalUsd(row.priceReferencial),
-    },
-    {
-      key: "priceStatus",
-      header: "Estado de precios",
-      render: (row) => (
-        <Badge variant={getPriceStatusVariant(row.priceStatus)}>
-          {getPriceStatusLabel(row.priceStatus)}
-        </Badge>
-      ),
-    },
-    {
-      key: "actions",
-      header: "Acciones",
-      align: "right",
-      render: (row) => (
-        <div className="inline-flex justify-end">
-          <IconActionButton
-            label="Editar producto"
-            onClick={() => onEditProduct(row)}
-          >
-            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-          </IconActionButton>
-        </div>
-      ),
-    },
-  ];
-}
-
 export interface CategoriesManagerProps {
   initialCategories: CategoryManageItem[];
   initialSearch?: string;
@@ -117,14 +45,32 @@ export interface CategoriesManagerProps {
 
 export function CategoriesManagerSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Cargando categorías" className="space-y-4">
-      <Card layer={1} padding="lg" className="space-y-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <SkeletonField className="w-full max-w-md" labelClassName="w-28" />
+    <div aria-busy="true" aria-label="Cargando categorías" className="space-y-5">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <Skeleton className="h-12 w-52" />
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Skeleton className="h-11 w-full sm:w-72" />
           <Skeleton rounded="full" className="h-10 w-full sm:w-40" />
         </div>
-        <SkeletonTable rows={6} columns={4} variant="category" />
-      </Card>
+      </div>
+      <div className="grid gap-3 md:grid-cols-2">
+        {Array.from({ length: 6 }, (_, index) => (
+          <div
+            key={index}
+            className="rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-4 shadow-xs"
+          >
+            <div className="flex items-center gap-3">
+              <Skeleton rounded="lg" className="h-10 w-10 shrink-0" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <Skeleton className="h-4 w-3/4" />
+                <Skeleton className="h-3 w-1/2" />
+              </div>
+              <Skeleton rounded="full" className="h-8 w-16 shrink-0" />
+            </div>
+            <Skeleton className="mt-4 h-3 w-1/3" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -400,149 +346,145 @@ export function CategoriesManager({
     void handleToggleStatus(category);
   };
 
-  const columns: Array<DataTableColumn<CategoryManageItem>> = [
-    {
-      key: "name",
-      header: "Categoría",
-      cellClassName: "font-medium text-[var(--ps-text)]",
-      render: (row) => (
-        <button
-          type="button"
-          onClick={() => openCategoryDetails(row)}
-          aria-label={`Ver productos de ${row.name}`}
-          className="cursor-pointer text-left font-medium text-[var(--ps-text)] hover:text-[var(--ps-accent)] hover:underline"
-        >
-          {row.name}
-        </button>
-      ),
-    },
-    {
-      key: "productCount",
-      header: "Productos",
-      align: "right",
-      cellClassName: "ps-tabular text-sm text-[var(--ps-text-secondary)]",
-      render: (row) => row.productCount,
-    },
-    {
-      key: "isActive",
-      header: "Estado",
-      render: (row) => (
-        <Badge variant={row.isActive ? "success" : "danger"}>
-          {row.isActive ? "Activa" : "Inactiva"}
-        </Badge>
-      ),
-    },
-    {
-      key: "actions",
-      header: "Acciones",
-      align: "right",
-      render: (row) => (
-        <div className="inline-flex items-center justify-end gap-1.5">
-          <IconActionButton
-            label="Editar categoría"
-            onClick={() => openEditModal(row)}
-          >
-            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-          </IconActionButton>
-          <IconActionButton
-            label={row.isActive ? "Desactivar categoría" : "Reactivar categoría"}
-            variant={row.isActive ? "danger" : "outline"}
-            onClick={() => handleRequestToggleStatus(row)}
-          >
-            <Power className="h-3.5 w-3.5" aria-hidden="true" />
-          </IconActionButton>
-        </div>
-      ),
-    },
-  ];
-
-  const categoryProductColumns = React.useMemo(
-    () =>
-      buildCategoryProductColumns(
-        (productId) => setDetailProductId(productId),
-        (product) => {
-          setEditingProduct(product);
-          setProductFormOpen(true);
-        }
-      ),
-    []
-  );
-
   const closeProductForm = () => {
     setProductFormOpen(false);
     setEditingProduct(null);
   };
 
   return (
-    <div className="space-y-4">
-      <Card layer={1} padding="lg" className="space-y-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div className="w-full max-w-md">
+    <div className="space-y-5">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <span className="flex h-12 min-w-12 items-center justify-center rounded-2xl bg-[var(--ps-teal-soft)] px-2 text-lg font-bold tabular-nums text-[var(--ps-teal-700)]">
+            {formatNumberVe(filtered.length, 0)}
+          </span>
+          <p className="text-sm font-semibold text-[var(--ps-text)]">
+            {filtered.length === 1
+              ? "categoría encontrada"
+              : "categorías encontradas"}
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="w-full sm:w-72">
             <Input
-              label="Buscar categoría"
+              aria-label="Buscar categorías por nombre"
               placeholder="Filtrar por nombre…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               leftIcon={<Search className="h-4 w-4" />}
+              surface="white"
             />
           </div>
-          <Button className="w-full sm:w-auto" onClick={openCreateModal}>
+          <Button className="w-full shrink-0 sm:w-auto" onClick={openCreateModal}>
             <Plus className="h-4 w-4" aria-hidden="true" />
             Nueva categoría
           </Button>
         </div>
+      </div>
 
-        <DataTable
-          data={filtered}
-          columns={columns}
-          keyExtractor={(row) => row.id}
-          onRowClick={openCategoryDetails}
-          rowActionLabel={(row) => `Ver productos de ${row.name}`}
-          emptyTitle="Sin categorías registradas"
-          emptyDescription="Crea la primera categoría para organizar el catálogo de productos."
-          renderMobileCard={(row) => (
-            <div className="rounded-[var(--ps-radius-md)] border border-[var(--ps-border)] bg-white p-3.5">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="flex items-center gap-1.5 text-sm font-semibold text-[var(--ps-text)]">
-                    <Tag className="h-3.5 w-3.5 text-[var(--ps-text-secondary)]" />
-                    <button
-                      type="button"
-                      onClick={() => openCategoryDetails(row)}
-                      className="cursor-pointer text-left hover:text-[var(--ps-accent)] hover:underline"
-                    >
-                      {row.name}
-                    </button>
-                  </p>
-                  <p className="mt-1 text-xs text-[var(--ps-text-secondary)] ps-tabular">
-                    {row.productCount} producto
-                    {row.productCount === 1 ? "" : "s"}
-                  </p>
-                </div>
-                <Badge variant={row.isActive ? "success" : "danger"}>
-                  {row.isActive ? "Activa" : "Inactiva"}
-                </Badge>
-              </div>
-              <div className="mt-3 flex items-center justify-end gap-2 border-t border-[var(--ps-border)] pt-2.5">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => openEditModal(row)}
-                >
-                  Editar
-                </Button>
-                <Button
-                  variant={row.isActive ? "danger" : "outline"}
-                  size="sm"
-                  onClick={() => handleRequestToggleStatus(row)}
-                >
-                  {row.isActive ? "Desactivar" : "Reactivar"}
-                </Button>
-              </div>
-            </div>
-          )}
+      {filtered.length === 0 ? (
+        <EmptyState
+          title={search ? "No se encontraron categorías" : "Sin categorías registradas"}
+          description={
+            search
+              ? "Prueba con otro nombre."
+              : "Crea la primera categoría para organizar el catálogo de productos."
+          }
+          action={
+            !search ? (
+              <Button onClick={openCreateModal}>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Nueva categoría
+              </Button>
+            ) : undefined
+          }
         />
-      </Card>
+      ) : (
+        <div className="grid gap-3 md:grid-cols-2">
+          {filtered.map((category) => (
+            <article
+              key={category.id}
+              className="relative cursor-pointer rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-4 shadow-xs transition hover:-translate-y-0.5 hover:border-[var(--ps-green-border)] hover:shadow-md"
+            >
+              <button
+                type="button"
+                aria-label={`Ver productos de ${category.name}`}
+                aria-haspopup="dialog"
+                onClick={() => openCategoryDetails(category)}
+                className="absolute inset-0 z-0 cursor-pointer rounded-[var(--ps-radius-lg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ps-green-700)]"
+              >
+                <span className="sr-only">
+                  Ver productos de {category.name}
+                </span>
+              </button>
+
+              <div className="pointer-events-none relative z-10">
+                <div className="flex items-start gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)] text-[var(--ps-green-800)]">
+                    <Tag className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+                    <p className="line-clamp-2 min-w-0 flex-1 text-sm font-semibold leading-5 text-[var(--ps-text)]">
+                      {category.name}
+                    </p>
+                    <Badge
+                      className="shrink-0"
+                      variant={category.isActive ? "success" : "danger"}
+                    >
+                      {category.isActive ? "Activa" : "Inactiva"}
+                    </Badge>
+                  </div>
+                </div>
+
+                <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--ps-border)] pt-3">
+                  <p className="text-xs text-[var(--ps-text-secondary)]">
+                    <span className="font-semibold tabular-nums text-[var(--ps-text)]">
+                      {formatNumberVe(category.productCount, 0)}
+                    </span>{" "}
+                    producto{category.productCount === 1 ? "" : "s"}
+                  </p>
+
+                  <div className="flex shrink-0 items-center gap-1">
+                    <IconActionButton
+                      label={`Abrir ficha de ${category.name}`}
+                      tooltipLabel="Ver ficha"
+                      tooltipPosition="top"
+                      className="pointer-events-auto"
+                      onClick={() => openCategoryDetails(category)}
+                    >
+                      <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                    </IconActionButton>
+                    <IconActionButton
+                      label={`Editar categoría ${category.name}`}
+                      tooltipLabel="Editar"
+                      tooltipPosition="top"
+                      className="pointer-events-auto"
+                      onClick={() => openEditModal(category)}
+                    >
+                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                    </IconActionButton>
+                    <IconActionButton
+                      label={
+                        category.isActive
+                          ? `Desactivar categoría ${category.name}`
+                          : `Reactivar categoría ${category.name}`
+                      }
+                      tooltipLabel={category.isActive ? "Desactivar" : "Reactivar"}
+                      tooltipPosition="left"
+                      variant={category.isActive ? "danger" : "outline"}
+                      className="pointer-events-auto"
+                      onClick={() => handleRequestToggleStatus(category)}
+                    >
+                      <Power className="h-3.5 w-3.5" aria-hidden="true" />
+                    </IconActionButton>
+                  </div>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
 
       <Modal
         open={modalOpen}
@@ -583,7 +525,7 @@ export function CategoriesManager({
       </Modal>
 
       <Modal
-        open={Boolean(detailCategory)}
+        open={Boolean(detailCategory) && !detailProductId && !productFormOpen}
         onClose={() => {
           if (!productFormOpen && !detailProductId) closeCategoryDetails();
         }}
@@ -598,7 +540,7 @@ export function CategoriesManager({
             : undefined
         }
         titleIcon={<Tag className="h-5 w-5" aria-hidden="true" />}
-        size="2xl"
+        size="wide"
       >
         <div className="mb-3 flex justify-end">
           <Button
@@ -641,12 +583,71 @@ export function CategoriesManager({
           </div>
         ) : detailProducts?.items.length ? (
           <>
-            <DataTable
-              data={detailProducts.items}
-              columns={categoryProductColumns}
-              keyExtractor={(row) => row.id}
-              comfortableRows
-            />
+            <div className="grid gap-3 md:grid-cols-2">
+              {detailProducts.items.map((product) => (
+                <article
+                  key={product.id}
+                  className="relative cursor-pointer rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-4 shadow-xs transition hover:-translate-y-0.5 hover:border-[var(--ps-green-border)] hover:shadow-md"
+                  onClick={(event) => {
+                    if ((event.target as Element).closest("button")) return;
+                    setDetailProductId(product.id);
+                  }}
+                >
+                  <div className="flex items-start gap-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)] text-[var(--ps-green-800)]">
+                      <Tag className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="line-clamp-2 text-sm font-semibold leading-5 text-[var(--ps-text)]">
+                        {product.description}
+                      </p>
+                      {!product.isActive ? (
+                        <p className="mt-1 text-xs text-[var(--ps-text-secondary)]">
+                          Inactivo
+                        </p>
+                      ) : null}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <Badge variant={getPriceStatusVariant(product.priceStatus)}>
+                        {getPriceStatusLabel(product.priceStatus)}
+                      </Badge>
+                      <IconActionButton
+                        label={`Editar producto ${product.description}`}
+                        tooltipLabel="Editar"
+                        tooltipPosition="top"
+                        className="pointer-events-auto"
+                        onClick={() => {
+                          setEditingProduct(product);
+                          setProductFormOpen(true);
+                        }}
+                      >
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                      </IconActionButton>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-2 gap-3 border-t border-[var(--ps-border)] pt-3">
+                    <div>
+                      <p className="text-xs text-[var(--ps-text-secondary)]">
+                        PVP Divisas
+                      </p>
+                      <p className="mt-0.5 ps-tabular text-sm font-semibold text-[var(--ps-text)]">
+                        {formatOptionalUsd(product.priceDivisas)}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-xs text-[var(--ps-text-secondary)]">
+                        PVP Referencial
+                      </p>
+                      <p className="mt-0.5 ps-tabular text-sm font-semibold text-[var(--ps-text)]">
+                        {formatOptionalUsd(product.priceReferencial)}
+                      </p>
+                    </div>
+                  </div>
+
+                </article>
+              ))}
+            </div>
             <Pagination
               pagination={detailProducts.pagination}
               onPageChange={(page) => {

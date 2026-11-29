@@ -15,6 +15,7 @@ Registro vivo de decisiones técnicas, supuestos (`S1`–`S17`) y avance por fas
 | **D5** | Despliegue en Vercel al final | Todo el desarrollo (Fases 0–10) corre en local; el despliegue a Vercel pasa a `11.4`. | Se eliminó `0.3 Despliegue de prueba` de Fase 0 (verificando `next build` en local) y se movió el despliegue antes de cargar datos reales en Fase 11. |
 | **D6** | Estilo visual Apple aprobado (`0.3`) | Ancho completo fluido con sidebar flotante (Capa 3), fondo `.ps-canvas`, capas `.ps-inset` y `.ps-layer-1/2/3` con vidrio esmerilado, `.ps-pressable`, Poppins (`tabular-nums`) y sin dark mode. | Definido en `src/app/globals.css` y `src/app/layout.tsx`; no usar contenedores estrechos centrados (`max-w-*`) en vistas principales (solo `max-w-prose` en párrafos largos). Todas las pantallas futuras deben consumir los tokens `.ps-*` y `src/components/ui/` (`0.4`). |
 | **D7** | Navbar móvil superior con menú hamburguesa (`0.6`) | En móvil y tablet se usa barra superior sticky con botón hamburguesa y drawer lateral (`.ps-layer-modal`), en lugar de barra de navegación inferior fija. | Evita colisiones con hojas inferiores de totales (como al armar cotizaciones en B.3) y aprovecha mejor el espacio vertical en pantallas pequeñas. |
+| **D8** | Tarjetas interactivas en listados | En listados con tarjetas, la tarjeta completa abre el detalle; cursor de mano y hover sutil indican interacción en escritorio, con foco visible para teclado. Las acciones secundarias no activan la tarjeta. | Aplicar primero a productos y clientes y conservar el mismo patrón en futuras vistas de tarjetas. En productos, la insignia de estado de precio va a la izquierda de las acciones. |
 
 ---
 
@@ -57,7 +58,7 @@ Registro vivo de decisiones técnicas, supuestos (`S1`–`S17`) y avance por fas
   - [x] Fase 1 — Autenticación, usuarios y roles (`1.1`–`1.8`)
   - [x] Fase 2 — Tasa BCV (`2.1`–`2.7`)
   - [x] Fase 3 — Catálogo de productos (`3.1`–`3.9`)
-  - [ ] Fase 4 — Clientes (`4.1`–`4.6`)
+  - [x] Fase 4 — Clientes (`4.1`–`4.6`)
   - [ ] Fase 5 — Cotizaciones (`5.1`–`5.9`)
   - [ ] Fase 6 — Notas de entrega (`6.1`–`6.6`)
   - [ ] Fase 7 — Pagos, crédito y cuentas por cobrar (`7.1`–`7.10`)

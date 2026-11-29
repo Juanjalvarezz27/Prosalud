@@ -10,10 +10,10 @@ import { ProductFormModal } from "@/src/components/catalog/product-form-modal";
 import { ProductImportClient } from "@/src/components/catalog/product-import-client";
 import { Button, Modal } from "@/src/components/ui";
 import type { BcvIndicatorData } from "@/src/lib/bcv/labels";
-import type { ProductCategoryGroupsResponse } from "@/src/lib/catalog/queries";
+import type { ProductListResponse } from "@/src/lib/catalog/queries";
 
 interface ProductsPageClientProps {
-  initialData: ProductCategoryGroupsResponse;
+  initialData: ProductListResponse;
   canManage: boolean;
   bcvIndicator?: BcvIndicatorData;
   userName: string;
@@ -59,6 +59,7 @@ export function ProductsPageClient({
         size="sm"
         className="w-full sm:w-auto"
         onClick={() => setNewProductOpen(true)}
+        data-action="new-product"
       >
         <Plus className="h-4 w-4" aria-hidden="true" />
         Nuevo producto

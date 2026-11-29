@@ -15,7 +15,7 @@ export interface ModalProps {
   titleIcon?: React.ReactNode;
   children: React.ReactNode;
   footer?: React.ReactNode;
-  size?: "sm" | "md" | "lg" | "xl" | "2xl";
+  size?: "sm" | "md" | "lg" | "xl" | "2xl" | "wide";
 }
 
 const MODAL_SIZES = {
@@ -24,6 +24,7 @@ const MODAL_SIZES = {
   lg: "max-w-2xl",
   xl: "max-w-4xl",
   "2xl": "max-w-5xl",
+  wide: "max-w-[1280px]",
 };
 
 // Modal flotante centrado (Capa 3) con cierre por Escape y clic externo
@@ -58,7 +59,7 @@ export function Modal({
     >
       <div
         className={cn(
-          "ps-layer-modal max-h-[90dvh] w-full overflow-hidden rounded-[var(--ps-radius-xl)] bg-white/95 backdrop-blur-xl",
+          "ps-layer-modal ps-route-enter max-h-[90dvh] w-full overflow-hidden rounded-[var(--ps-radius-xl)] bg-white/95 backdrop-blur-xl",
           MODAL_SIZES[size]
         )}
         onClick={(e) => e.stopPropagation()}

@@ -25,7 +25,11 @@ function createPrismaClient() {
 
 const cachedPrisma = globalForPrisma.prisma;
 // Si PrismaClient fue regenerado tras HMR, descarta la instancia previa desactualizada
-const isStaleClient = cachedPrisma !== undefined && !(cachedPrisma instanceof PrismaClient);
+const isStaleClient =
+  cachedPrisma !== undefined &&
+  (!(cachedPrisma instanceof PrismaClient) ||
+    typeof (cachedPrisma as unknown as { client?: { findUnique?: unknown } }).client
+      ?.findUnique !== "function");
 if (isStaleClient) {
   void (cachedPrisma as PrismaClient).$disconnect().catch(() => {});
 }

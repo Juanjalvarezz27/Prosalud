@@ -7,6 +7,9 @@ export interface IconActionButtonProps {
   onClick: () => void;
   children: React.ReactNode;
   className?: string;
+  showTooltip?: boolean;
+  tooltipLabel?: string;
+  tooltipPosition?: "left" | "top";
 }
 
 const VARIANT_CLASSES: Record<
@@ -28,6 +31,9 @@ export function IconActionButton({
   onClick,
   children,
   className,
+  showTooltip = true,
+  tooltipLabel,
+  tooltipPosition = "left",
 }: IconActionButtonProps) {
   return (
     <div className={cn("group relative inline-flex", className)}>
@@ -35,6 +41,7 @@ export function IconActionButton({
         type="button"
         onClick={onClick}
         aria-label={label}
+        title={showTooltip ? undefined : label}
         className={cn(
           "ps-pressable inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border shadow-xs transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ps-teal-700)]",
           VARIANT_CLASSES[variant]
@@ -42,12 +49,19 @@ export function IconActionButton({
       >
         {children}
       </button>
-      <span
-        role="tooltip"
-        className="pointer-events-none absolute right-full top-1/2 z-30 mr-2 -translate-y-1/2 translate-x-1 whitespace-nowrap rounded-full bg-[#111D24] px-2.5 py-1 text-[11px] font-medium text-white opacity-0 shadow-md transition duration-150 group-hover:translate-x-0 group-hover:opacity-100 group-focus-within:translate-x-0 group-focus-within:opacity-100"
-      >
-        {label}
-      </span>
+      {showTooltip ? (
+        <span
+          role="tooltip"
+          className={cn(
+            "pointer-events-none absolute z-30 whitespace-nowrap rounded-full bg-[#111D24] px-2.5 py-1 text-[11px] font-medium text-white opacity-0 shadow-md transition duration-150 group-hover:opacity-100 group-focus-within:opacity-100",
+            tooltipPosition === "top"
+              ? "bottom-full left-1/2 mb-2 -translate-x-1/2 translate-y-1 group-hover:translate-y-0 group-focus-within:translate-y-0"
+              : "right-full top-1/2 mr-2 -translate-y-1/2 translate-x-1 group-hover:translate-x-0 group-focus-within:translate-x-0"
+          )}
+        >
+          {tooltipLabel ?? label}
+        </span>
+      ) : null}
     </div>
   );
 }

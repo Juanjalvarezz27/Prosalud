@@ -36,6 +36,7 @@ model User {
   updatedAt    DateTime   @updatedAt
   auditLogs    AuditLog[]
   bcvRates     BcvRate[]
+  clients      Client[]
 
   @@index([role, isActive])
   @@index([name])
@@ -100,4 +101,22 @@ model Product {
   @@index([isActive, priceStatus])
   @@index([categoryId, isActive])
   @@index([description])
+}
+
+model Client {
+  id            String   @id @default(cuid())
+  name          String   @db.VarChar(150)
+  rif           String   @db.VarChar(20)
+  normalizedRif String   @unique @db.VarChar(20)
+  address       String?  @db.VarChar(300)
+  phone         String?  @db.VarChar(20)
+  isActive      Boolean  @default(true)
+  createdById   String?
+  createdBy     User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([isActive, name])
+  @@index([name])
+  @@index([phone])
 }

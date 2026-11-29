@@ -6,7 +6,7 @@ import { ProductsPageClient } from "@/src/components/catalog/products-page-clien
 import { checkPagePermission } from "@/src/lib/auth/current-user";
 import { hasPermission } from "@/src/lib/auth/permissions";
 import { getBcvIndicatorData } from "@/src/lib/bcv/queries";
-import { listProductCategoryGroups } from "@/src/lib/catalog/queries";
+import { listProductsPaginated } from "@/src/lib/catalog/queries";
 
 interface ProductosPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -35,7 +35,7 @@ async function AuthorizedProductsContent({ searchParams }: ProductosPageProps) {
   }
 
   const resolvedParams = await searchParams;
-  const initialData = await listProductCategoryGroups(resolvedParams);
+  const initialData = await listProductsPaginated(resolvedParams);
 
   return (
     <ProductsPageClient

@@ -191,7 +191,7 @@ export function ProductDetailModal({
   return (
     <>
       <Modal
-        open={Boolean(productId)}
+        open={Boolean(productId) && !editOpen}
         onClose={() => {
           if (editOpen || statusConfirmOpen || deleteConfirmOpen) return;
           onClose();

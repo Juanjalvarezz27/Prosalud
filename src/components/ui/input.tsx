@@ -7,6 +7,7 @@ export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> 
   error?: string;
   leftIcon?: React.ReactNode;
   rightSlot?: React.ReactNode;
+  surface?: "inset" | "white";
 }
 
 export interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
@@ -22,6 +23,7 @@ export function Input({
   error,
   leftIcon,
   rightSlot,
+  surface = "inset",
   id,
   disabled,
   className,
@@ -55,7 +57,9 @@ export function Input({
               ? "cursor-not-allowed bg-[var(--ps-muted-bg)] text-[var(--ps-muted-text)] border border-[var(--ps-muted-border)] opacity-75"
               : error
                 ? "border border-[var(--ps-danger-text)] bg-[var(--ps-danger-bg)]/40 text-[var(--ps-text)] focus:bg-white focus:ring-3 focus:ring-[var(--ps-danger-border)]"
-                : "ps-inset text-[var(--ps-text)] placeholder:text-[var(--ps-text-secondary)]/75 focus:bg-white focus:ring-3 focus:ring-[var(--ps-teal-soft)] focus:outline-1 focus:outline-[var(--ps-teal-700)]",
+                : surface === "white"
+                  ? "border border-[var(--ps-border)] bg-white text-[var(--ps-text)] shadow-xs placeholder:text-[var(--ps-text-secondary)]/75 focus:bg-white focus:ring-3 focus:ring-[var(--ps-teal-soft)] focus:outline-1 focus:outline-[var(--ps-teal-700)]"
+                  : "ps-inset text-[var(--ps-text)] placeholder:text-[var(--ps-text-secondary)]/75 focus:bg-white focus:ring-3 focus:ring-[var(--ps-teal-soft)] focus:outline-1 focus:outline-[var(--ps-teal-700)]",
             className
           )}
           {...props}
