@@ -4,7 +4,7 @@ import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { AlertTriangle, LogOut, Menu, RefreshCw, Search, X } from "lucide-react";
+import { AlertTriangle, LogOut, Menu, RefreshCw, X } from "lucide-react";
 import { APP_NAV_ITEMS } from "@/src/config/navigation";
 import { cn } from "@/src/lib/cn";
 import { notify } from "@/src/lib/notify";
@@ -15,96 +15,10 @@ export interface AppShellProps {
   subtitle?: string;
   badgeText?: string;
   headerActions?: React.ReactNode;
-  showSearchPlaceholder?: boolean;
   bcvIndicator?: BcvIndicatorData;
   userName?: string;
   userRole?: "admin" | "trabajador";
   children: React.ReactNode;
-}
-
-function getBcvStatusBadge(indicator: BcvIndicatorData | null) {
-  if (!indicator) {
-    return {
-      label: "Cargando",
-      className: "bg-[var(--ps-muted-bg)] text-[var(--ps-muted-text)]",
-    };
-  }
-  if (!indicator.hasRate) {
-    return {
-      label: "Sin tasa",
-      className: "bg-[var(--ps-danger-bg)] text-[var(--ps-danger-text)]",
-    };
-  }
-  if (indicator.isOutdated) {
-    return {
-      label: "Desactualizada",
-      className: "bg-[var(--ps-warn-bg)] text-[var(--ps-warn-text)]",
-    };
-  }
-  return {
-    label: "Vigente",
-    className: "bg-[var(--ps-green-soft)] text-[var(--ps-green-800)]",
-  };
-}
-
-function BcvSidebarCard({
-  indicator,
-  compact = false,
-  onNavigate,
-}: {
-  indicator: BcvIndicatorData | null;
-  compact?: boolean;
-  onNavigate?: () => void;
-}) {
-  const status = getBcvStatusBadge(indicator);
-
-  return (
-    <Link
-      href="/tasas"
-      onClick={onNavigate}
-      className={cn(
-        "ps-layer-2 ps-pressable block rounded-[var(--ps-radius-lg)] transition hover:brightness-[0.99]",
-        compact ? "p-3.5" : "p-3"
-      )}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ps-text-secondary)]">
-          Tasa BCV
-        </span>
-        <span
-          className={cn(
-            "rounded-full px-2 py-0.5 text-[10px] font-semibold",
-            status.className
-          )}
-        >
-          {status.label}
-        </span>
-      </div>
-      {indicator ? (
-        <>
-          <p
-            className={cn(
-              "mt-1 font-bold tracking-tight text-[var(--ps-text)] ps-tabular",
-              compact ? "text-lg" : "text-xl"
-            )}
-          >
-            {indicator.formattedValue}
-          </p>
-          <p className="text-[11px] text-[var(--ps-text-secondary)]">
-            Fecha valor: {indicator.formattedDate}
-          </p>
-          <p className="truncate text-[11px] text-[var(--ps-text-secondary)]">
-            Fuente: {indicator.sourceLabel}
-          </p>
-        </>
-      ) : (
-        <div className="mt-2 space-y-1.5" aria-hidden="true">
-          <div className="h-6 w-28 animate-pulse rounded bg-[var(--ps-muted-bg)]" />
-          <div className="h-3 w-24 animate-pulse rounded bg-[var(--ps-muted-bg)]" />
-        </div>
-      )}
-    </Link>
-  );
 }
 
 function isRouteActive(pathname: string, href: string) {
@@ -118,7 +32,6 @@ export function AppShell({
   subtitle,
   badgeText,
   headerActions,
-  showSearchPlaceholder = false,
   bcvIndicator,
   userName,
   userRole = "admin",
@@ -268,10 +181,8 @@ export function AppShell({
             </nav>
           </div>
 
-          {/* Indicador permanente de Tasa BCV + sesión en escritorio */}
-          <div className="shrink-0 space-y-2">
-            <BcvSidebarCard indicator={indicator} />
-
+          {/* Sesión en escritorio */}
+          <div className="shrink-0">
             <button
               type="button"
               onClick={handleLogout}
@@ -333,27 +244,6 @@ export function AppShell({
             </div>
 
             <div className="flex items-center gap-2 sm:gap-2.5">
-              {showSearchPlaceholder && (
-                <div className="ps-inset hidden items-center gap-2 rounded-full px-3.5 py-2 text-xs text-[var(--ps-text-secondary)] md:flex">
-                  <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>Buscar producto, cliente o nota…</span>
-                </div>
-              )}
-              <Link
-                href="/tasas"
-                className={cn(
-                  "ps-pressable rounded-full border px-2.5 py-1.5 text-xs font-semibold ps-tabular sm:px-3 lg:hidden",
-                  !indicator
-                    ? "border-[var(--ps-muted-border)] bg-[var(--ps-muted-bg)] text-[var(--ps-muted-text)]"
-                    : !indicator.hasRate
-                      ? "border-[var(--ps-danger-border)] bg-[var(--ps-danger-bg)] text-[var(--ps-danger-text)]"
-                      : indicator.isOutdated
-                        ? "border-[var(--ps-warn-border)] bg-[var(--ps-warn-bg)] text-[var(--ps-warn-text)]"
-                        : "border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)] text-[var(--ps-teal-800)]"
-                )}
-              >
-                {indicator ? indicator.formattedValue : "BCV…"}
-              </Link>
               {headerActions}
             </div>
           </header>
@@ -502,13 +392,7 @@ export function AppShell({
               </nav>
             </div>
 
-            <div className="space-y-2.5">
-              <BcvSidebarCard
-                indicator={indicator}
-                compact
-                onNavigate={() => setMenuOpen(false)}
-              />
-
+            <div className="shrink-0">
               <button
                 type="button"
                 onClick={handleLogout}

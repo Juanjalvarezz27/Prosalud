@@ -1,12 +1,10 @@
 import type { LucideIcon } from "lucide-react";
 import {
   ClipboardList,
-  DollarSign,
   FileText,
   History,
   LayoutDashboard,
   Package,
-  Palette,
   ShieldCheck,
   Users,
   Wallet,
@@ -59,12 +57,6 @@ export const APP_NAV_ITEMS: NavItem[] = [
     icon: Users,
   },
   {
-    id: "tasas",
-    label: "Tasa BCV",
-    href: "/tasas",
-    icon: DollarSign,
-  },
-  {
     id: "usuarios",
     label: "Usuarios",
     href: "/usuarios",
@@ -76,13 +68,6 @@ export const APP_NAV_ITEMS: NavItem[] = [
     label: "Auditoría",
     href: "/auditoria",
     icon: History,
-    adminOnly: true,
-  },
-  {
-    id: "galeria",
-    label: "Componentes",
-    href: "/galeria",
-    icon: Palette,
     adminOnly: true,
   },
 ];

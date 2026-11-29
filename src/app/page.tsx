@@ -18,7 +18,8 @@ async function AuthenticatedHome() {
     requireUser("/"),
     getBcvIndicatorData(),
   ]);
-  const roleLabel = user.role === "ADMIN" ? "Administrador" : "Trabajador";
+  const isAdmin = user.role === "ADMIN";
+  const roleLabel = isAdmin ? "Administrador" : "Trabajador";
 
   return (
     <AppShell
@@ -26,38 +27,66 @@ async function AuthenticatedHome() {
       subtitle={`Sesión activa: ${user.name} · ${roleLabel}`}
       bcvIndicator={bcvIndicator}
       userName={user.name}
-      userRole={user.role === "ADMIN" ? "admin" : "trabajador"}
-      headerActions={
-        <Link
-          href="/galeria"
-          className="ps-pressable inline-flex min-h-10 items-center justify-center rounded-full border border-[var(--ps-border)] bg-white px-4 text-xs font-semibold text-[var(--ps-text)] shadow-xs hover:bg-[var(--ps-surface-subtle)] sm:text-sm"
-        >
-          Componentes
-        </Link>
-      }
+      userRole={isAdmin ? "admin" : "trabajador"}
     >
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <Card layer={2} padding="lg" className="lg:col-span-8">
+        <Card layer={2} padding="lg" className="lg:col-span-5">
+          <CardHeader>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[var(--ps-text-secondary)]">
+                Tasa BCV vigente
+              </span>
+              <Badge
+                variant={
+                  !bcvIndicator.hasRate
+                    ? "danger"
+                    : bcvIndicator.isOutdated
+                      ? "warning"
+                      : "success"
+                }
+              >
+                {!bcvIndicator.hasRate
+                  ? "Sin tasa"
+                  : bcvIndicator.isOutdated
+                    ? "Desactualizada"
+                    : "Vigente"}
+              </Badge>
+            </div>
+            <p className="mt-2 text-3xl font-bold tracking-tight text-[var(--ps-text)] ps-tabular">
+              {bcvIndicator.formattedValue}
+            </p>
+            <CardDescription className="mt-1">
+              Fecha valor:{" "}
+              <span className="font-medium text-[var(--ps-text)] ps-tabular">
+                {bcvIndicator.formattedDate}
+              </span>{" "}
+              · Fuente:{" "}
+              <span className="font-medium text-[var(--ps-text)]">
+                {bcvIndicator.sourceLabel}
+              </span>
+            </CardDescription>
+          </CardHeader>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Link
+              href={isAdmin ? "/tasas?manual=1" : "/tasas"}
+              className="ps-pressable inline-flex min-h-9 items-center justify-center rounded-full border border-[var(--ps-border)] bg-white px-3.5 text-xs font-semibold text-[var(--ps-text)] shadow-xs hover:bg-[var(--ps-surface-subtle)]"
+            >
+              {isAdmin ? "Gestionar tasa BCV" : "Ver detalle de tasa"}
+            </Link>
+          </div>
+        </Card>
+
+        <Card layer={1} padding="lg" className="lg:col-span-7">
           <CardHeader>
             <div className="flex flex-wrap items-center gap-2">
               <CardTitle>Bienvenido, {user.name}</CardTitle>
-              <Badge variant={user.role === "ADMIN" ? "success" : "info"}>
+              <Badge variant={isAdmin ? "success" : "info"}>
                 {roleLabel}
               </Badge>
             </div>
             <CardDescription>
               Sistema operativo privado de ProSalud Servicios Integrales, C.A.
-              A medida que avancemos en las siguientes fases verás aquí la tasa BCV real,
-              cotizaciones, notas de entrega y alertas de cobro.
-            </CardDescription>
-          </CardHeader>
-        </Card>
-
-        <Card layer={1} padding="lg" className="lg:col-span-4">
-          <CardHeader>
-            <CardTitle>Acceso y seguridad</CardTitle>
-            <CardDescription>
-              Tu sesión está protegida con cookie HttpOnly firmada y verificación de usuario activo en servidor.
+              Aquí se irán integrando los resúmenes de cotizaciones, notas de entrega y alertas de cobro.
             </CardDescription>
           </CardHeader>
           <p className="mt-3 text-xs text-[var(--ps-text-secondary)]">

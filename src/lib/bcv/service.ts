@@ -1,7 +1,12 @@
 // Servicio de almacenamiento, consulta e historial inmutable de tasas BCV (2.1)
 
 import type { BcvRateSource } from "../../generated/prisma/client";
-import { parseIsoDateString } from "../dates";
+import {
+  addCaracasDays,
+  formatCalendarDateIso,
+  getCaracasCalendarDate,
+  parseIsoDateString,
+} from "../dates";
 import { prisma } from "../prisma";
 import { recordAudit, type AuditActor } from "../audit/logger";
 import { getTargetBcvEffectiveDate } from "./dates";
@@ -123,10 +128,17 @@ export async function getActiveBcvRate(
     return null;
   }
 
+  // En fin de semana (sábado/domingo), la tasa del viernes sigue vigente sin mostrar aviso de desactualización
+  const cal = getCaracasCalendarDate(now);
+  const weekday = new Date(Date.UTC(cal.year, cal.month - 1, cal.day)).getUTCDay();
+  const isWeekend = weekday === 0 || weekday === 6;
+  const fridayIso = formatCalendarDateIso(addCaracasDays(targetEffectiveDate, -3));
+  const isOutdated = isWeekend ? fallback.effectiveDate < fridayIso : true;
+
   return {
     rate: mapRow(fallback),
     targetEffectiveDate,
-    isOutdated: true,
+    isOutdated,
   };
 }
 

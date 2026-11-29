@@ -42,7 +42,7 @@ describe("2.6 Indicador global de tasa BCV y aviso de desactualización", () => 
 
     assert.equal(indicator.hasRate, true);
     assert.equal(indicator.isOutdated, false);
-    assert.equal(indicator.formattedValue, "45,1234 Bs/$");
+    assert.equal(indicator.formattedValue, "45,123 Bs/$");
     assert.equal(indicator.formattedDate, "30/11/2026");
     assert.equal(indicator.sourceLabel, "BCV (Principal)");
   });
@@ -73,6 +73,6 @@ describe("2.6 Indicador global de tasa BCV y aviso de desactualización", () => 
   it("formatea etiquetas de fuente, fecha ISO y valores decimales", () => {
     assert.equal(getBcvSourceLabel("MANUAL"), "Manual");
     assert.equal(formatBcvIsoDateVe("2026-12-01"), "01/12/2026");
-    assert.equal(formatBcvValueLabel("1234.5678"), "1.234,5678 Bs/$");
+    assert.equal(formatBcvValueLabel("1234.5678"), "1.234,568 Bs/$");
   });
 });

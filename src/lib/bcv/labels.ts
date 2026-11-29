@@ -2,7 +2,7 @@
 
 import type { BcvRateSource } from "../../generated/prisma/client.ts";
 import { formatRateVe } from "../format.ts";
-import { parseDecimalToScaled } from "../money.ts";
+import { parseDecimalToScaled, roundHalfUp } from "../money.ts";
 import { getTargetBcvEffectiveDate } from "./dates.ts";
 import type { ActiveBcvRateResult } from "./service.ts";
 
@@ -59,7 +59,8 @@ export function formatBcvIsoDateVe(isoDate: string | null | undefined): string {
 export function formatBcvValueLabel(value: string | null | undefined): string {
   if (!value) return "Sin tasa";
   const scaled = parseDecimalToScaled(value, 8);
-  return `${formatRateVe(scaled, 2)} Bs/$`;
+  const rounded3 = roundHalfUp(scaled, 100_000n, 0) * 100_000n;
+  return `${formatRateVe(rounded3, 2)} Bs/$`;
 }
 
 // Construye el estado del indicador global para AppShell y banners de desactualización (R17)
