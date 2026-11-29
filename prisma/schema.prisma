@@ -18,6 +18,12 @@ enum BcvRateSource {
   MANUAL
 }
 
+enum ProductPriceStatus {
+  COMPLETO
+  INCOMPLETO
+  SIN_PRECIO
+}
+
 model User {
   id           String     @id @default(cuid())
   name         String     @db.VarChar(100)
@@ -63,4 +69,35 @@ model BcvRate {
 
   @@index([effectiveDate, createdAt])
   @@index([createdAt, id])
+}
+
+model Category {
+  id             String    @id @default(cuid())
+  name           String    @db.VarChar(120)
+  normalizedName String    @unique @db.VarChar(120)
+  isActive       Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  products       Product[]
+
+  @@index([isActive, name])
+}
+
+model Product {
+  id                    String             @id @default(cuid())
+  categoryId            String
+  category              Category           @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  description           String             @db.VarChar(250)
+  normalizedDescription String             @db.VarChar(250)
+  priceDivisas          Decimal?           @db.Decimal(14, 2)
+  priceReferencial      Decimal?           @db.Decimal(14, 2)
+  priceStatus           ProductPriceStatus @default(SIN_PRECIO)
+  isActive              Boolean            @default(true)
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+
+  @@unique([categoryId, normalizedDescription])
+  @@index([isActive, priceStatus])
+  @@index([categoryId, isActive])
+  @@index([description])
 }

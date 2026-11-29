@@ -23,7 +23,14 @@ function createPrismaClient() {
   return new PrismaClient({ adapter });
 }
 
-export const prisma = globalForPrisma.prisma ?? createPrismaClient();
+const cachedPrisma = globalForPrisma.prisma;
+// Si PrismaClient fue regenerado tras HMR, descarta la instancia previa desactualizada
+const isStaleClient = cachedPrisma !== undefined && !(cachedPrisma instanceof PrismaClient);
+if (isStaleClient) {
+  void (cachedPrisma as PrismaClient).$disconnect().catch(() => {});
+}
+
+export const prisma = !isStaleClient && cachedPrisma ? cachedPrisma : createPrismaClient();
 
 if (process.env.NODE_ENV !== "production") {
   globalForPrisma.prisma = prisma;
