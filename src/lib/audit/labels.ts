@@ -5,6 +5,8 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   USER_REACTIVATED: "Usuario reactivado",
   USER_PASSWORD_RESET: "Contraseña restablecida",
   BCV_RATE_MANUAL: "Tasa BCV manual",
+  BCV_FALLBACK_USED: "Tasa BCV respaldo",
+  BCV_AUTO_REJECTED: "Tasa BCV rechazada",
   PRODUCT_PRICE_UPDATED: "Cambio de precio",
   DISCOUNT_APPLIED: "Descuento aplicado",
   PAYMENT_CREATED: "Pago registrado",

@@ -36,7 +36,7 @@ Registro vivo de decisiones técnicas, supuestos (`S1`–`S17`) y avance por fas
 | **S12** | Los pagos registrados no se editan ni borran; correcciones quedan trazadas en auditoría. | Pendiente validación final cliente |
 | **S13** | Crédito: día de emisión = día 0; vence a los 10 días calendario; vencida desde el día siguiente. | Confirmado |
 | **S14** | Tasa cambia por día hábil; fin de semana y feriados rige tasa del siguiente día hábil (o última disponible con aviso). | Confirmado |
-| **S15** | Validaciones numéricas y de texto de R18 (enteros, máx. 100 líneas, variación BCV 15%, límites Excel 5 MB / 5.000 filas). | Pendiente validación final cliente |
+| **S15** | Validaciones numéricas y de texto de R18 (enteros, máx. 100 líneas, variación BCV 35%, límites Excel 5 MB / 5.000 filas). | Umbral BCV ajustado a 35% por el cliente |
 | **S16** | Redondeo R16: 2 decimales, mitad hacia arriba (`HALF_UP`), descuento redondeado y restado de la base. | Pendiente validación final cliente |
 | **S17** | Cotizaciones eliminadas por vencimiento no dejan ningún registro (sin tasa de conversión en estadísticas). | Decisión del cliente |
 
@@ -44,7 +44,7 @@ Registro vivo de decisiones técnicas, supuestos (`S1`–`S17`) y avance por fas
 
 ## 3. Estado actual de avance
 
-- **Fase actual:** Fase 1 completada (`1.1`–`1.8`); siguiente: **Fase 2 — Tasa BCV (`2.1`)**.
+- **Fase actual:** Fase 2 completada (`2.1`–`2.7`); siguiente: **Fase 3 — Catálogo de productos (`3.1`)**.
 - **Avance verificado:**
   - Proyecto Next.js (`16.4.6`), TypeScript y Tailwind v4 base arrancan (`next dev`) y compilan (`next build`) sin errores.
   - Prisma `7.10.1` configurado (`prisma7.config.ts`, `prisma/schema.prisma`, `src/lib/prisma.ts`) y conectado contra PostgreSQL `18.7` en Neon; prueba de lectura/escritura/limpieza verificada (`leftover: null`).
@@ -55,7 +55,7 @@ Registro vivo de decisiones técnicas, supuestos (`S1`–`S17`) y avance por fas
 - **Progreso de fases:**
   - [x] Fase 0 — Fundamentos y sistema de diseño (`0.1`–`0.8`)
   - [x] Fase 1 — Autenticación, usuarios y roles (`1.1`–`1.8`)
-  - [ ] Fase 2 — Tasa BCV (`2.1`–`2.7`)
+  - [x] Fase 2 — Tasa BCV (`2.1`–`2.7`)
   - [ ] Fase 3 — Catálogo de productos (`3.1`–`3.9`)
   - [ ] Fase 4 — Clientes (`4.1`–`4.6`)
   - [ ] Fase 5 — Cotizaciones (`5.1`–`5.9`)

@@ -215,7 +215,7 @@ Estos cálculos deben cumplirse al centavo y servir como pruebas de aceptación.
 | Monto de un pago | Mayor que 0,00, con 2 decimales, sin superar el saldo pendiente |
 | Referencia de transferencia o pago móvil | Obligatoria; 4 a 30 caracteres alfanuméricos |
 | Motivo de anulación | 10 a 500 caracteres |
-| Tasa BCV | Mayor que 0, hasta 8 decimales; una variación mayor al **15%** respecto a la anterior se rechaza si es automática y exige confirmación del admin si es manual |
+| Tasa BCV | Mayor que 0, hasta 8 decimales; una variación mayor al **35%** respecto a la anterior se rechaza si es automática y exige confirmación del admin si es manual |
 | Nombre de cliente / usuario | 2 a 150 / 2 a 100 caracteres |
 | Descripción de producto / categoría | Hasta 300 / 100 caracteres |
 | Dirección | Hasta 300 caracteres |
@@ -460,11 +460,11 @@ Total: **12 fases y 92 subfases**.
 - **Listo cuando:** el historial es consultable y paginado.
 
 **Criterios de cierre de la Fase 2**
-- [ ] La tasa del día se obtiene sola.
-- [ ] Si falla la principal, entra el respaldo; si fallan ambas, se usa la última tasa con aviso y el admin puede fijarla.
-- [ ] Un trabajador no puede fijar la tasa.
-- [ ] Cada tasa indica su fuente y autor si fue manual.
-- [ ] El historial es consultable y no alterable.
+- [x] La tasa del día se obtiene sola.
+- [x] Si falla la principal, entra el respaldo; si fallan ambas, se usa la última tasa con aviso y el admin puede fijarla.
+- [x] Un trabajador no puede fijar la tasa.
+- [x] Cada tasa indica su fuente y autor si fue manual.
+- [x] El historial es consultable y no alterable.
 
 ---
 
@@ -906,7 +906,7 @@ Total: **12 fases y 92 subfases**.
 | S12 | Los pagos registrados no se editan ni se borran; las correcciones quedan trazadas en auditoría. |
 | S13 | **(Confirmado)** Día de emisión = día 0; el crédito vence a los 10 días calendario; vencida desde el día siguiente. |
 | S14 | **(Confirmado; feriados por analogía)** La tasa cambia por día entre semana; sábados y domingos rige la tasa del lunes siguiente (y en feriados, la del siguiente día hábil). Si no está disponible, se usa la última con aviso. |
-| S15 | Límites de validación de R18 (cantidades enteras, máximo 100 líneas, variación de tasa del 15%, tamaños de texto y de archivo). |
+| S15 | Límites de validación de R18 (cantidades enteras, máximo 100 líneas, variación de tasa del 35%, tamaños de texto y de archivo). |
 | S16 | Regla de redondeo de R16 (2 decimales, mitad hacia arriba, descuento redondeado y restado de la base). |
 | S17 | **(Decisión del cliente)** Las cotizaciones eliminadas por vencimiento no dejan ningún registro; por eso no hay tasa de conversión en las estadísticas. |
 

@@ -3,6 +3,7 @@ import { AppShell } from "@/src/components/layout/app-shell";
 import { AccessDenied } from "@/src/components/auth/access-denied";
 import { AuditList, AuditListSkeleton } from "@/src/components/audit/audit-list";
 import { checkPagePermission } from "@/src/lib/auth/current-user";
+import { getBcvIndicatorData } from "@/src/lib/bcv/queries";
 import { listAuditLogsPaginated } from "@/src/lib/audit/queries";
 
 interface AuditPageProps {
@@ -10,16 +11,17 @@ interface AuditPageProps {
 }
 
 async function AuthorizedAuditContent({ searchParams }: AuditPageProps) {
-  const { user, allowed, deniedMessage } = await checkPagePermission(
-    "/auditoria",
-    "audit:read"
-  );
+  const [{ user, allowed, deniedMessage }, bcvIndicator] = await Promise.all([
+    checkPagePermission("/auditoria", "audit:read"),
+    getBcvIndicatorData(),
+  ]);
 
   if (!allowed) {
     return (
       <AppShell
         title="Auditoría"
         subtitle="Historial de acciones sensibles del sistema"
+        bcvIndicator={bcvIndicator}
         userName={user.name}
         userRole={user.role === "ADMIN" ? "admin" : "trabajador"}
       >
@@ -35,6 +37,7 @@ async function AuthorizedAuditContent({ searchParams }: AuditPageProps) {
     <AppShell
       title="Auditoría"
       subtitle="Registro cronológico de acciones sensibles"
+      bcvIndicator={bcvIndicator}
       userName={user.name}
       userRole="admin"
     >

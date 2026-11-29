@@ -1,0 +1,4 @@
+# Evitar ruido de archivos generados o documentacion extensa en busquedas de codigo
+roadmap.html
+docs/ROADMAP.md
+src/generated/

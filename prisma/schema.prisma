@@ -12,6 +12,12 @@ enum UserRole {
   TRABAJADOR
 }
 
+enum BcvRateSource {
+  PRIMARY_API
+  FALLBACK_API
+  MANUAL
+}
+
 model User {
   id           String     @id @default(cuid())
   name         String     @db.VarChar(100)
@@ -23,6 +29,7 @@ model User {
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
   auditLogs    AuditLog[]
+  bcvRates     BcvRate[]
 
   @@index([role, isActive])
   @@index([name])
@@ -43,4 +50,17 @@ model AuditLog {
   @@index([createdAt, id])
   @@index([action])
   @@index([actorId])
+}
+
+model BcvRate {
+  id            String        @id @default(cuid())
+  value         Decimal       @db.Decimal(18, 8)
+  effectiveDate String        @db.VarChar(10)
+  source        BcvRateSource
+  createdById   String?
+  createdBy     User?         @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt     DateTime      @default(now())
+
+  @@index([effectiveDate, createdAt])
+  @@index([createdAt, id])
 }

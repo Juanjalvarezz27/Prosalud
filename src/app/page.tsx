@@ -11,15 +11,20 @@ import {
   SkeletonStat,
 } from "@/src/components/ui";
 import { requireUser } from "@/src/lib/auth/current-user";
+import { getBcvIndicatorData } from "@/src/lib/bcv/queries";
 
 async function AuthenticatedHome() {
-  const user = await requireUser("/");
+  const [user, bcvIndicator] = await Promise.all([
+    requireUser("/"),
+    getBcvIndicatorData(),
+  ]);
   const roleLabel = user.role === "ADMIN" ? "Administrador" : "Trabajador";
 
   return (
     <AppShell
       title="Panel Principal"
       subtitle={`Sesión activa: ${user.name} · ${roleLabel}`}
+      bcvIndicator={bcvIndicator}
       userName={user.name}
       userRole={user.role === "ADMIN" ? "admin" : "trabajador"}
       headerActions={

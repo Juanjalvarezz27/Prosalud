@@ -4,10 +4,11 @@ import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LogOut, Menu, Search, X } from "lucide-react";
+import { AlertTriangle, LogOut, Menu, RefreshCw, Search, X } from "lucide-react";
 import { APP_NAV_ITEMS } from "@/src/config/navigation";
 import { cn } from "@/src/lib/cn";
 import { notify } from "@/src/lib/notify";
+import type { BcvIndicatorData } from "@/src/lib/bcv/labels";
 
 export interface AppShellProps {
   title: string;
@@ -15,11 +16,95 @@ export interface AppShellProps {
   badgeText?: string;
   headerActions?: React.ReactNode;
   showSearchPlaceholder?: boolean;
-  bcvRateLabel?: string;
-  bcvDateLabel?: string;
+  bcvIndicator?: BcvIndicatorData;
   userName?: string;
   userRole?: "admin" | "trabajador";
   children: React.ReactNode;
+}
+
+function getBcvStatusBadge(indicator: BcvIndicatorData | null) {
+  if (!indicator) {
+    return {
+      label: "Cargando",
+      className: "bg-[var(--ps-muted-bg)] text-[var(--ps-muted-text)]",
+    };
+  }
+  if (!indicator.hasRate) {
+    return {
+      label: "Sin tasa",
+      className: "bg-[var(--ps-danger-bg)] text-[var(--ps-danger-text)]",
+    };
+  }
+  if (indicator.isOutdated) {
+    return {
+      label: "Desactualizada",
+      className: "bg-[var(--ps-warn-bg)] text-[var(--ps-warn-text)]",
+    };
+  }
+  return {
+    label: "Vigente",
+    className: "bg-[var(--ps-green-soft)] text-[var(--ps-green-800)]",
+  };
+}
+
+function BcvSidebarCard({
+  indicator,
+  compact = false,
+  onNavigate,
+}: {
+  indicator: BcvIndicatorData | null;
+  compact?: boolean;
+  onNavigate?: () => void;
+}) {
+  const status = getBcvStatusBadge(indicator);
+
+  return (
+    <Link
+      href="/tasas"
+      onClick={onNavigate}
+      className={cn(
+        "ps-layer-2 ps-pressable block rounded-[var(--ps-radius-lg)] transition hover:brightness-[0.99]",
+        compact ? "p-3.5" : "p-3"
+      )}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ps-text-secondary)]">
+          Tasa BCV
+        </span>
+        <span
+          className={cn(
+            "rounded-full px-2 py-0.5 text-[10px] font-semibold",
+            status.className
+          )}
+        >
+          {status.label}
+        </span>
+      </div>
+      {indicator ? (
+        <>
+          <p
+            className={cn(
+              "mt-1 font-bold tracking-tight text-[var(--ps-text)] ps-tabular",
+              compact ? "text-lg" : "text-xl"
+            )}
+          >
+            {indicator.formattedValue}
+          </p>
+          <p className="text-[11px] text-[var(--ps-text-secondary)]">
+            Fecha valor: {indicator.formattedDate}
+          </p>
+          <p className="truncate text-[11px] text-[var(--ps-text-secondary)]">
+            Fuente: {indicator.sourceLabel}
+          </p>
+        </>
+      ) : (
+        <div className="mt-2 space-y-1.5" aria-hidden="true">
+          <div className="h-6 w-28 animate-pulse rounded bg-[var(--ps-muted-bg)]" />
+          <div className="h-3 w-24 animate-pulse rounded bg-[var(--ps-muted-bg)]" />
+        </div>
+      )}
+    </Link>
+  );
 }
 
 function isRouteActive(pathname: string, href: string) {
@@ -34,8 +119,7 @@ export function AppShell({
   badgeText,
   headerActions,
   showSearchPlaceholder = false,
-  bcvRateLabel = "40,00 Bs/$",
-  bcvDateLabel = "27/11/2026",
+  bcvIndicator,
   userName,
   userRole = "admin",
   children,
@@ -44,6 +128,57 @@ export function AppShell({
   const router = useRouter();
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [loggingOut, setLoggingOut] = React.useState(false);
+  const [clientIndicator, setClientIndicator] =
+    React.useState<BcvIndicatorData | null>(null);
+  const [retryingBcv, setRetryingBcv] = React.useState(false);
+
+  const indicator = clientIndicator ?? bcvIndicator ?? null;
+
+  React.useEffect(() => {
+    if (bcvIndicator) return;
+    let cancelled = false;
+    fetch("/api/bcv/active")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { indicator?: BcvIndicatorData } | null) => {
+        if (!cancelled && data?.indicator) {
+          setClientIndicator(data.indicator);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [bcvIndicator]);
+
+  async function handleRetryBcv() {
+    if (retryingBcv) return;
+    setRetryingBcv(true);
+    try {
+      const res = await fetch("/api/bcv/active", { method: "POST" });
+      const data = (await res.json().catch(() => null)) as {
+        indicator?: BcvIndicatorData;
+        syncError?: string | null;
+      } | null;
+
+      if (data?.indicator) {
+        setClientIndicator(data.indicator);
+      }
+
+      if (res.ok && data?.indicator && !data.indicator.isOutdated) {
+        notify.success(`Tasa BCV actualizada: ${data.indicator.formattedValue}`);
+        router.refresh();
+      } else {
+        notify.warning(
+          data?.syncError ??
+            "Las fuentes automáticas no devolvieron una tasa vigente para hoy."
+        );
+      }
+    } catch {
+      notify.error("No se pudo consultar la tasa BCV en este momento.");
+    } finally {
+      setRetryingBcv(false);
+    }
+  }
 
   async function handleLogout() {
     if (loggingOut) return;
@@ -135,22 +270,7 @@ export function AppShell({
 
           {/* Indicador permanente de Tasa BCV + sesión en escritorio */}
           <div className="shrink-0 space-y-2">
-            <div className="ps-layer-2 rounded-[var(--ps-radius-lg)] p-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ps-text-secondary)]">
-                  Tasa BCV
-                </span>
-                <span className="rounded-full bg-[var(--ps-green-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--ps-green-800)]">
-                  Vigente
-                </span>
-              </div>
-              <p className="mt-1 text-xl font-bold tracking-tight text-[var(--ps-text)] ps-tabular">
-                {bcvRateLabel}
-              </p>
-              <p className="text-[11px] text-[var(--ps-text-secondary)]">
-                Fecha valor: {bcvDateLabel}
-              </p>
-            </div>
+            <BcvSidebarCard indicator={indicator} />
 
             <button
               type="button"
@@ -219,9 +339,21 @@ export function AppShell({
                   <span>Buscar producto, cliente o nota…</span>
                 </div>
               )}
-              <div className="rounded-full border border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)] px-2.5 py-1.5 text-xs font-semibold text-[var(--ps-teal-800)] ps-tabular sm:px-3 lg:hidden">
-                {bcvRateLabel}
-              </div>
+              <Link
+                href="/tasas"
+                className={cn(
+                  "ps-pressable rounded-full border px-2.5 py-1.5 text-xs font-semibold ps-tabular sm:px-3 lg:hidden",
+                  !indicator
+                    ? "border-[var(--ps-muted-border)] bg-[var(--ps-muted-bg)] text-[var(--ps-muted-text)]"
+                    : !indicator.hasRate
+                      ? "border-[var(--ps-danger-border)] bg-[var(--ps-danger-bg)] text-[var(--ps-danger-text)]"
+                      : indicator.isOutdated
+                        ? "border-[var(--ps-warn-border)] bg-[var(--ps-warn-bg)] text-[var(--ps-warn-text)]"
+                        : "border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)] text-[var(--ps-teal-800)]"
+                )}
+              >
+                {indicator ? indicator.formattedValue : "BCV…"}
+              </Link>
               {headerActions}
             </div>
           </header>
@@ -231,6 +363,69 @@ export function AppShell({
               key={pathname}
               className="ps-route-enter flex min-w-0 flex-1 flex-col gap-5"
             >
+              {indicator && (!indicator.hasRate || indicator.isOutdated) && (
+                <div
+                  role="alert"
+                  className={cn(
+                    "flex flex-col gap-3 rounded-[var(--ps-radius-lg)] border p-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-3.5",
+                    !indicator.hasRate
+                      ? "border-[var(--ps-danger-border)] bg-[var(--ps-danger-bg)] text-[var(--ps-danger-text)]"
+                      : "border-[var(--ps-warn-border)] bg-[var(--ps-warn-bg)] text-[var(--ps-warn-text)]"
+                  )}
+                >
+                  <div className="flex items-start gap-2.5">
+                    <AlertTriangle
+                      className="mt-0.5 h-4 w-4 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <div className="text-xs sm:text-sm">
+                      {!indicator.hasRate ? (
+                        <p>
+                          <span className="font-semibold">Sin tasa BCV registrada.</span>{" "}
+                          No hay tasa disponible para la fecha valor{" "}
+                          <span className="font-semibold ps-tabular">
+                            {indicator.formattedTargetDate}
+                          </span>
+                          .
+                        </p>
+                      ) : (
+                        <p>
+                          <span className="font-semibold">Tasa BCV desactualizada:</span>{" "}
+                          no hay tasa registrada para la fecha valor{" "}
+                          <span className="font-semibold ps-tabular">
+                            {indicator.formattedTargetDate}
+                          </span>
+                          . Se opera con la última tasa válida (
+                          <span className="font-semibold ps-tabular">
+                            {indicator.formattedValue}
+                          </span>
+                          , del {indicator.formattedDate} · {indicator.sourceLabel}).
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleRetryBcv}
+                      disabled={retryingBcv}
+                      className="ps-pressable inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-current/25 bg-white/85 px-3 text-xs font-semibold text-[var(--ps-text)] shadow-xs hover:bg-white disabled:opacity-60"
+                    >
+                      <RefreshCw
+                        className={cn("h-3.5 w-3.5", retryingBcv && "animate-spin")}
+                        aria-hidden="true"
+                      />
+                      <span>{retryingBcv ? "Actualizando…" : "Reintentar"}</span>
+                    </button>
+                    <Link
+                      href={userRole === "admin" ? "/tasas?manual=1" : "/tasas"}
+                      className="ps-pressable inline-flex min-h-9 items-center rounded-full bg-white px-3 text-xs font-semibold text-[var(--ps-text)] shadow-xs hover:bg-[var(--ps-surface-subtle)]"
+                    >
+                      {userRole === "admin" ? "Fijar manual" : "Ver historial"}
+                    </Link>
+                  </div>
+                </div>
+              )}
               {children}
             </div>
           </main>
@@ -308,22 +503,11 @@ export function AppShell({
             </div>
 
             <div className="space-y-2.5">
-              <div className="ps-layer-2 rounded-[var(--ps-radius-lg)] p-3.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ps-text-secondary)]">
-                    Tasa BCV
-                  </span>
-                  <span className="rounded-full bg-[var(--ps-green-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--ps-green-800)]">
-                    Vigente
-                  </span>
-                </div>
-                <p className="mt-1 text-lg font-bold text-[var(--ps-text)] ps-tabular">
-                  {bcvRateLabel}
-                </p>
-                <p className="text-[11px] text-[var(--ps-text-secondary)]">
-                  Fecha valor: {bcvDateLabel}
-                </p>
-              </div>
+              <BcvSidebarCard
+                indicator={indicator}
+                compact
+                onNavigate={() => setMenuOpen(false)}
+              />
 
               <button
                 type="button"

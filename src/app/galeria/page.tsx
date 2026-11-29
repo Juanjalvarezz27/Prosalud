@@ -6,15 +6,20 @@ import { DesignSystemOverview } from "@/src/components/ui/design-system-overview
 import { ShowcaseDemo } from "@/src/components/ui/showcase-demo";
 import { AccessDenied } from "@/src/components/auth/access-denied";
 import { checkPagePermission } from "@/src/lib/auth/current-user";
+import { getBcvIndicatorData } from "@/src/lib/bcv/queries";
 
 async function AuthenticatedGaleria() {
-  const { user, allowed } = await checkPagePermission("/galeria", "users:manage");
+  const [{ user, allowed }, bcvIndicator] = await Promise.all([
+    checkPagePermission("/galeria", "users:manage"),
+    getBcvIndicatorData(),
+  ]);
 
   return (
     <AppShell
       title="Galería de Componentes"
       subtitle="Referencia viva de UI, skeletons, notificaciones Sonner, paginación y formatos"
       badgeText="Fase 0"
+      bcvIndicator={bcvIndicator}
       userName={user.name}
       userRole={user.role === "ADMIN" ? "admin" : "trabajador"}
       headerActions={

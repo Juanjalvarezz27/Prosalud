@@ -13,7 +13,7 @@ Activa esta skill **solo** cuando el usuario haya escrito `/roadmap`.
 ## Pasos a ejecutar
 
 1. Lee [DECISIONES.md](../../../docs/DECISIONES.md) y [progreso.json](../../../docs/progreso.json) para ubicar exactamente qué subfases están completadas y respetar las decisiones confirmadas (`D1`–`D4`).
-2. Localiza con búsqueda (`rg -n`) en [ROADMAP.md](../../../docs/ROADMAP.md) solo la sección pertinente al pedido del usuario y léela:
+2. Localiza con búsqueda (`Select-String` en PowerShell o `rg -n` si está disponible) en [ROADMAP.md](../../../docs/ROADMAP.md) solo la sección pertinente al pedido del usuario y léela:
    - Si pide una fase o subfase (ej. `/roadmap fase 0` o `/roadmap 1.2`): lee `### FASE N`, `## 4. Reglas de negocio globales` y `## 5.6 Convenciones de interfaz obligatorias`.
    - Si no especifica fase (ej. solo `/roadmap`): lee `## 7. Mapa de fases` y la fase actual pendiente según `progreso.json`.
    - Si pide una regla o anexo (ej. `/roadmap R16` o `/roadmap anexo A`): lee exactamente esa sección.
