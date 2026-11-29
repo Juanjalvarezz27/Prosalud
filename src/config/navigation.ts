@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   ClipboardList,
   FileText,
+  History,
   LayoutDashboard,
   Package,
   Palette,
@@ -61,6 +62,13 @@ export const APP_NAV_ITEMS: NavItem[] = [
     label: "Usuarios",
     href: "/usuarios",
     icon: ShieldCheck,
+    adminOnly: true,
+  },
+  {
+    id: "auditoria",
+    label: "Auditoría",
+    href: "/auditoria",
+    icon: History,
     adminOnly: true,
   },
   {

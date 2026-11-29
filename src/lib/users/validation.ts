@@ -1,7 +1,12 @@
 export const MIN_PASSWORD_LENGTH = 8;
 export const USER_NAME_MIN = 2;
 export const USER_NAME_MAX = 100;
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function isValidEmail(email: string): boolean {
+  const normalized = email.trim().toLowerCase();
+  return normalized.length > 0 && normalized.length <= 150 && EMAIL_REGEX.test(normalized);
+}
 
 export type ValidUserRole = "ADMIN" | "TRABAJADOR";
 

@@ -4,6 +4,7 @@ import * as React from "react";
 import { Button, Input, Modal, Select } from "@/src/components/ui";
 import { notify } from "@/src/lib/notify";
 import type { UserListItem } from "@/src/lib/users/queries";
+import { isValidEmail, MIN_PASSWORD_LENGTH } from "@/src/lib/users/validation";
 
 interface UserFormModalProps {
   open: boolean;
@@ -13,8 +14,6 @@ interface UserFormModalProps {
   onClose: () => void;
   onSaved: () => void;
 }
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Modal unificado para crear o editar usuario (incluye cambio opcional de contraseña)
 export function UserFormModal({
@@ -42,14 +41,14 @@ export function UserFormModal({
     if (trimmedName.length < 2 || trimmedName.length > 100) {
       next.name = "El nombre debe tener entre 2 y 100 caracteres.";
     }
-    if (!trimmedEmail || !EMAIL_REGEX.test(trimmedEmail)) {
+    if (!isValidEmail(trimmedEmail)) {
       next.email = "Ingresa un correo electrónico válido.";
     }
-    if (mode === "create" && password.length < 8) {
-      next.password = "La contraseña debe tener al menos 8 caracteres.";
+    if (mode === "create" && password.length < MIN_PASSWORD_LENGTH) {
+      next.password = `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`;
     }
-    if (mode === "edit" && password.length > 0 && password.length < 8) {
-      next.password = "La nueva contraseña debe tener al menos 8 caracteres.";
+    if (mode === "edit" && password.length > 0 && password.length < MIN_PASSWORD_LENGTH) {
+      next.password = `La nueva contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`;
     }
 
     setErrors(next);

@@ -13,16 +13,34 @@ enum UserRole {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  name         String   @db.VarChar(100)
-  email        String   @unique @db.VarChar(150)
+  id           String     @id @default(cuid())
+  name         String     @db.VarChar(100)
+  email        String     @unique @db.VarChar(150)
   passwordHash String
-  role         UserRole @default(TRABAJADOR)
-  isActive     Boolean  @default(true)
-  tokenVersion Int      @default(0)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  role         UserRole   @default(TRABAJADOR)
+  isActive     Boolean    @default(true)
+  tokenVersion Int        @default(0)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  auditLogs    AuditLog[]
 
   @@index([role, isActive])
   @@index([name])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  action    String   @db.VarChar(60)
+  entity    String   @db.VarChar(60)
+  entityId  String?  @db.VarChar(80)
+  detail    String   @db.VarChar(500)
+  metadata  Json?
+  actorId   String?
+  actorName String   @db.VarChar(100)
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+
+  @@index([createdAt, id])
+  @@index([action])
+  @@index([actorId])
 }

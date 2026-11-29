@@ -1,0 +1,27 @@
+export const AUDIT_ACTION_LABELS: Record<string, string> = {
+  USER_CREATED: "Usuario creado",
+  USER_UPDATED: "Usuario editado",
+  USER_DEACTIVATED: "Usuario desactivado",
+  USER_REACTIVATED: "Usuario reactivado",
+  USER_PASSWORD_RESET: "Contraseña restablecida",
+  BCV_RATE_MANUAL: "Tasa BCV manual",
+  PRODUCT_PRICE_UPDATED: "Cambio de precio",
+  DISCOUNT_APPLIED: "Descuento aplicado",
+  PAYMENT_CREATED: "Pago registrado",
+  NOTE_VOIDED: "Nota anulada",
+};
+
+export type AuditBadgeVariant = "info" | "success" | "warning" | "danger" | "neutral";
+
+export function getAuditActionLabel(action: string): string {
+  return AUDIT_ACTION_LABELS[action] ?? action;
+}
+
+export function getAuditActionVariant(action: string): AuditBadgeVariant {
+  if (action.includes("DEACTIVATED") || action.includes("VOIDED")) return "danger";
+  if (action.includes("CREATED") || action.includes("REACTIVATED")) return "success";
+  if (action.includes("MANUAL") || action.includes("PASSWORD") || action.includes("DISCOUNT")) {
+    return "warning";
+  }
+  return "info";
+}

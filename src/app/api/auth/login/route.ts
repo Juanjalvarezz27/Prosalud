@@ -3,8 +3,7 @@ import { prisma } from "@/src/lib/prisma";
 import { MIN_PASSWORD_LENGTH, verifyPassword } from "@/src/lib/auth/password";
 import { setSessionCookie } from "@/src/lib/auth/cookies";
 import { sanitizeNextPath, signSessionToken } from "@/src/lib/auth/session";
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+import { isValidEmail } from "@/src/lib/users/validation";
 
 export async function POST(request: Request) {
   try {
@@ -21,7 +20,7 @@ export async function POST(request: Request) {
       typeof body?.next === "string" ? body.next : null
     );
 
-    if (!email || !EMAIL_REGEX.test(email)) {
+    if (!isValidEmail(email)) {
       return NextResponse.json(
         {
           error: "Correo electrónico inválido. Ingresa un correo con formato válido.",

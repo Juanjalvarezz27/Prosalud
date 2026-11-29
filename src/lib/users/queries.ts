@@ -3,6 +3,7 @@ import type { Prisma, UserRole } from "@/src/generated/prisma/client";
 import {
   buildPaginatedResult,
   getPrismaPagination,
+  getSearchParam,
   parsePaginationParams,
   type PaginatedResult,
   type RawSearchParams,
@@ -25,18 +26,6 @@ export interface UsersListResponse extends PaginatedResult<UserListItem> {
   };
 }
 
-function getStringParam(
-  params: RawSearchParams | undefined,
-  key: string
-): string {
-  if (!params) return "";
-  if (params instanceof URLSearchParams) {
-    return (params.get(key) ?? "").trim();
-  }
-  const value = params[key];
-  return (Array.isArray(value) ? value[0] : value ?? "").trim();
-}
-
 // Consulta paginada en servidor con filtros y orden estable (nunca expone passwordHash)
 export async function listUsersPaginated(
   searchParams?: RawSearchParams
@@ -51,8 +40,8 @@ export async function listUsersPaginated(
     }
   );
 
-  const roleParam = getStringParam(searchParams, "role").toUpperCase();
-  const statusParam = getStringParam(searchParams, "status").toLowerCase();
+  const roleParam = getSearchParam(searchParams, "role").toUpperCase();
+  const statusParam = getSearchParam(searchParams, "status").toLowerCase();
 
   const where: Prisma.UserWhereInput = {};
 
@@ -84,7 +73,7 @@ export async function listUsersPaginated(
 
   const { skip, take } = getPrismaPagination({ page, pageSize });
 
-  const [rows, total] = await prisma.$transaction([
+  const [rows, total] = await Promise.all([
     prisma.user.findMany({
       where,
       skip,

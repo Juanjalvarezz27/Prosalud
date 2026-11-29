@@ -5,9 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { Button, Input } from "@/src/components/ui";
 import { notify } from "@/src/lib/notify";
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MIN_PASSWORD_LENGTH = 8;
+import { isValidEmail, MIN_PASSWORD_LENGTH } from "@/src/lib/users/validation";
 
 // Formulario de acceso con validaciones en español y notificaciones Sonner
 export function LoginForm() {
@@ -25,7 +23,7 @@ export function LoginForm() {
     const nextErrors: { email?: string; password?: string } = {};
     const normalizedEmail = email.trim();
 
-    if (!normalizedEmail || !EMAIL_REGEX.test(normalizedEmail)) {
+    if (!isValidEmail(normalizedEmail)) {
       nextErrors.email = "Ingresa un correo electrónico válido.";
     }
     if (password.length < MIN_PASSWORD_LENGTH) {

@@ -52,6 +52,13 @@ function getParam(
   return Array.isArray(value) ? value[0] : value;
 }
 
+export function getSearchParam(
+  params: RawSearchParams | undefined,
+  key: string
+): string {
+  return (getParam(params, key) ?? "").trim();
+}
+
 function parsePositiveInt(raw: string | undefined, fallback: number): number {
   if (!raw) return fallback;
   const parsed = Number.parseInt(raw, 10);

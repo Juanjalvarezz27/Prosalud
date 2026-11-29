@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Pencil, Plus, Search, UserCheck, UserX } from "lucide-react";
 import {
   Badge,
@@ -9,6 +8,7 @@ import {
   Card,
   ConfirmDialog,
   DataTable,
+  IconActionButton,
   Input,
   Pagination,
   Select,
@@ -19,7 +19,7 @@ import {
 import { formatDateVe } from "@/src/lib/dates";
 import { getRoleLabel } from "@/src/lib/auth/permissions";
 import { notify } from "@/src/lib/notify";
-import { buildPaginationQueryString } from "@/src/lib/pagination";
+import { useUrlSearchFilters } from "@/src/hooks/use-url-filters";
 import type { UserListItem, UsersListResponse } from "@/src/lib/users/queries";
 import { UserFormModal } from "./user-modals";
 
@@ -47,82 +47,15 @@ export function UsersListSkeleton() {
   );
 }
 
-function ActionIconButton({
-  label,
-  variant = "outline",
-  onClick,
-  children,
-}: {
-  label: string;
-  variant?: "outline" | "danger" | "secondary";
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  const variantClasses =
-    variant === "danger"
-      ? "border-[var(--ps-danger-border)] bg-[var(--ps-danger-bg)] text-[var(--ps-danger-text)] hover:bg-[#fbdada]"
-      : variant === "secondary"
-        ? "bg-[var(--ps-teal-700)] text-white hover:bg-[var(--ps-teal-800)] border-transparent"
-        : "border-[var(--ps-border)] bg-white text-[var(--ps-text)] hover:bg-[var(--ps-surface-subtle)]";
-
-  return (
-    <div className="group relative inline-flex">
-      <button
-        type="button"
-        onClick={onClick}
-        aria-label={label}
-        className={`ps-pressable inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border shadow-xs transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ps-teal-700)] ${variantClasses}`}
-      >
-        {children}
-      </button>
-      <span
-        role="tooltip"
-        className="pointer-events-none absolute right-full top-1/2 z-30 mr-2 -translate-y-1/2 translate-x-1 whitespace-nowrap rounded-full bg-[#111D24] px-2.5 py-1 text-[11px] font-medium text-white opacity-0 shadow-md transition duration-150 group-hover:translate-x-0 group-hover:opacity-100 group-focus-within:translate-x-0 group-focus-within:opacity-100"
-      >
-        {label}
-      </span>
-    </div>
-  );
-}
-
 // Listado paginado de usuarios con gestión completa para administrador (1.6 y 1.7)
 export function UsersList({ initialData, currentUserId }: UsersListProps) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const [isPending, startTransition] = React.useTransition();
+  const { query, setQuery, isPending, applyFilter, refresh } =
+    useUrlSearchFilters(initialData.filters.q);
 
-  const [query, setQuery] = React.useState(initialData.filters.q);
   const [createOpen, setCreateOpen] = React.useState(false);
   const [editingUser, setEditingUser] = React.useState<UserListItem | null>(null);
   const [toggleTarget, setToggleTarget] = React.useState<UserListItem | null>(null);
   const [toggling, setToggling] = React.useState(false);
-
-  const applyFilter = React.useCallback(
-    (updates: Record<string, string | null>) => {
-      const qs = buildPaginationQueryString(searchParams, updates);
-      startTransition(() => {
-        router.replace(qs ? `${pathname}?${qs}` : pathname);
-      });
-    },
-    [pathname, router, searchParams]
-  );
-
-  // Debounce breve al escribir para no saturar el servidor
-  React.useEffect(() => {
-    const trimmed = query.trim();
-    if (trimmed === initialData.filters.q) return;
-    const timer = window.setTimeout(() => {
-      applyFilter({ q: trimmed || null });
-    }, 300);
-    return () => window.clearTimeout(timer);
-  }, [query, initialData.filters.q, applyFilter]);
-
-  function refreshList() {
-    startTransition(() => {
-      router.refresh();
-    });
-  }
 
   async function handleConfirmToggle() {
     if (!toggleTarget) return;
@@ -149,7 +82,7 @@ export function UsersList({ initialData, currentUserId }: UsersListProps) {
           : `${toggleTarget.name} fue desactivado`
       );
       setToggleTarget(null);
-      refreshList();
+      refresh();
     } catch {
       notify.error("Error de conexión. Intenta nuevamente.");
     } finally {
@@ -205,14 +138,14 @@ export function UsersList({ initialData, currentUserId }: UsersListProps) {
         const isSelf = u.id === currentUserId;
         return (
           <div className="inline-flex items-center justify-end gap-2">
-            <ActionIconButton
+            <IconActionButton
               label="Editar usuario"
               onClick={() => setEditingUser(u)}
             >
               <Pencil className="h-4 w-4" aria-hidden="true" />
-            </ActionIconButton>
+            </IconActionButton>
             {!isSelf && (
-              <ActionIconButton
+              <IconActionButton
                 label={u.isActive ? "Desactivar cuenta" : "Reactivar cuenta"}
                 variant={u.isActive ? "danger" : "secondary"}
                 onClick={() => setToggleTarget(u)}
@@ -222,7 +155,7 @@ export function UsersList({ initialData, currentUserId }: UsersListProps) {
                 ) : (
                   <UserCheck className="h-4 w-4" aria-hidden="true" />
                 )}
-              </ActionIconButton>
+              </IconActionButton>
             )}
           </div>
         );
@@ -375,15 +308,13 @@ export function UsersList({ initialData, currentUserId }: UsersListProps) {
         <Pagination pagination={initialData.pagination} itemLabel="usuarios" />
       </Card>
 
-      {createOpen && (
-        <UserFormModal
-          open
-          mode="create"
-          currentUserId={currentUserId}
-          onClose={() => setCreateOpen(false)}
-          onSaved={refreshList}
-        />
-      )}
+      <UserFormModal
+        open={createOpen}
+        mode="create"
+        currentUserId={currentUserId}
+        onClose={() => setCreateOpen(false)}
+        onSaved={refresh}
+      />
 
       {editingUser && (
         <UserFormModal
@@ -393,7 +324,7 @@ export function UsersList({ initialData, currentUserId }: UsersListProps) {
           user={editingUser}
           currentUserId={currentUserId}
           onClose={() => setEditingUser(null)}
-          onSaved={refreshList}
+          onSaved={refresh}
         />
       )}
 

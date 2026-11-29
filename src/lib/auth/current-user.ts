@@ -1,3 +1,4 @@
+import * as React from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection, NextResponse } from "next/server";
@@ -20,39 +21,41 @@ export interface CurrentUser {
   role: SessionRole;
 }
 
-// Obtiene el usuario autenticado validando firma HMAC, estado activo y tokenVersion en DB
-export async function getCurrentUser(): Promise<CurrentUser | null> {
-  await connection();
-  const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  if (!token) return null;
+// Obtiene el usuario autenticado validando firma HMAC, estado activo y tokenVersion en DB (deduplicado por request)
+export const getCurrentUser = React.cache(
+  async (): Promise<CurrentUser | null> => {
+    await connection();
+    const cookieStore = await cookies();
+    const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+    if (!token) return null;
 
-  const payload = verifySessionToken(token);
-  if (!payload) return null;
+    const payload = verifySessionToken(token);
+    if (!payload) return null;
 
-  const user = await prisma.user.findUnique({
-    where: { id: payload.userId },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      role: true,
-      isActive: true,
-      tokenVersion: true,
-    },
-  });
+    const user = await prisma.user.findUnique({
+      where: { id: payload.userId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        isActive: true,
+        tokenVersion: true,
+      },
+    });
 
-  if (!user || !user.isActive || user.tokenVersion !== payload.tokenVersion) {
-    return null;
+    if (!user || !user.isActive || user.tokenVersion !== payload.tokenVersion) {
+      return null;
+    }
+
+    return {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+    };
   }
-
-  return {
-    id: user.id,
-    name: user.name,
-    email: user.email,
-    role: user.role,
-  };
-}
+);
 
 // Exige sesión válida en Server Components y redirige a /login conservando destino
 export async function requireUser(currentPath = "/"): Promise<CurrentUser> {
