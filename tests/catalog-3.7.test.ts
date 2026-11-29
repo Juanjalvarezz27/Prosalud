@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { readProductsExcelBuffer, type RawExcelProductRow } from "../src/lib/catalog/excel-reader.ts";
 import {
+  paginateImportPlanRows,
   planProductImport,
   type ExistingProductSnapshot,
 } from "../src/lib/catalog/import-planner.ts";
@@ -124,5 +125,21 @@ describe("3.7 Importación: vista previa y Anexo A.1", () => {
     assert.equal(plan.summary.errors, 0);
     assert.ok(plan.summary.toCreate > 790);
     assert.ok(plan.summary.createSinPrecio >= 90);
+  });
+
+  it("filtra y pagina las filas de la vista previa en servidor respetando límite máximo", () => {
+    const plan = planProductImport(ANEXO_A1_ROWS, []);
+    const page1 = paginateImportPlanRows(plan, { page: 1, pageSize: 4, action: "ALL" });
+    assert.equal(page1.action, "ALL");
+    assert.equal(page1.result.items.length, 4);
+    assert.equal(page1.result.pagination.total, 10);
+    assert.equal(page1.result.pagination.totalPages, 3);
+    assert.equal(page1.result.pagination.hasNextPage, true);
+
+    const errorsOnly = paginateImportPlanRows(plan, { page: 99, pageSize: 500, action: "ERROR" });
+    assert.equal(errorsOnly.action, "ERROR");
+    assert.equal(errorsOnly.result.items.length, 2);
+    assert.equal(errorsOnly.result.pagination.page, 1);
+    assert.equal(errorsOnly.result.pagination.pageSize, 100);
   });
 });

@@ -4,14 +4,16 @@ import { recordAudit, type AuditActor } from "@/src/lib/audit/logger";
 import { buildPriceAuditDetail } from "./price-diff";
 import { readProductsExcelBuffer } from "./excel-reader";
 import {
+  paginateImportPlanRows,
   planProductImport,
   type ExistingProductSnapshot,
   type ImportPlanResult,
+  type ImportPreviewFilter,
 } from "./import-planner";
 import { buildImportReport, type ImportApplyReport } from "./import-report";
 
-export type { ImportApplyReport };
-export { buildImportReport };
+export type { ImportApplyReport, ImportPreviewFilter };
+export { buildImportReport, paginateImportPlanRows };
 
 export async function loadExistingProductsSnapshot(
   tx: Prisma.TransactionClient | typeof prisma = prisma

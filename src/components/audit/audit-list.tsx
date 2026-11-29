@@ -10,8 +10,9 @@ import {
   Input,
   Pagination,
   Select,
+  SkeletonField,
+  SkeletonPagination,
   SkeletonTable,
-  SkeletonText,
   type DataTableColumn,
 } from "@/src/components/ui";
 import { formatDateTimeVe } from "@/src/lib/dates";
@@ -67,16 +68,13 @@ const ACTION_OPTIONS = [
 
 export function AuditListSkeleton() {
   return (
-    <Card layer={1} padding="lg" className="space-y-4">
+    <Card layer={1} padding="lg" className="space-y-4" aria-busy="true" aria-label="Cargando auditoría">
       <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-        <div className="md:col-span-8">
-          <SkeletonText lines={1} />
-        </div>
-        <div className="md:col-span-4">
-          <SkeletonText lines={1} />
-        </div>
+        <SkeletonField className="md:col-span-8" labelClassName="w-32" />
+        <SkeletonField className="md:col-span-4" labelClassName="w-28" />
       </div>
-      <SkeletonTable rows={6} columns={4} />
+      <SkeletonTable rows={5} columns={4} variant="audit" />
+      <SkeletonPagination />
     </Card>
   );
 }
@@ -112,7 +110,7 @@ export function AuditList({ initialData }: AuditListProps) {
       </div>
 
       {isPending ? (
-        <SkeletonTable rows={5} columns={4} />
+        <SkeletonTable rows={5} columns={4} variant="audit" />
       ) : (
         <DataTable
           data={initialData.items}

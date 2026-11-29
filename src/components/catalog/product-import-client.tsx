@@ -18,6 +18,7 @@ import {
   Card,
   DataTable,
   Select,
+  Skeleton,
   SkeletonText,
   type DataTableColumn,
 } from "@/src/components/ui";
@@ -28,6 +29,7 @@ import {
   getPriceStatusLabel,
   getPriceStatusVariant,
 } from "@/src/lib/catalog/labels";
+import type { PaginationMeta } from "@/src/lib/pagination";
 import type {
   ImportPlanSummary,
   ImportRowAction,
@@ -40,7 +42,9 @@ interface PreviewResponse {
   fileName: string;
   sheetName: string;
   summary: ImportPlanSummary;
+  action: string;
   rows: PlannedImportRow[];
+  pagination: PaginationMeta;
 }
 
 interface ApplyResponse {
@@ -78,6 +82,11 @@ const FILTER_OPTIONS = [
   { value: "UNCHANGED", label: "Sin cambios" },
 ];
 
+export interface ProductImportClientProps {
+  onClose?: () => void;
+  onImported?: () => void;
+}
+
 function formatOptUsd(value: string | null): string {
   if (!value) return "—";
   return formatUsd(parseCents(value));
@@ -85,15 +94,34 @@ function formatOptUsd(value: string | null): string {
 
 export function ProductImportSkeleton() {
   return (
-    <Card layer={1} padding="lg" className="space-y-4">
-      <SkeletonText lines={2} className="max-w-md" />
-      <div className="h-36 rounded-[var(--ps-radius-md)] border border-dashed border-[var(--ps-border)] bg-[var(--ps-surface-subtle)]" />
-    </Card>
+    <div aria-busy="true" aria-label="Cargando importación de productos" className="space-y-4">
+      <Skeleton rounded="full" className="h-9 w-36" />
+      <Card layer={1} padding="lg" className="space-y-5">
+        <div className="space-y-2">
+          <Skeleton className="h-5 w-64 max-w-full" />
+          <SkeletonText lines={2} className="max-w-2xl" />
+        </div>
+        <div className="flex min-h-56 flex-col items-center justify-center gap-3 rounded-[var(--ps-radius-lg)] border border-dashed border-[var(--ps-border)] bg-[var(--ps-surface-subtle)] p-6">
+          <Skeleton rounded="lg" className="h-8 w-8" />
+          <div className="flex w-full flex-col items-center gap-2">
+            <Skeleton className="h-4 w-64 max-w-full" />
+            <Skeleton className="h-3 w-40 max-w-full" />
+          </div>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Skeleton rounded="full" className="h-9 w-28" />
+            <Skeleton rounded="full" className="h-9 w-48" />
+          </div>
+        </div>
+      </Card>
+    </div>
   );
 }
 
 // Carga y vista previa paginada del Excel de productos (3.6 - 3.7)
-export function ProductImportClient() {
+export function ProductImportClient({
+  onClose,
+  onImported,
+}: ProductImportClientProps) {
   const router = useRouter();
   const inputRef = React.useRef<HTMLInputElement | null>(null);
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
@@ -104,9 +132,11 @@ export function ProductImportClient() {
   const [report, setReport] = React.useState<ImportApplyReport | null>(null);
   const [actionFilter, setActionFilter] = React.useState<string>("ALL");
   const [page, setPage] = React.useState<number>(1);
+  const previewRequestId = React.useRef(0);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] ?? null;
+    previewRequestId.current += 1;
     setSelectedFile(file);
     setErrorMessage(null);
     setPreview(null);
@@ -115,25 +145,30 @@ export function ProductImportClient() {
     setPage(1);
   };
 
-  const handleGeneratePreview = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedFile) {
-      setErrorMessage("Selecciona un archivo .xlsx primero.");
-      return;
-    }
-
+  const fetchPreviewPage = async (
+    file: File,
+    targetPage: number,
+    targetAction: string,
+    options: { notifyOnSuccess?: boolean } = {}
+  ) => {
+    const requestId = ++previewRequestId.current;
     setLoading(true);
     setErrorMessage(null);
 
     try {
       const formData = new FormData();
-      formData.append("file", selectedFile);
+      formData.append("file", file);
+      formData.append("page", String(targetPage));
+      formData.append("pageSize", String(PREVIEW_PAGE_SIZE));
+      formData.append("action", targetAction);
 
       const res = await fetch("/api/products/import/preview", {
         method: "POST",
         body: formData,
       });
       const data = (await res.json()) as PreviewResponse | { error?: string };
+
+      if (requestId !== previewRequestId.current) return;
 
       if (!res.ok || !("ok" in data)) {
         const msg =
@@ -148,16 +183,32 @@ export function ProductImportClient() {
 
       setPreview(data);
       setReport(null);
-      setActionFilter("ALL");
-      setPage(1);
-      notify.success(
-        `Vista previa lista: ${data.summary.totalRows} filas analizadas`
-      );
+      setActionFilter(data.action);
+      setPage(data.pagination.page);
+      if (options.notifyOnSuccess) {
+        notify.success(
+          `Vista previa lista: ${data.summary.totalRows} filas analizadas`
+        );
+      }
     } catch {
-      setErrorMessage("Error de conexión al analizar el archivo.");
+      if (requestId === previewRequestId.current) {
+        setErrorMessage("Error de conexión al analizar el archivo.");
+      }
     } finally {
-      setLoading(false);
+      if (requestId === previewRequestId.current) {
+        setLoading(false);
+      }
     }
+  };
+
+  const handleGeneratePreview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedFile) {
+      setErrorMessage("Selecciona un archivo .xlsx primero.");
+      return;
+    }
+
+    await fetchPreviewPage(selectedFile, 1, "ALL", { notifyOnSuccess: true });
   };
 
   const handleApplyImport = async () => {
@@ -190,7 +241,8 @@ export function ProductImportClient() {
       notify.success(
         `Importación completada: ${data.report.created} creados, ${data.report.updated} actualizados`
       );
-      router.refresh();
+      if (onImported) onImported();
+      else router.refresh();
     } catch {
       setErrorMessage("Error de conexión al aplicar la importación.");
     } finally {
@@ -198,22 +250,22 @@ export function ProductImportClient() {
     }
   };
 
-  const filteredRows = React.useMemo(() => {
-    if (!preview) return [];
-    if (actionFilter === "ALL") return preview.rows;
-    return preview.rows.filter((r) => r.action === actionFilter);
-  }, [preview, actionFilter]);
+  const previewRows = preview?.rows ?? [];
+  const totalFiltered = preview?.pagination.total ?? 0;
+  const totalPages = Math.max(1, preview?.pagination.totalPages ?? 1);
+  const safePage = preview?.pagination.page ?? page;
 
-  const totalPages = Math.max(
-    1,
-    Math.ceil(filteredRows.length / PREVIEW_PAGE_SIZE)
-  );
-  const safePage = Math.min(page, totalPages);
+  const handleActionFilterChange = (nextAction: string) => {
+    setActionFilter(nextAction);
+    if (selectedFile) {
+      void fetchPreviewPage(selectedFile, 1, nextAction);
+    }
+  };
 
-  const paginatedRows = React.useMemo(() => {
-    const start = (safePage - 1) * PREVIEW_PAGE_SIZE;
-    return filteredRows.slice(start, start + PREVIEW_PAGE_SIZE);
-  }, [filteredRows, safePage]);
+  const handlePageChange = (nextPage: number) => {
+    if (!selectedFile || loading) return;
+    void fetchPreviewPage(selectedFile, nextPage, actionFilter);
+  };
 
   const columns: Array<DataTableColumn<PlannedImportRow>> = React.useMemo(
     () => [
@@ -299,7 +351,7 @@ export function ProductImportClient() {
 
   return (
     <div className="space-y-4">
-      <div>
+      {!onClose ? (
         <Link
           href="/productos"
           className="ps-pressable inline-flex items-center gap-1.5 rounded-full border border-[var(--ps-border)] bg-white px-3.5 py-2 text-xs font-medium text-[var(--ps-text)] shadow-xs transition hover:bg-[var(--ps-surface-subtle)]"
@@ -307,13 +359,10 @@ export function ProductImportClient() {
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           Volver al catálogo
         </Link>
-      </div>
+      ) : null}
 
       <Card layer={1} padding="lg" className="space-y-5">
         <div className="space-y-1">
-          <h2 className="text-base font-semibold text-[var(--ps-text)]">
-            Importar lista de precios (.xlsx)
-          </h2>
           <p className="text-xs text-[var(--ps-text-secondary)]">
             Estructura esperada: N°, Categoría / Marca, Descripción, PVP Divisas
             ($) y PVP Bs ($). Máximo 5 MB y 5.000 filas (R18).
@@ -395,10 +444,8 @@ export function ProductImportClient() {
               <Select
                 label="Filtrar filas"
                 value={actionFilter}
-                onChange={(e) => {
-                  setActionFilter(e.target.value);
-                  setPage(1);
-                }}
+                disabled={loading}
+                onChange={(e) => handleActionFilterChange(e.target.value)}
                 options={FILTER_OPTIONS}
               />
             </div>
@@ -449,7 +496,7 @@ export function ProductImportClient() {
           </div>
 
           <DataTable
-            data={paginatedRows}
+            data={previewRows}
             columns={columns}
             keyExtractor={(row) => `${row.rowNumber}-${row.action}`}
             emptyTitle="Sin filas para este filtro"
@@ -503,15 +550,15 @@ export function ProductImportClient() {
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--ps-border)] pt-3 text-xs text-[var(--ps-text-secondary)]">
             <span className="ps-tabular">
-              Mostrando {paginatedRows.length} de {filteredRows.length} filas ·
+              Mostrando {previewRows.length} de {totalFiltered} filas ·
               Página {safePage} de {totalPages}
             </span>
             <div className="flex items-center gap-1.5">
               <Button
                 variant="outline"
                 size="sm"
-                disabled={safePage <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={loading || safePage <= 1}
+                onClick={() => handlePageChange(Math.max(1, safePage - 1))}
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 Anterior
@@ -519,8 +566,10 @@ export function ProductImportClient() {
               <Button
                 variant="outline"
                 size="sm"
-                disabled={safePage >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                disabled={loading || safePage >= totalPages}
+                onClick={() =>
+                  handlePageChange(Math.min(totalPages, safePage + 1))
+                }
               >
                 Siguiente
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -630,12 +679,18 @@ export function ProductImportClient() {
             >
               Importar otro archivo
             </Button>
-            <Link
-              href="/productos"
-              className="ps-pressable inline-flex min-h-9 items-center justify-center rounded-full bg-[var(--ps-green-700)] px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-[var(--ps-green-800)]"
-            >
-              Ver catálogo de productos
-            </Link>
+            {onClose ? (
+              <Button variant="outline" size="sm" onClick={onClose}>
+                Cerrar
+              </Button>
+            ) : (
+              <Link
+                href="/productos"
+                className="ps-pressable inline-flex min-h-9 items-center justify-center rounded-full bg-[var(--ps-green-700)] px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-[var(--ps-green-800)]"
+              >
+                Ver catálogo de productos
+              </Link>
+            )}
           </div>
         </Card>
       ) : null}

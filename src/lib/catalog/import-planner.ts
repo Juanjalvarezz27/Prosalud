@@ -1,4 +1,5 @@
 import { centsToDecimalString, parseCents, roundHalfUp } from "../money.ts";
+import { buildPaginatedResult, type PaginatedResult } from "../pagination.ts";
 import type { RawExcelProductRow } from "./excel-reader.ts";
 import {
   cleanCatalogText,
@@ -337,4 +338,53 @@ export function planProductImport(
   }
 
   return { summary, rows };
+}
+
+const ALLOWED_PREVIEW_ACTIONS = new Set<string>([
+  "ALL",
+  "CREATE",
+  "UPDATE",
+  "UNCHANGED",
+  "DUPLICATE",
+  "ERROR",
+]);
+
+export type ImportPreviewFilter = "ALL" | ImportRowAction;
+
+// Filtra y pagina en servidor las filas del plan de importación (5.6 / 3.7)
+export function paginateImportPlanRows(
+  plan: ImportPlanResult,
+  options: { page?: number; pageSize?: number; action?: string } = {}
+): {
+  action: ImportPreviewFilter;
+  result: PaginatedResult<PlannedImportRow>;
+} {
+  const action = (
+    options.action && ALLOWED_PREVIEW_ACTIONS.has(options.action)
+      ? options.action
+      : "ALL"
+  ) as ImportPreviewFilter;
+
+  const filtered =
+    action === "ALL"
+      ? plan.rows
+      : plan.rows.filter((row) => row.action === action);
+
+  const safePageSize = Math.min(Math.max(1, options.pageSize ?? 20), 100);
+  const total = filtered.length;
+  const totalPages = total === 0 ? 0 : Math.ceil(total / safePageSize);
+  const requestedPage = Math.max(1, options.page ?? 1);
+  const safePage =
+    totalPages === 0 ? 1 : Math.min(requestedPage, totalPages);
+  const start = (safePage - 1) * safePageSize;
+
+  return {
+    action,
+    result: buildPaginatedResult({
+      items: filtered.slice(start, start + safePageSize),
+      total,
+      page: safePage,
+      pageSize: safePageSize,
+    }),
+  };
 }

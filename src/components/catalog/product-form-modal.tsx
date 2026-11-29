@@ -14,12 +14,14 @@ export interface ProductFormModalProps {
   open: boolean;
   onClose: () => void;
   categories: CategoryOption[];
+  initialCategoryId?: string;
   product?: ProductListItem | null;
   onSaved: (product: ProductListItem) => void;
 }
 
 interface InnerFormProps {
   activeCategories: CategoryOption[];
+  initialCategoryId?: string;
   product?: ProductListItem | null;
   onClose: () => void;
   onSaved: (product: ProductListItem) => void;
@@ -29,6 +31,7 @@ interface InnerFormProps {
 
 function ProductFormBody({
   activeCategories,
+  initialCategoryId,
   product,
   onClose,
   onSaved,
@@ -36,7 +39,11 @@ function ProductFormBody({
 }: InnerFormProps) {
   const isEditing = Boolean(product);
   const [categoryId, setCategoryId] = React.useState(
-    () => product?.categoryId ?? activeCategories[0]?.id ?? ""
+    () =>
+      product?.categoryId ??
+      initialCategoryId ??
+      activeCategories[0]?.id ??
+      ""
   );
   const [description, setDescription] = React.useState(
     () => product?.description ?? ""
@@ -160,6 +167,7 @@ export function ProductFormModal({
   open,
   onClose,
   categories,
+  initialCategoryId,
   product,
   onSaved,
 }: ProductFormModalProps) {
@@ -199,8 +207,9 @@ export function ProductFormModal({
     >
       {open ? (
         <ProductFormBody
-          key={product?.id ?? "new"}
+          key={`${product?.id ?? "new"}:${initialCategoryId ?? ""}`}
           activeCategories={activeCategories}
+          initialCategoryId={initialCategoryId}
           product={product}
           onClose={onClose}
           onSaved={onSaved}

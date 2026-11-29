@@ -12,8 +12,10 @@ import {
   Input,
   Pagination,
   Select,
+  Skeleton,
+  SkeletonField,
+  SkeletonPagination,
   SkeletonTable,
-  SkeletonText,
   type DataTableColumn,
 } from "@/src/components/ui";
 import { formatDateVe } from "@/src/lib/dates";
@@ -30,19 +32,18 @@ export interface UsersListProps {
 
 export function UsersListSkeleton() {
   return (
-    <Card layer={1} padding="lg" className="space-y-4">
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-        <div className="md:col-span-6">
-          <SkeletonText lines={1} />
-        </div>
-        <div className="md:col-span-3">
-          <SkeletonText lines={1} />
-        </div>
-        <div className="md:col-span-3">
-          <SkeletonText lines={1} />
-        </div>
+    <Card layer={1} padding="lg" className="space-y-4" aria-busy="true" aria-label="Cargando usuarios">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Skeleton className="h-4 w-56" />
+        <Skeleton rounded="full" className="h-11 w-40" />
       </div>
-      <SkeletonTable rows={5} columns={5} />
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+        <SkeletonField className="md:col-span-6" labelClassName="w-28" />
+        <SkeletonField className="md:col-span-3" labelClassName="w-12" />
+        <SkeletonField className="md:col-span-3" labelClassName="w-16" />
+      </div>
+      <SkeletonTable rows={5} columns={5} variant="user" />
+      <SkeletonPagination />
     </Card>
   );
 }
@@ -222,7 +223,7 @@ export function UsersList({ initialData, currentUserId }: UsersListProps) {
         </div>
 
         {isPending ? (
-          <SkeletonTable rows={4} columns={5} />
+          <SkeletonTable rows={4} columns={5} variant="user" />
         ) : (
           <DataTable
             data={initialData.items}
@@ -345,6 +346,7 @@ export function UsersList({ initialData, currentUserId }: UsersListProps) {
             : "El usuario podrá volver a ingresar al sistema con sus credenciales."
         }
         confirmLabel={toggleTarget?.isActive ? "Sí, desactivar" : "Sí, reactivar"}
+        confirmationPhrase={toggleTarget?.isActive ? "DESACTIVAR" : undefined}
       />
     </>
   );

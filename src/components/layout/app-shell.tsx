@@ -4,7 +4,21 @@ import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { AlertTriangle, LogOut, Menu, RefreshCw, X } from "lucide-react";
+import {
+  AlertTriangle,
+  CircleDollarSign,
+  Compass,
+  FileSpreadsheet,
+  History,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Package,
+  RefreshCw,
+  Tags,
+  Users,
+  X,
+} from "lucide-react";
 import { APP_NAV_ITEMS } from "@/src/config/navigation";
 import { cn } from "@/src/lib/cn";
 import { notify } from "@/src/lib/notify";
@@ -23,7 +37,27 @@ export interface AppShellProps {
 
 function isRouteActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
+  if (href === "/productos" && pathname.startsWith("/productos/categorias")) {
+    return false;
+  }
   return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function PageTitleIcon({ pathname }: { pathname: string }) {
+  const props = {
+    className: "h-5 w-5 sm:h-6 sm:w-6",
+    "aria-hidden": true as const,
+  };
+  if (pathname === "/") return <LayoutDashboard {...props} />;
+  if (pathname === "/productos/categorias") return <Tags {...props} />;
+  if (pathname === "/productos/importar") return <FileSpreadsheet {...props} />;
+  if (pathname === "/productos" || pathname.startsWith("/productos/")) {
+    return <Package {...props} />;
+  }
+  if (pathname === "/tasas") return <CircleDollarSign {...props} />;
+  if (pathname === "/usuarios") return <Users {...props} />;
+  if (pathname === "/auditoria") return <History {...props} />;
+  return <Compass {...props} />;
 }
 
 // Estructura responsive global: sidebar flotante en escritorio y navbar superior con menú hamburguesa en móvil
@@ -44,8 +78,14 @@ export function AppShell({
   const [clientIndicator, setClientIndicator] =
     React.useState<BcvIndicatorData | null>(null);
   const [retryingBcv, setRetryingBcv] = React.useState(false);
+  const mainRef = React.useRef<HTMLElement | null>(null);
 
   const indicator = clientIndicator ?? bcvIndicator ?? null;
+
+  // El scroll vive dentro de <main>, así que cada cambio de ruta debe volver arriba
+  React.useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 });
+  }, [pathname]);
 
   React.useEffect(() => {
     if (bcvIndicator) return;
@@ -124,10 +164,10 @@ export function AppShell({
   }, [menuOpen]);
 
   return (
-    <div className="ps-canvas min-h-screen w-full overflow-x-hidden pb-6">
-      <div className="flex min-h-screen w-full gap-5 p-3 sm:p-5">
+    <div className="ps-canvas flex h-dvh w-full flex-col overflow-hidden">
+      <div className="flex min-h-0 w-full flex-1 gap-5 p-3 sm:p-5">
         {/* Barra lateral flotante en escritorio (Capa 3 · Vidrio esmerilado) */}
-        <aside className="ps-layer-3 sticky top-5 hidden h-[calc(100vh-2.5rem)] w-64 shrink-0 flex-col justify-between gap-3 rounded-[var(--ps-radius-xl)] p-3.5 lg:flex">
+        <aside className="ps-layer-3 hidden h-full w-64 shrink-0 flex-col justify-between gap-3 rounded-[var(--ps-radius-xl)] p-3.5 lg:flex">
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-0.5">
             <Link
               href="/"
@@ -196,63 +236,77 @@ export function AppShell({
         </aside>
 
         {/* Área de contenido principal a ancho completo */}
-        <div className="flex min-w-0 flex-1 flex-col gap-5">
-          <header className="ps-layer-3 sticky top-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-[var(--ps-radius-lg)] px-3.5 py-2.5 sm:top-5 sm:px-6 sm:py-3">
-            <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-              {/* Botón hamburguesa arriba en móvil/tablet */}
-              <button
-                type="button"
-                onClick={() => setMenuOpen(true)}
-                aria-label="Abrir menú de navegación"
-                aria-expanded={menuOpen}
-                className="ps-pressable flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[var(--ps-radius-sm)] border border-[var(--ps-border)] bg-white text-[var(--ps-text)] shadow-xs hover:bg-[var(--ps-surface-subtle)] lg:hidden"
-              >
-                <Menu className="h-5 w-5" aria-hidden="true" />
-              </button>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
+          {/* Barra compacta solo para móvil/tablet: el encabezado con el título se desplaza con el contenido */}
+          <header className="ps-layer-3 z-20 flex shrink-0 items-center gap-2.5 rounded-[var(--ps-radius-lg)] px-3 py-2 lg:hidden">
+            {/* Botón hamburguesa arriba en móvil/tablet */}
+            <button
+              type="button"
+              onClick={() => setMenuOpen(true)}
+              aria-label="Abrir menú de navegación"
+              aria-expanded={menuOpen}
+              className="ps-pressable flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[var(--ps-radius-sm)] border border-[var(--ps-border)] bg-white text-[var(--ps-text)] shadow-xs hover:bg-[var(--ps-surface-subtle)]"
+            >
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            </button>
 
-              <Link
-                href="/"
-                className="flex h-10 w-12 shrink-0 items-center justify-center rounded-[var(--ps-radius-sm)] bg-white p-1 shadow-xs lg:hidden"
-              >
-                <Image
-                  src="/logo.png"
-                  alt="Logo ProSalud"
-                  width={634}
-                  height={184}
-                  priority
-                  className="h-full w-auto object-contain"
-                />
-              </Link>
-
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <h1 className="truncate text-base font-bold tracking-tight text-[var(--ps-text)] sm:text-xl">
-                    {title}
-                  </h1>
-                  {badgeText && (
-                    <span className="hidden rounded-full border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--ps-green-800)] sm:inline-flex">
-                      {badgeText}
-                    </span>
-                  )}
-                </div>
-                {subtitle && (
-                  <p className="hidden truncate text-xs text-[var(--ps-text-secondary)] sm:block">
-                    {subtitle}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 sm:gap-2.5">
-              {headerActions}
-            </div>
+            <Link
+              href="/"
+              className="flex h-10 w-12 shrink-0 items-center justify-center rounded-[var(--ps-radius-sm)] bg-white p-1 shadow-xs"
+            >
+              <Image
+                src="/logo.png"
+                alt="Logo ProSalud"
+                width={634}
+                height={184}
+                priority
+                className="h-full w-auto object-contain"
+              />
+            </Link>
           </header>
 
-          <main className="flex min-w-0 flex-1 flex-col">
+          <main
+            ref={mainRef}
+            className="ps-scrollbar-subtle flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain pr-0.5"
+          >
             <div
               key={pathname}
-              className="ps-route-enter flex min-w-0 flex-1 flex-col gap-5"
+              className="ps-route-enter flex min-w-0 flex-1 flex-col gap-5 pb-6"
             >
+              {/* Título de la página: se desplaza junto con el resto del contenido */}
+              <div className="ps-layer-1 flex flex-wrap items-center justify-between gap-3 rounded-[var(--ps-radius-lg)] px-3.5 py-3 sm:px-6 sm:py-4">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--ps-radius-md)] border border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)]/70 text-[var(--ps-teal-700)] shadow-xs sm:h-12 sm:w-12">
+                    <PageTitleIcon
+                      pathname={pathname}
+                    />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <h1 className="truncate text-lg font-bold leading-tight tracking-tight text-[var(--ps-text)] sm:text-2xl">
+                        {title}
+                      </h1>
+                      {badgeText && (
+                        <span className="hidden rounded-full border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--ps-green-800)] sm:inline-flex">
+                          {badgeText}
+                        </span>
+                      )}
+                    </div>
+                    {subtitle && (
+                      <p className="hidden truncate pt-0.5 text-xs text-[var(--ps-text-secondary)] sm:block sm:text-sm">
+                        {subtitle}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {headerActions ? (
+                  <div className="flex w-full items-center gap-2 sm:w-auto sm:justify-end">
+                    {headerActions}
+                  </div>
+                ) : null}
+              </div>
+
               {indicator && (!indicator.hasRate || indicator.isOutdated) && (
                 <div
                   role="alert"

@@ -7,8 +7,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-  SkeletonCard,
-  SkeletonStat,
+  Skeleton,
 } from "@/src/components/ui";
 import { requireUser } from "@/src/lib/auth/current-user";
 import { getBcvIndicatorData } from "@/src/lib/bcv/queries";
@@ -100,13 +99,32 @@ async function AuthenticatedHome() {
 
 function HomeSkeleton() {
   return (
-    <div className="ps-canvas min-h-screen w-full p-4 sm:p-6">
+    <div
+      aria-busy="true"
+      aria-label="Cargando panel principal"
+      className="ps-canvas min-h-screen w-full p-4 sm:p-6"
+    >
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="lg:col-span-8">
-          <SkeletonStat />
+        <div className="ps-layer-2 space-y-4 rounded-[var(--ps-radius-xl)] p-5 sm:p-6 lg:col-span-5">
+          <div className="flex items-center justify-between gap-2">
+            <Skeleton className="h-3 w-32" />
+            <Skeleton rounded="full" className="h-6 w-24" />
+          </div>
+          <Skeleton className="h-9 w-40" />
+          <Skeleton className="h-4 w-full max-w-64" />
+          <Skeleton rounded="full" className="h-9 w-40" />
         </div>
-        <div className="lg:col-span-4">
-          <SkeletonCard />
+        <div className="ps-layer-1 space-y-4 rounded-[var(--ps-radius-xl)] p-5 sm:p-6 lg:col-span-7">
+          <div className="flex items-center gap-2">
+            <Skeleton className="h-5 w-48 max-w-[60%]" />
+            <Skeleton rounded="full" className="h-6 w-24" />
+          </div>
+          <div className="space-y-2">
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-5/6" />
+            <Skeleton className="h-4 w-2/3" />
+          </div>
+          <Skeleton className="h-3.5 w-56 max-w-full" />
         </div>
       </div>
     </div>

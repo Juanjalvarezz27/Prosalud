@@ -10,6 +10,7 @@ import { computeProductPriceSummary } from "@/src/lib/catalog/pricing";
 import { getProductDetailById } from "@/src/lib/catalog/queries";
 import { validateProductInput } from "@/src/lib/catalog/validation";
 import { getBcvIndicatorData } from "@/src/lib/bcv/queries";
+import { hasProductHistory } from "@/src/lib/catalog/deletion";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -51,6 +52,62 @@ export async function GET(_request: NextRequest, context: RouteContext) {
       isOutdated: bcv.isOutdated,
     },
   });
+}
+
+export async function DELETE(_request: NextRequest, context: RouteContext) {
+  const auth = await requireApiPermission("products:manage");
+  if (auth.errorResponse) {
+    return auth.errorResponse;
+  }
+
+  const { id } = await context.params;
+  const result = await prisma.$transaction(async (tx) => {
+    const product = await tx.product.findUnique({
+      where: { id },
+      select: { id: true, description: true },
+    });
+
+    if (!product) {
+      return { status: "not_found" as const };
+    }
+
+    const auditEntries = await tx.auditLog.findMany({
+      where: { entity: "Product", entityId: id },
+      select: { action: true },
+    });
+
+    if (hasProductHistory(auditEntries.map((entry) => entry.action))) {
+      return { status: "has_history" as const };
+    }
+
+    await tx.product.delete({ where: { id } });
+    await recordAudit({
+      tx,
+      actor: auth.user,
+      action: "PRODUCT_DELETED",
+      entity: "Product",
+      entityId: id,
+      detail: `Eliminó el producto "${product.description}".`,
+    });
+
+    return { status: "deleted" as const };
+  });
+
+  if (result.status === "not_found") {
+    return NextResponse.json(
+      { error: "Producto no encontrado." },
+      { status: 404 }
+    );
+  }
+
+  if (result.status === "has_history") {
+    return NextResponse.json(
+      { error: "No se puede eliminar un producto con historial registrado." },
+      { status: 409 }
+    );
+  }
+
+  return NextResponse.json({ success: true });
 }
 
 // Edición o activación/desactivación de producto con auditoría de precios (solo ADMIN, 3.5 / R14)

@@ -1,29 +1,25 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Eye,
-  FileSpreadsheet,
+  ChevronDown,
+  FlaskConical,
   Package,
-  Pencil,
-  Plus,
-  Power,
   Search,
-  Tag,
 } from "lucide-react";
 import {
   Badge,
   Button,
   Card,
   DataTable,
-  IconActionButton,
+  EmptyState,
   Input,
   Pagination,
   Select,
+  Skeleton,
+  SkeletonField,
   SkeletonTable,
-  SkeletonText,
   type DataTableColumn,
 } from "@/src/components/ui";
 import { useUrlSearchFilters } from "@/src/hooks/use-url-filters";
@@ -36,15 +32,18 @@ import {
   PRICE_STATUS_LABELS,
 } from "@/src/lib/catalog/labels";
 import type {
+  ProductCategoryGroupsResponse,
   ProductListItem,
   ProductListResponse,
 } from "@/src/lib/catalog/queries";
-import { ProductFormModal } from "./product-form-modal";
+import { ProductDetailModal } from "./product-detail-modal";
 
 export interface ProductsListProps {
-  initialData: ProductListResponse;
+  initialData: ProductCategoryGroupsResponse;
   canManage?: boolean;
 }
+
+const PRODUCTS_PER_CATEGORY_PAGE = 30;
 
 function formatOptionalUsd(value: string | null): string {
   if (!value) return "—";
@@ -71,23 +70,14 @@ const PRODUCT_COLUMNS: Array<DataTableColumn<ProductListItem>> = [
     header: "Producto",
     render: (row) => (
       <div className="flex flex-col gap-0.5">
-        <Link
-          href={`/productos/${row.id}`}
-          className="font-medium text-[var(--ps-text)] hover:text-[var(--ps-accent)] hover:underline"
-        >
+        <span className="font-medium text-[var(--ps-text)]">
           {row.description}
-        </Link>
+        </span>
         {!row.isActive ? (
           <span className="text-xs text-[var(--ps-text-secondary)]">Inactivo</span>
         ) : null}
       </div>
     ),
-  },
-  {
-    key: "categoryName",
-    header: "Categoría",
-    cellClassName: "text-sm text-[var(--ps-text-secondary)]",
-    render: (row) => row.categoryName,
   },
   {
     key: "priceDivisas",
@@ -106,97 +96,96 @@ const PRODUCT_COLUMNS: Array<DataTableColumn<ProductListItem>> = [
   {
     key: "priceStatus",
     header: "Estado",
+    align: "center",
+    headerClassName: "w-[180px]",
+    cellClassName: "w-[180px] whitespace-nowrap",
     render: (row) => (
       <Badge variant={getPriceStatusVariant(row.priceStatus)}>
         {getPriceStatusLabel(row.priceStatus)}
       </Badge>
     ),
   },
-  {
-    key: "actions",
-    header: "",
-    align: "right",
-    render: (row) => (
-      <Link
-        href={`/productos/${row.id}`}
-        aria-label={`Ver detalle de ${row.description}`}
-        className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--ps-text-secondary)] transition hover:bg-[var(--ps-surface-subtle)] hover:text-[var(--ps-text)]"
-      >
-        <Eye className="h-4 w-4" aria-hidden="true" />
-      </Link>
-    ),
-  },
 ];
 
 function buildProductColumns(params: {
-  canManage: boolean;
-  onEdit: (row: ProductListItem) => void;
-  onToggleStatus: (row: ProductListItem) => void;
+  onViewDetail: (row: ProductListItem) => void;
 }): Array<DataTableColumn<ProductListItem>> {
-  const base = PRODUCT_COLUMNS.slice(0, -1);
-  return [
-    ...base,
-    {
-      key: "actions",
-      header: params.canManage ? "Acciones" : "",
-      align: "right",
-      render: (row) => (
-        <div className="inline-flex items-center justify-end gap-1.5">
-          <Link
-            href={`/productos/${row.id}`}
-            aria-label={`Ver detalle de ${row.description}`}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--ps-text-secondary)] transition hover:bg-[var(--ps-surface-subtle)] hover:text-[var(--ps-text)]"
-          >
-            <Eye className="h-4 w-4" aria-hidden="true" />
-          </Link>
-          {params.canManage ? (
-            <>
-              <IconActionButton
-                label="Editar producto"
-                onClick={() => params.onEdit(row)}
+  return PRODUCT_COLUMNS.map((column) =>
+    column.key === "description"
+      ? {
+          ...column,
+          render: (row: ProductListItem) => (
+            <div className="flex flex-col gap-0.5">
+              <button
+                type="button"
+                onClick={() => params.onViewDetail(row)}
+                className="cursor-pointer text-left font-medium text-[var(--ps-text)] hover:text-[var(--ps-accent)] hover:underline"
               >
-                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-              </IconActionButton>
-              <IconActionButton
-                label={
-                  row.isActive ? "Desactivar producto" : "Reactivar producto"
-                }
-                variant={row.isActive ? "danger" : "outline"}
-                onClick={() => params.onToggleStatus(row)}
-              >
-                <Power className="h-3.5 w-3.5" aria-hidden="true" />
-              </IconActionButton>
-            </>
-          ) : null}
-        </div>
-      ),
-    },
-  ];
+                {row.description}
+              </button>
+              {!row.isActive ? (
+                <span className="text-xs text-[var(--ps-text-secondary)]">
+                  Inactivo
+                </span>
+              ) : null}
+            </div>
+          ),
+        }
+      : column
+  );
 }
 
 export function ProductsListSkeleton() {
   return (
-    <Card layer={1} padding="lg" className="space-y-4">
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-        <div className="md:col-span-5">
-          <SkeletonText lines={1} />
+    <div aria-busy="true" aria-label="Cargando productos" className="space-y-4">
+      <Card
+        layer={1}
+        padding="lg"
+        className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
+      >
+        <div className="flex items-center gap-3">
+          <Skeleton rounded="lg" className="h-10 w-10 shrink-0 sm:h-12 sm:w-12" />
+          <div className="space-y-2">
+            <Skeleton className="h-6 w-40" />
+            <Skeleton className="h-4 w-64 max-w-full" />
+          </div>
         </div>
-        <div className="md:col-span-3">
-          <SkeletonText lines={1} />
+        <div className="grid gap-2 sm:flex sm:flex-wrap">
+          <Skeleton rounded="full" className="h-9 w-full sm:w-36" />
+          <Skeleton rounded="full" className="h-9 w-full sm:w-44" />
+          <Skeleton rounded="full" className="h-9 w-full sm:w-36" />
         </div>
-        <div className="md:col-span-2">
-          <SkeletonText lines={1} />
+      </Card>
+      <Card layer={1} padding="lg" className="space-y-4">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+          <SkeletonField className="md:col-span-4" labelClassName="w-28" />
+          <SkeletonField className="md:col-span-3" labelClassName="w-20" />
+          <SkeletonField className="md:col-span-3" labelClassName="w-16" />
+          <SkeletonField className="md:col-span-2" labelClassName="w-16" />
         </div>
-        <div className="md:col-span-2">
-          <SkeletonText lines={1} />
+        <div className="space-y-2.5">
+          {[0, 1, 2, 3].map((item) => (
+            <div
+              key={item}
+              className="flex items-center justify-between gap-3 rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white px-4 py-4"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <Skeleton rounded="lg" className="h-9 w-9 shrink-0" />
+                <div className="space-y-2">
+                  <Skeleton className="h-4 w-36" />
+                  <Skeleton className="h-3 w-20" />
+                </div>
+              </div>
+              <Skeleton rounded="full" className="h-6 w-6 shrink-0" />
+            </div>
+          ))}
         </div>
-      </div>
-      <SkeletonTable rows={8} columns={5} />
-    </Card>
+      </Card>
+    </div>
   );
 }
 
-// Listado paginado en servidor con búsqueda instantánea y tarjetas en móvil (3.2)
+// Listado por categoría con paginación independiente y búsqueda instantánea (3.2)
 export function ProductsList({
   initialData,
   canManage = false,
@@ -205,49 +194,132 @@ export function ProductsList({
   const { query, setQuery, isPending, applyFilter } = useUrlSearchFilters(
     initialData.filters.q
   );
-  const [modalOpen, setModalOpen] = React.useState(false);
-  const [editingProduct, setEditingProduct] =
-    React.useState<ProductListItem | null>(null);
-
-  const handleToggleStatus = React.useCallback(
-    async (row: ProductListItem) => {
-      const nextActive = !row.isActive;
-      try {
-        const res = await fetch(`/api/products/${row.id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "toggle_status", isActive: nextActive }),
-        });
-        const data = (await res.json()) as { error?: string };
-        if (!res.ok) {
-          notify.error(data.error ?? "No se pudo cambiar el estado.");
-          return;
-        }
-        notify.success(
-          nextActive ? "Producto reactivado" : "Producto desactivado"
-        );
-        router.refresh();
-      } catch {
-        notify.error("Error de conexión al actualizar el producto.");
-      }
-    },
-    [router]
+  const [detailProductId, setDetailProductId] = React.useState<string | null>(
+    null
   );
+  const [expandedCategoryIds, setExpandedCategoryIds] = React.useState<
+    Set<string>
+  >(() => new Set());
+  const [pageByCategory, setPageByCategory] = React.useState<
+    Record<string, number>
+  >({});
+  const [productPages, setProductPages] = React.useState<
+    Record<string, ProductListResponse>
+  >({});
+  const [loadingPageKeys, setLoadingPageKeys] = React.useState<Set<string>>(
+    () => new Set()
+  );
+  const [pageErrors, setPageErrors] = React.useState<Record<string, string>>(
+    {}
+  );
+  const filterKey = JSON.stringify(initialData.filters);
 
   const columns = React.useMemo(
     () =>
       buildProductColumns({
-        canManage,
-        onEdit: (row) => {
-          setEditingProduct(row);
-          setModalOpen(true);
-        },
-        onToggleStatus: (row) => {
-          void handleToggleStatus(row);
-        },
+        onViewDetail: (row) => setDetailProductId(row.id),
       }),
-    [canManage, handleToggleStatus]
+    []
   );
+
+  const getCategoryPageKey = (categoryId: string, page: number) =>
+    `${filterKey}:${categoryId}:${page}`;
+  const getCategoryStateKey = (categoryId: string) =>
+    `${filterKey}:${categoryId}`;
+
+  const loadCategoryPage = async (categoryId: string, page: number) => {
+    const pageKey = getCategoryPageKey(categoryId, page);
+    if (productPages[pageKey] || loadingPageKeys.has(pageKey)) return;
+
+    setLoadingPageKeys((current) => new Set(current).add(pageKey));
+    setPageErrors((current) => {
+      const next = { ...current };
+      delete next[pageKey];
+      return next;
+    });
+
+    const params = new URLSearchParams({
+      categoryId,
+      page: String(page),
+      pageSize: String(PRODUCTS_PER_CATEGORY_PAGE),
+      status: initialData.filters.status,
+    });
+    if (initialData.filters.q) params.set("q", initialData.filters.q);
+    if (initialData.filters.priceStatus) {
+      params.set("priceStatus", initialData.filters.priceStatus);
+    }
+
+    try {
+      const response = await fetch(`/api/products?${params.toString()}`);
+      const result = (await response.json().catch(() => null)) as
+        | ProductListResponse
+        | { error?: string }
+        | null;
+
+      if (
+        !response.ok ||
+        !result ||
+        !("items" in result) ||
+        !("pagination" in result)
+      ) {
+        const message =
+          result && "error" in result && result.error
+            ? result.error
+            : "No se pudieron cargar los productos de esta categoría.";
+        setPageErrors((current) => ({ ...current, [pageKey]: message }));
+        notify.error(message);
+        return;
+      }
+
+      setProductPages((current) => ({ ...current, [pageKey]: result }));
+    } catch {
+      const message = "Error de conexión al cargar esta categoría.";
+      setPageErrors((current) => ({ ...current, [pageKey]: message }));
+      notify.error(message);
+    } finally {
+      setLoadingPageKeys((current) => {
+        const next = new Set(current);
+        next.delete(pageKey);
+        return next;
+      });
+    }
+  };
+
+  const toggleCategory = (categoryId: string) => {
+    const isExpanded = expandedCategoryIds.has(categoryId);
+    setExpandedCategoryIds((current) => {
+      const next = new Set(current);
+      if (next.has(categoryId)) next.delete(categoryId);
+      else next.add(categoryId);
+      return next;
+    });
+
+    if (!isExpanded) {
+      const categoryStateKey = getCategoryStateKey(categoryId);
+      void loadCategoryPage(categoryId, pageByCategory[categoryStateKey] ?? 1);
+    }
+  };
+
+  const invalidateProductPages = () => {
+    setExpandedCategoryIds(new Set());
+    setPageByCategory({});
+    setProductPages({});
+    setLoadingPageKeys(new Set());
+    setPageErrors({});
+  };
+
+  const handleProductsChanged = () => {
+    invalidateProductPages();
+    router.refresh();
+  };
+
+  const handleCategoryPageChange = (categoryId: string, page: number) => {
+    setPageByCategory((current) => ({
+      ...current,
+      [getCategoryStateKey(categoryId)]: page,
+    }));
+    void loadCategoryPage(categoryId, page);
+  };
 
   const handleResetFilters = () => {
     setQuery("");
@@ -279,37 +351,9 @@ export function ProductsList({
 
   return (
     <div className="space-y-4">
-      {canManage ? (
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <Link
-            href="/productos/importar"
-            className="ps-pressable inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[var(--ps-border)] bg-white px-4 text-xs font-semibold text-[var(--ps-text)] shadow-xs transition hover:bg-[var(--ps-surface-subtle)]"
-          >
-            <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
-            Importar Excel
-          </Link>
-          <Link
-            href="/productos/categorias"
-            className="ps-pressable inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[var(--ps-border)] bg-white px-4 text-xs font-semibold text-[var(--ps-text)] shadow-xs transition hover:bg-[var(--ps-surface-subtle)]"
-          >
-            <Tag className="h-3.5 w-3.5" aria-hidden="true" />
-            Gestionar categorías
-          </Link>
-          <Button
-            size="sm"
-            onClick={() => {
-              setEditingProduct(null);
-              setModalOpen(true);
-            }}
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Nuevo producto
-          </Button>
-        </div>
-      ) : null}
       <Card layer={1} padding="lg" className="space-y-4">
       <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-        <div className="md:col-span-5">
+        <div className="md:col-span-4">
           <Input
             label="Buscar producto"
             placeholder="Descripción o categoría…"
@@ -324,9 +368,10 @@ export function ProductsList({
             value={initialData.filters.categoryId}
             onChange={(e) => applyFilter({ categoryId: e.target.value || null })}
             options={categoryOptions}
+            searchable
           />
         </div>
-        <div className="md:col-span-2">
+        <div className="md:col-span-3">
           <Select
             label="Precio"
             value={initialData.filters.priceStatus}
@@ -349,9 +394,9 @@ export function ProductsList({
       {hasFilters ? (
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ps-text-secondary)]">
           <span>
-            {initialData.pagination.total} producto
-            {initialData.pagination.total === 1 ? "" : "s"} encontrado
-            {initialData.pagination.total === 1 ? "" : "s"}
+            {initialData.total} producto
+            {initialData.total === 1 ? "" : "s"} encontrado
+            {initialData.total === 1 ? "" : "s"}
           </span>
           <Button variant="ghost" size="sm" onClick={handleResetFilters}>
             Limpiar filtros
@@ -360,92 +405,182 @@ export function ProductsList({
       ) : null}
 
       {isPending ? (
-        <SkeletonTable rows={6} columns={5} />
-      ) : (
-        <DataTable
-          data={initialData.items}
-          columns={columns}
-          keyExtractor={(row) => row.id}
-          emptyTitle="Sin productos para mostrar"
-          emptyDescription={
+        <div className="space-y-2.5" aria-busy="true" aria-label="Actualizando categorías">
+          {[0, 1, 2].map((item) => (
+            <div
+              key={item}
+              className="flex items-center justify-between gap-3 rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white px-4 py-4"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <Skeleton rounded="lg" className="h-9 w-9 shrink-0" />
+                <div className="space-y-2">
+                  <Skeleton className="h-4 w-36" />
+                  <Skeleton className="h-3 w-24" />
+                </div>
+              </div>
+              <Skeleton rounded="full" className="h-6 w-6 shrink-0" />
+            </div>
+          ))}
+        </div>
+      ) : initialData.groups.length === 0 ? (
+        <EmptyState
+          title="Sin productos para mostrar"
+          description={
             hasFilters
               ? "No hay productos que coincidan con los filtros seleccionados."
               : "Aún no hay productos registrados en el catálogo."
           }
-          renderMobileCard={(row) => (
-            <div className="rounded-[var(--ps-radius-md)] border border-[var(--ps-border)] bg-white p-3.5">
-              <Link href={`/productos/${row.id}`} className="block">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-[var(--ps-text)]">
-                      {row.description}
-                    </p>
-                    <p className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--ps-text-secondary)]">
-                      <Package className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      <span className="truncate">{row.categoryName}</span>
-                      {!row.isActive ? <span>· Inactivo</span> : null}
-                    </p>
-                  </div>
-                  <Badge variant={getPriceStatusVariant(row.priceStatus)}>
-                    {getPriceStatusLabel(row.priceStatus)}
-                  </Badge>
-                </div>
-                <div className="mt-3 grid grid-cols-2 gap-2 border-t border-[var(--ps-border)] pt-2.5 text-xs">
-                  <div>
-                    <span className="block text-[var(--ps-text-secondary)]">
-                      PVP Divisas
-                    </span>
-                    <span className="ps-tabular font-semibold text-[var(--ps-text)]">
-                      {formatOptionalUsd(row.priceDivisas)}
-                    </span>
-                  </div>
-                  <div className="text-right">
-                    <span className="block text-[var(--ps-text-secondary)]">
-                      PVP Referencial
-                    </span>
-                    <span className="ps-tabular font-semibold text-[var(--ps-text)]">
-                      {formatOptionalUsd(row.priceReferencial)}
-                    </span>
-                  </div>
-                </div>
-              </Link>
-              {canManage ? (
-                <div className="mt-3 flex items-center justify-end gap-2 border-t border-[var(--ps-border)] pt-2.5">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setEditingProduct(row);
-                      setModalOpen(true);
-                    }}
-                  >
-                    Editar
-                  </Button>
-                  <Button
-                    variant={row.isActive ? "danger" : "outline"}
-                    size="sm"
-                    onClick={() => void handleToggleStatus(row)}
-                  >
-                    {row.isActive ? "Desactivar" : "Reactivar"}
-                  </Button>
-                </div>
-              ) : null}
-            </div>
-          )}
+          action={
+            hasFilters ? (
+              <Button variant="outline" size="sm" onClick={handleResetFilters}>
+                Limpiar filtros
+              </Button>
+            ) : undefined
+          }
         />
-      )}
+      ) : (
+        <div className="space-y-2.5">
+          {initialData.groups.map((category) => {
+            const isExpanded = expandedCategoryIds.has(category.id);
+            const page =
+              pageByCategory[getCategoryStateKey(category.id)] ?? 1;
+            const pageKey = getCategoryPageKey(category.id, page);
+            const result = productPages[pageKey];
+            const isLoading = loadingPageKeys.has(pageKey);
+            const error = pageErrors[pageKey];
 
-      <Pagination pagination={initialData.pagination} itemLabel="productos" />
+            return (
+              <section
+                key={category.id}
+                className="overflow-hidden rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white shadow-xs"
+              >
+                <button
+                  type="button"
+                  aria-expanded={isExpanded}
+                  aria-controls={`products-${category.id}`}
+                  disabled={isPending}
+                  onClick={() => toggleCategory(category.id)}
+                  className="ps-pressable flex min-h-16 w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[var(--ps-surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--ps-teal-700)] disabled:cursor-wait disabled:opacity-70 sm:px-5"
+                >
+                  <span className="flex min-w-0 items-center gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--ps-radius-sm)] bg-[var(--ps-teal-soft)]/70 text-[var(--ps-teal-700)]">
+                      <FlaskConical className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-semibold text-[var(--ps-text)] sm:text-base">
+                        {category.name}
+                      </span>
+                      <span className="block text-xs text-[var(--ps-text-secondary)]">
+                        {category.productCount} producto
+                        {category.productCount === 1 ? "" : "s"}
+                      </span>
+                    </span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    <ChevronDown
+                      className={`h-4 w-4 text-[var(--ps-text-secondary)] transition-transform ${
+                        isExpanded ? "rotate-180" : ""
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </span>
+                </button>
+
+                {isExpanded ? (
+                  <div
+                    id={`products-${category.id}`}
+                    className="space-y-4 border-t border-[var(--ps-border)] p-3 sm:p-4"
+                  >
+                    {result ? (
+                      <>
+                        <DataTable
+                          data={result.items}
+                          columns={columns}
+                          keyExtractor={(row) => row.id}
+                          stripedRows
+                          comfortableRows
+                          renderMobileCard={(row) => (
+                            <button
+                              type="button"
+                              onClick={() => setDetailProductId(row.id)}
+                              className="block w-full cursor-pointer text-left"
+                            >
+                              <span className="flex items-start justify-between gap-2">
+                                <span className="min-w-0 flex-1">
+                                  <span className="block text-sm font-semibold text-[var(--ps-text)]">
+                                    {row.description}
+                                  </span>
+                                  <span className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--ps-text-secondary)]">
+                                    <Package className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                    <span className="truncate">{category.name}</span>
+                                    {!row.isActive ? <span>· Inactivo</span> : null}
+                                  </span>
+                                </span>
+                                <Badge variant={getPriceStatusVariant(row.priceStatus)}>
+                                  {getPriceStatusLabel(row.priceStatus)}
+                                </Badge>
+                              </span>
+                              <span className="mt-3 grid grid-cols-2 gap-2 border-t border-[var(--ps-border)] pt-2.5 text-xs">
+                                <span>
+                                  <span className="block text-[var(--ps-text-secondary)]">
+                                    PVP Divisas
+                                  </span>
+                                  <span className="ps-tabular font-semibold text-[var(--ps-text)]">
+                                    {formatOptionalUsd(row.priceDivisas)}
+                                  </span>
+                                </span>
+                                <span className="text-right">
+                                  <span className="block text-[var(--ps-text-secondary)]">
+                                    PVP Referencial
+                                  </span>
+                                  <span className="ps-tabular font-semibold text-[var(--ps-text)]">
+                                    {formatOptionalUsd(row.priceReferencial)}
+                                  </span>
+                                </span>
+                              </span>
+                            </button>
+                          )}
+                        />
+                        <Pagination
+                          pagination={result.pagination}
+                          itemLabel="productos"
+                          onPageChange={(targetPage) =>
+                            handleCategoryPageChange(category.id, targetPage)
+                          }
+                        />
+                      </>
+                    ) : isLoading ? (
+                      <SkeletonTable rows={3} columns={4} variant="product" />
+                    ) : error ? (
+                      <EmptyState
+                        title="No se pudo cargar esta categoría"
+                        description={error}
+                        action={
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => void loadCategoryPage(category.id, page)}
+                          >
+                            Reintentar
+                          </Button>
+                        }
+                      />
+                    ) : null}
+                  </div>
+                ) : null}
+              </section>
+            );
+          })}
+        </div>
+      )}
     </Card>
-    {canManage ? (
-      <ProductFormModal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        categories={initialData.categories}
-        product={editingProduct}
-        onSaved={() => router.refresh()}
-      />
-    ) : null}
+    <ProductDetailModal
+      productId={detailProductId}
+      onClose={() => setDetailProductId(null)}
+      canManage={canManage}
+      categories={initialData.categories}
+      onProductChanged={handleProductsChanged}
+    />
     </div>
   );
 }

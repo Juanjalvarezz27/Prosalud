@@ -8,8 +8,17 @@ import {
 import { checkPagePermission } from "@/src/lib/auth/current-user";
 import { getBcvIndicatorData } from "@/src/lib/bcv/queries";
 import { listCategoriesWithCounts } from "@/src/lib/catalog/queries";
+import { getSearchParam } from "@/src/lib/pagination";
 
-async function AuthorizedCategoriesContent() {
+interface CategoriasPageProps {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}
+
+async function AuthorizedCategoriesContent({
+  initialSearch,
+}: {
+  initialSearch: string;
+}) {
   const [{ user, allowed, deniedMessage }, bcvIndicator] = await Promise.all([
     checkPagePermission("/productos/categorias", "products:manage"),
     getBcvIndicatorData(),
@@ -41,13 +50,21 @@ async function AuthorizedCategoriesContent() {
       userName={user.name}
       userRole="admin"
     >
-      <CategoriesManager initialCategories={initialCategories} />
+      <CategoriesManager
+        initialCategories={initialCategories}
+        initialSearch={initialSearch}
+      />
     </AppShell>
   );
 }
 
 // Vista de gestión de categorías protegida para administrador (3.4)
-export default function CategoriasPage() {
+export default async function CategoriasPage({
+  searchParams,
+}: CategoriasPageProps) {
+  const resolvedParams = searchParams ? await searchParams : undefined;
+  const initialSearch = getSearchParam(resolvedParams, "q");
+
   return (
     <React.Suspense
       fallback={
@@ -56,7 +73,7 @@ export default function CategoriasPage() {
         </div>
       }
     >
-      <AuthorizedCategoriesContent />
+      <AuthorizedCategoriesContent initialSearch={initialSearch} />
     </React.Suspense>
   );
 }

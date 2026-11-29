@@ -15,11 +15,15 @@ export interface DataTableProps<T> {
   data: T[];
   columns: Array<DataTableColumn<T>>;
   keyExtractor: (row: T) => string;
+  stripedRows?: boolean;
+  comfortableRows?: boolean;
   renderMobileCard?: (row: T) => React.ReactNode;
   emptyTitle?: string;
   emptyDescription?: string;
   emptyAction?: React.ReactNode;
   className?: string;
+  onRowClick?: (row: T) => void;
+  rowActionLabel?: (row: T) => string;
 }
 
 const ALIGN_CLASSES = {
@@ -28,16 +32,29 @@ const ALIGN_CLASSES = {
   center: "text-center",
 };
 
+function isInteractiveTarget(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element &&
+    target.closest(
+      "button, a, input, select, textarea, [role='button'], [role='link']"
+    ) !== null
+  );
+}
+
 // Tabla responsive: vista tabular en escritorio y tarjetas táctiles en móvil
 export function DataTable<T>({
   data,
   columns,
   keyExtractor,
+  stripedRows = false,
+  comfortableRows = false,
   renderMobileCard,
   emptyTitle = "No hay registros disponibles",
   emptyDescription = "Ajusta los filtros o crea un nuevo registro para empezar.",
   emptyAction,
   className,
+  onRowClick,
+  rowActionLabel,
 }: DataTableProps<T>) {
   if (data.length === 0) {
     return (
@@ -62,7 +79,8 @@ export function DataTable<T>({
                   key={col.key}
                   scope="col"
                   className={cn(
-                    "px-4 py-3 whitespace-nowrap",
+                    "px-4 whitespace-nowrap",
+                    comfortableRows ? "py-4" : "py-3",
                     ALIGN_CLASSES[col.align ?? "left"],
                     col.headerClassName
                   )}
@@ -76,13 +94,37 @@ export function DataTable<T>({
             {data.map((row) => (
               <tr
                 key={keyExtractor(row)}
-                className="transition-colors hover:bg-[var(--ps-surface-subtle)]"
+                tabIndex={onRowClick ? 0 : undefined}
+                aria-label={onRowClick ? rowActionLabel?.(row) : undefined}
+                aria-haspopup={onRowClick ? "dialog" : undefined}
+                onClick={(event) => {
+                  if (onRowClick && !isInteractiveTarget(event.target)) {
+                    onRowClick(row);
+                  }
+                }}
+                onKeyDown={(event) => {
+                  if (
+                    onRowClick &&
+                    event.target === event.currentTarget &&
+                    (event.key === "Enter" || event.key === " ")
+                  ) {
+                    event.preventDefault();
+                    onRowClick(row);
+                  }
+                }}
+                className={cn(
+                  "transition-colors hover:bg-[var(--ps-surface-subtle)]",
+                  stripedRows && "odd:bg-white even:bg-[#f4f9ff]",
+                  onRowClick &&
+                    "cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--ps-teal-700)]"
+                )}
               >
                 {columns.map((col) => (
                   <td
                     key={col.key}
                     className={cn(
-                      "px-4 py-3 text-[var(--ps-text)]",
+                      "px-4 text-[var(--ps-text)]",
+                      comfortableRows ? "py-4" : "py-3",
                       ALIGN_CLASSES[col.align ?? "left"],
                       col.cellClassName
                     )}

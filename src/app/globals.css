@@ -76,6 +76,35 @@
   box-shadow: var(--ps-shadow-inset);
 }
 
+.ps-scrollbar-subtle {
+  scrollbar-width: auto;
+  scrollbar-color: rgba(88, 107, 117, 0.3) transparent;
+}
+
+.ps-scrollbar-subtle::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+.ps-scrollbar-subtle::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.ps-scrollbar-subtle::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-color: rgba(88, 107, 117, 0.3);
+  background-clip: content-box;
+}
+
+.ps-scrollbar-subtle::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(88, 107, 117, 0.48);
+}
+
+.ps-scrollbar-subtle::-webkit-scrollbar-button {
+  display: none;
+}
+
 /* Capa 1: Superficie limpia */
 .ps-layer-1 {
   background-color: var(--ps-surface);

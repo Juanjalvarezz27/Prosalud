@@ -11,9 +11,10 @@ import {
   Input,
   Pagination,
   Select,
-  SkeletonStat,
+  Skeleton,
+  SkeletonField,
+  SkeletonPagination,
   SkeletonTable,
-  SkeletonText,
   type DataTableColumn,
 } from "@/src/components/ui";
 import { useUrlSearchFilters } from "@/src/hooks/use-url-filters";
@@ -82,18 +83,30 @@ const BCV_COLUMNS: Array<DataTableColumn<BcvRateHistoryItem>> = [
 
 export function BcvRatesSkeleton() {
   return (
-    <div className="space-y-5">
-      <SkeletonStat />
-      <Card layer={1} padding="lg" className="space-y-4">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-          <div className="md:col-span-8">
-            <SkeletonText lines={1} />
+    <div aria-busy="true" aria-label="Cargando tasas BCV" className="space-y-5">
+      <Card layer={2} padding="lg">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-3 w-28" />
+              <Skeleton rounded="full" className="h-6 w-24" />
+            </div>
+            <Skeleton className="h-9 w-40" />
+            <Skeleton className="h-4 w-64 max-w-full" />
           </div>
-          <div className="md:col-span-4">
-            <SkeletonText lines={1} />
+          <div className="flex flex-wrap gap-2">
+            <Skeleton rounded="full" className="h-10 w-36" />
+            <Skeleton rounded="full" className="h-10 w-40" />
           </div>
         </div>
-        <SkeletonTable rows={6} columns={5} />
+      </Card>
+      <Card layer={1} padding="lg" className="space-y-4">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+          <SkeletonField className="md:col-span-8" labelClassName="w-28" />
+          <SkeletonField className="md:col-span-4" labelClassName="w-14" />
+        </div>
+        <SkeletonTable rows={6} columns={5} variant="rate" />
+        <SkeletonPagination />
       </Card>
     </div>
   );
@@ -236,7 +249,7 @@ export function BcvRatesList({
         </div>
 
         {isPending ? (
-          <SkeletonTable rows={6} columns={5} />
+          <SkeletonTable rows={6} columns={5} variant="rate" />
         ) : (
           <DataTable
             data={initialData.items}

@@ -6,6 +6,7 @@ import {
   type PaginatedResult,
   type RawSearchParams,
 } from "@/src/lib/pagination";
+import { hasProductHistory } from "./deletion";
 import { parseProductListFilters } from "./filters";
 
 export { parseProductListFilters };
@@ -28,6 +29,17 @@ export interface CategoryOption {
   isActive: boolean;
 }
 
+export interface ProductCategoryGroup extends CategoryOption {
+  productCount: number;
+}
+
+export interface ProductCategoryGroupsResponse {
+  filters: ProductListResponse["filters"];
+  categories: CategoryOption[];
+  groups: ProductCategoryGroup[];
+  total: number;
+}
+
 export interface CategoryManageItem extends CategoryOption {
   productCount: number;
   createdAt: string;
@@ -47,6 +59,7 @@ export interface ProductListResponse extends PaginatedResult<ProductListItem> {
 export interface ProductDetailItem extends ProductListItem {
   categoryIsActive: boolean;
   createdAt: string;
+  canDelete: boolean;
 }
 
 // Consulta paginada real en servidor para el catálogo de productos (3.2)
@@ -115,6 +128,45 @@ export async function listProductsPaginated(
   };
 }
 
+export async function listProductCategoryGroups(
+  searchParams?: RawSearchParams
+): Promise<ProductCategoryGroupsResponse> {
+  const { where, filters } = parseProductListFilters(searchParams);
+  const [counts, categories] = await Promise.all([
+    prisma.product.groupBy({
+      by: ["categoryId"],
+      where,
+      _count: { _all: true },
+    }),
+    prisma.category.findMany({
+      orderBy: [{ isActive: "desc" }, { name: "asc" }],
+      select: {
+        id: true,
+        name: true,
+        isActive: true,
+      },
+    }),
+  ]);
+
+  const productCounts = new Map(
+    counts.map((item) => [item.categoryId, item._count._all])
+  );
+  const groups = categories
+    .map((category) => ({
+      ...category,
+      productCount: productCounts.get(category.id) ?? 0,
+    }))
+    .filter((category) => category.productCount > 0)
+    .sort((left, right) => left.name.localeCompare(right.name));
+
+  return {
+    groups,
+    categories,
+    filters,
+    total: groups.reduce((count, category) => count + category.productCount, 0),
+  };
+}
+
 // Consulta de detalle de un producto por ID para vista y API (3.3)
 export async function getProductDetailById(
   id: string
@@ -142,6 +194,11 @@ export async function getProductDetailById(
 
   if (!row) return null;
 
+  const auditEntries = await prisma.auditLog.findMany({
+    where: { entity: "Product", entityId: id },
+    select: { action: true },
+  });
+
   return {
     id: row.id,
     description: row.description,
@@ -156,6 +213,7 @@ export async function getProductDetailById(
     isActive: row.isActive,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+    canDelete: !hasProductHistory(auditEntries.map((entry) => entry.action)),
   };
 }
 

@@ -1,14 +1,12 @@
 import * as React from "react";
 import { AppShell } from "@/src/components/layout/app-shell";
 import { AccessDenied } from "@/src/components/auth/access-denied";
-import {
-  ProductsList,
-  ProductsListSkeleton,
-} from "@/src/components/catalog/products-list";
+import { ProductsListSkeleton } from "@/src/components/catalog/products-list";
+import { ProductsPageClient } from "@/src/components/catalog/products-page-client";
 import { checkPagePermission } from "@/src/lib/auth/current-user";
 import { hasPermission } from "@/src/lib/auth/permissions";
 import { getBcvIndicatorData } from "@/src/lib/bcv/queries";
-import { listProductsPaginated } from "@/src/lib/catalog/queries";
+import { listProductCategoryGroups } from "@/src/lib/catalog/queries";
 
 interface ProductosPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -37,21 +35,16 @@ async function AuthorizedProductsContent({ searchParams }: ProductosPageProps) {
   }
 
   const resolvedParams = await searchParams;
-  const initialData = await listProductsPaginated(resolvedParams);
+  const initialData = await listProductCategoryGroups(resolvedParams);
 
   return (
-    <AppShell
-      title="Productos"
-      subtitle="Catálogo de productos con precios en Divisas y Referencial"
+    <ProductsPageClient
+      initialData={initialData}
+      canManage={hasPermission(user.role, "products:manage")}
       bcvIndicator={bcvIndicator}
       userName={user.name}
       userRole={userRole}
-    >
-      <ProductsList
-        initialData={initialData}
-        canManage={hasPermission(user.role, "products:manage")}
-      />
-    </AppShell>
+    />
   );
 }
 

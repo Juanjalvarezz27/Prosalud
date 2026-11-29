@@ -1,9 +1,18 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireApiPermission } from "@/src/lib/auth/current-user";
 import { validateExcelFileMeta } from "@/src/lib/catalog/excel-reader";
-import { previewProductsImportFromBuffer } from "@/src/lib/catalog/import-service";
+import {
+  paginateImportPlanRows,
+  previewProductsImportFromBuffer,
+} from "@/src/lib/catalog/import-service";
 
-// Genera vista previa exacta de la importación sin modificar la BD (solo ADMIN, 3.7)
+function parsePositiveInt(raw: FormDataEntryValue | string | null, fallback: number): number {
+  if (typeof raw !== "string") return fallback;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isFinite(parsed) && parsed >= 1 ? parsed : fallback;
+}
+
+// Genera vista previa paginada de la importación sin modificar la BD (solo ADMIN, 3.7)
 export async function POST(request: NextRequest) {
   const auth = await requireApiPermission("products:import");
   if (auth.errorResponse) {
@@ -31,6 +40,18 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const page = parsePositiveInt(
+    formData?.get("page") ?? request.nextUrl.searchParams.get("page"),
+    1
+  );
+  const pageSize = parsePositiveInt(
+    formData?.get("pageSize") ?? request.nextUrl.searchParams.get("pageSize"),
+    20
+  );
+  const rawAction =
+    formData?.get("action") ?? request.nextUrl.searchParams.get("action");
+  const action = typeof rawAction === "string" ? rawAction : "ALL";
+
   const buffer = Buffer.from(await file.arrayBuffer());
   const preview = await previewProductsImportFromBuffer(buffer, file.name);
 
@@ -41,11 +62,19 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const paginated = paginateImportPlanRows(preview.plan, {
+    page,
+    pageSize,
+    action,
+  });
+
   return NextResponse.json({
     ok: true,
     fileName: file.name,
     sheetName: preview.sheetName,
     summary: preview.plan.summary,
-    rows: preview.plan.rows,
+    action: paginated.action,
+    rows: paginated.result.items,
+    pagination: paginated.result.pagination,
   });
 }

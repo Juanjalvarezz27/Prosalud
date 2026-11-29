@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   Package,
   ShieldCheck,
+  Tags,
   Users,
   Wallet,
 } from "lucide-react";
@@ -49,6 +50,13 @@ export const APP_NAV_ITEMS: NavItem[] = [
     label: "Productos",
     href: "/productos",
     icon: Package,
+  },
+  {
+    id: "categorias",
+    label: "Categorías",
+    href: "/productos/categorias",
+    icon: Tags,
+    adminOnly: true,
   },
   {
     id: "clientes",

@@ -9,6 +9,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   BCV_AUTO_REJECTED: "Tasa BCV rechazada",
   PRODUCT_PRICE_UPDATED: "Cambio de precio",
   PRODUCT_CREATED: "Producto creado",
+  PRODUCT_DELETED: "Producto eliminado",
   PRODUCT_UPDATED: "Producto editado",
   PRODUCT_DEACTIVATED: "Producto desactivado",
   PRODUCT_REACTIVATED: "Producto reactivado",
@@ -29,7 +30,7 @@ export function getAuditActionLabel(action: string): string {
 }
 
 export function getAuditActionVariant(action: string): AuditBadgeVariant {
-  if (action.includes("DEACTIVATED") || action.includes("VOIDED")) return "danger";
+  if (action.includes("DEACTIVATED") || action.includes("DELETED") || action.includes("VOIDED")) return "danger";
   if (action.includes("CREATED") || action.includes("REACTIVATED")) return "success";
   if (action.includes("MANUAL") || action.includes("PASSWORD") || action.includes("DISCOUNT")) {
     return "warning";
