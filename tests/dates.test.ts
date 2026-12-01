@@ -64,19 +64,19 @@ describe("Fechas, zona horaria America/Caracas y vencimientos (R17 / Anexo A.3)"
     );
   });
 
-  it("A.3.4: cotización del 01/12 válida hasta 04/12 23:59 y expirada desde 05/12 00:00", () => {
+  it("A.3.4: cotización del 01/12 válida hasta 08/12 23:59 y expirada desde 09/12 00:00", () => {
     const createdAt = new Date("2026-12-01T14:00:00.000Z"); // 01/12 10:00 Caracas
     const validUntil = getQuoteValidUntil(createdAt);
-    assert.equal(formatCaracasIsoDate(validUntil), "2026-12-04");
+    assert.equal(formatCaracasIsoDate(validUntil), "2026-12-08");
 
-    // 04/12 23:00 Caracas (05/12 03:00 UTC) sigue vigente
+    // 08/12 23:00 Caracas (09/12 03:00 UTC) sigue vigente
     assert.equal(
-      isQuoteExpired(createdAt, new Date("2026-12-05T03:00:00.000Z")),
+      isQuoteExpired(createdAt, new Date("2026-12-09T03:00:00.000Z")),
       false
     );
-    // 05/12 00:00 Caracas (05/12 04:00 UTC) expiró
+    // 09/12 00:00 Caracas (09/12 04:00 UTC) expiró
     assert.equal(
-      isQuoteExpired(createdAt, new Date("2026-12-05T04:00:00.000Z")),
+      isQuoteExpired(createdAt, new Date("2026-12-09T04:00:00.000Z")),
       true
     );
   });

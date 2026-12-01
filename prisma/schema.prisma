@@ -37,6 +37,7 @@ model User {
   auditLogs    AuditLog[]
   bcvRates     BcvRate[]
   clients      Client[]
+  quotes       Quote[]
 
   @@index([role, isActive])
   @@index([name])
@@ -96,6 +97,7 @@ model Product {
   isActive              Boolean            @default(true)
   createdAt             DateTime           @default(now())
   updatedAt             DateTime           @updatedAt
+  quoteItems            QuoteItem[]
 
   @@unique([categoryId, normalizedDescription])
   @@index([isActive, priceStatus])
@@ -113,10 +115,81 @@ model Client {
   isActive      Boolean  @default(true)
   createdById   String?
   createdBy     User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  quotes        Quote[]
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
   @@index([isActive, name])
   @@index([name])
   @@index([phone])
+}
+
+enum DiscountType {
+  PERCENTAGE
+  FIXED_AMOUNT
+}
+
+model DocumentSequence {
+  id        String   @id @db.VarChar(30)
+  current   Int      @default(0)
+  updatedAt DateTime @updatedAt
+}
+
+model Quote {
+  id                        String        @id @default(cuid())
+  sequenceNumber            Int           @unique
+  quoteNumber               String        @unique @db.VarChar(30)
+  clientId                  String?
+  client                    Client?       @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  clientNameSnapshot        String        @db.VarChar(150)
+  clientRifSnapshot         String?       @db.VarChar(20)
+  clientAddressSnapshot     String?       @db.VarChar(300)
+  clientPhoneSnapshot       String?       @db.VarChar(20)
+  bcvRateSnapshot           Decimal       @db.Decimal(18, 8)
+  bcvRateDateSnapshot       String        @db.VarChar(10)
+  discountType              DiscountType?
+  discountValue             Decimal?      @db.Decimal(14, 2)
+  discountTotalRef          Decimal       @default(0.00) @db.Decimal(14, 2)
+  subtotalRef               Decimal       @db.Decimal(14, 2)
+  subtotalDivisas           Decimal       @db.Decimal(14, 2)
+  totalRef                  Decimal       @db.Decimal(14, 2)
+  totalDivisas              Decimal       @db.Decimal(14, 2)
+  totalBs                   Decimal       @db.Decimal(18, 2)
+  convertedToDeliveryNoteId String?       @unique @db.VarChar(80)
+  convertedToNoteNumber     String?       @db.VarChar(30)
+  convertedAt               DateTime?
+  createdById               String?
+  createdBy                 User?         @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  creatorNameSnapshot       String        @db.VarChar(100)
+  createdAt                 DateTime      @default(now())
+  updatedAt                 DateTime      @updatedAt
+  items                     QuoteItem[]
+
+  @@index([createdAt, sequenceNumber])
+  @@index([quoteNumber])
+  @@index([clientId])
+  @@index([createdById])
+  @@index([convertedAt])
+}
+
+model QuoteItem {
+  id                   String        @id @default(cuid())
+  quoteId              String
+  quote                Quote         @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  lineOrder            Int           @default(0)
+  productId            String?
+  product              Product?      @relation(fields: [productId], references: [id], onDelete: SetNull)
+  descriptionSnapshot  String        @db.VarChar(250)
+  quantity             Int
+  priceDivisasSnapshot Decimal       @db.Decimal(14, 2)
+  priceRefSnapshot     Decimal       @db.Decimal(14, 2)
+  discountType         DiscountType?
+  discountValue        Decimal?      @db.Decimal(14, 2)
+  discountLineRef      Decimal       @default(0.00) @db.Decimal(14, 2)
+  totalRef             Decimal       @db.Decimal(14, 2)
+  totalDivisas         Decimal       @db.Decimal(14, 2)
+  createdAt            DateTime      @default(now())
+
+  @@index([quoteId, lineOrder])
+  @@index([productId])
 }

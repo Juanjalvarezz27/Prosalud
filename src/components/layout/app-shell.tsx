@@ -9,6 +9,7 @@ import {
   CircleDollarSign,
   Compass,
   FileSpreadsheet,
+  FileText,
   History,
   LayoutDashboard,
   LogOut,
@@ -49,6 +50,9 @@ function PageTitleIcon({ pathname }: { pathname: string }) {
     "aria-hidden": true as const,
   };
   if (pathname === "/") return <LayoutDashboard {...props} />;
+  if (pathname === "/cotizaciones" || pathname.startsWith("/cotizaciones/")) {
+    return <FileText {...props} />;
+  }
   if (pathname === "/productos/categorias") return <Tags {...props} />;
   if (pathname === "/productos/importar") return <FileSpreadsheet {...props} />;
   if (pathname === "/productos" || pathname.startsWith("/productos/")) {

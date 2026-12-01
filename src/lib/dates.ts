@@ -1,6 +1,7 @@
 // Utilidades de fechas y vencimientos en zona horaria única America/Caracas (R17)
 
 export const CARACAS_TIMEZONE = "America/Caracas";
+export const QUOTE_VALIDITY_DAYS = 7;
 const CARACAS_UTC_OFFSET_HOURS = 4; // UTC-4 fijo, sin horario de verano
 const MS_PER_DAY = 86_400_000;
 
@@ -122,19 +123,23 @@ export function getCreditDaysRemaining(
   return 10 - elapsedDays;
 }
 
-// R17 / S3: Cotización — día 0 = creación; válida hasta el final del día 3
+// R17 / S3: Cotización — día 0 = creación; válida hasta el final del día 7
 export function getQuoteValidUntil(createdAt: Date | string): Date {
   const createdCal = getCaracasCalendarDate(createdAt);
-  return getCaracasDayEndUtc(addCaracasDays(createdCal, 3));
+  return getCaracasDayEndUtc(
+    addCaracasDays(createdCal, QUOTE_VALIDITY_DAYS)
+  );
 }
 
-// Eliminada/expirada desde las 00:00 (Caracas) del día 4
+// Eliminada/expirada desde las 00:00 (Caracas) del día 8
 export function isQuoteExpired(
   createdAt: Date | string,
   now: Date | string = new Date()
 ): boolean {
   const createdCal = getCaracasCalendarDate(createdAt);
-  const expiredStart = getCaracasDayStartUtc(addCaracasDays(createdCal, 4));
+  const expiredStart = getCaracasDayStartUtc(
+    addCaracasDays(createdCal, QUOTE_VALIDITY_DAYS + 1)
+  );
   return toDate(now).getTime() >= expiredStart.getTime();
 }
 

@@ -1,13 +1,13 @@
-import type { Prisma } from "@/src/generated/prisma/client";
-import { prisma } from "@/src/lib/prisma";
+import type { Prisma } from "../../generated/prisma/client.js";
+import { prisma } from "../prisma.ts";
 import {
   buildPaginatedResult,
   getPrismaPagination,
   parsePaginationParams,
   type PaginatedResult,
   type RawSearchParams,
-} from "@/src/lib/pagination";
-import { normalizeRifSearchKey } from "./normalize";
+} from "../pagination.ts";
+import { normalizeRifSearchKey } from "./normalize.ts";
 
 export interface ClientListItem {
   id: string;
@@ -39,7 +39,18 @@ export function parseClientListFilters(searchParams?: RawSearchParams) {
     allowedSorts: ["name", "rif"],
   });
 
+  const activeOnlyRaw =
+    searchParams instanceof URLSearchParams
+      ? searchParams.get("activeOnly")
+      : Array.isArray(searchParams?.activeOnly)
+        ? searchParams?.activeOnly[0]
+        : searchParams?.activeOnly;
+  const activeOnly = activeOnlyRaw === "true" || activeOnlyRaw === "1";
+
   const where: Prisma.ClientWhereInput = {};
+  if (activeOnly) {
+    where.isActive = true;
+  }
 
   if (pagination.q) {
     const rifKey = normalizeRifSearchKey(pagination.q);

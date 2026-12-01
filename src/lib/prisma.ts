@@ -1,5 +1,5 @@
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "@/src/generated/prisma/client";
+import { PrismaClient } from "../generated/prisma/client.ts";
 
 // Mantiene una única instancia de PrismaClient entre recargas HMR en desarrollo
 const globalForPrisma = globalThis as unknown as {

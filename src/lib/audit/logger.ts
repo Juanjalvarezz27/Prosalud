@@ -1,5 +1,5 @@
-import { prisma } from "@/src/lib/prisma";
-import type { Prisma } from "@/src/generated/prisma/client";
+import { prisma } from "../prisma.ts";
+import type { Prisma } from "../../generated/prisma/client.js";
 
 export interface AuditActor {
   id: string;

@@ -1,0 +1,261 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  Calendar,
+  CheckCircle2,
+  MapPin,
+  Pencil,
+  Phone,
+  User,
+} from "lucide-react";
+import { AppShell } from "@/src/components/layout/app-shell";
+import { Badge, Button, Skeleton, type BadgeVariant } from "@/src/components/ui";
+import type { BcvIndicatorData } from "@/src/lib/bcv/labels";
+import { formatPhoneDisplay } from "@/src/lib/clients/normalize";
+import { formatDateTimeVe, formatDateVe, getQuoteValidUntil } from "@/src/lib/dates";
+import { formatNumberVe } from "@/src/lib/format";
+import type { QuoteDetail } from "@/src/lib/quotes/queries";
+
+export interface QuoteDetailViewProps {
+  quote: QuoteDetail;
+  canEdit: boolean;
+  embedded?: boolean;
+  bcvIndicator?: BcvIndicatorData;
+  userName?: string;
+  userRole?: "admin" | "trabajador";
+}
+
+export function QuoteDetailSkeleton() {
+  return (
+    <div className="space-y-5" aria-busy="true" aria-label="Cargando detalle de cotización">
+      <div className="ps-layer-1 rounded-[var(--ps-radius-lg)] p-5 space-y-3">
+        <div className="flex items-center justify-between">
+          <Skeleton className="h-6 w-36" />
+          <Skeleton className="h-6 w-28" />
+        </div>
+        <Skeleton className="h-4 w-64" />
+      </div>
+      <div className="ps-layer-1 rounded-[var(--ps-radius-lg)] p-5 space-y-3">
+        <Skeleton className="h-5 w-48" />
+        <Skeleton rounded="lg" className="h-16 w-full" />
+        <Skeleton rounded="lg" className="h-16 w-full" />
+      </div>
+    </div>
+  );
+}
+
+// Vista de detalle inmutable de cotización con estado de conversión y acciones (5.7)
+export function QuoteDetailView({
+  quote,
+  canEdit,
+  embedded = false,
+  bcvIndicator,
+  userName,
+  userRole = "admin",
+}: QuoteDetailViewProps) {
+  const detailContent = (
+    <div className="space-y-5">
+        {/* Banner de conversión si ya pasó a Nota de Entrega (R3 / 5.7) */}
+        {quote.isConverted ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--ps-radius-lg)] border border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)] p-4 text-[var(--ps-teal-800)]">
+            <div className="flex items-center gap-2.5">
+              <CheckCircle2 className="h-5 w-5 shrink-0" />
+              <div>
+                <p className="text-sm font-semibold">
+                  Convertida en Nota N° {quote.convertedToNoteNumber ?? "—"}
+                </p>
+                <p className="text-xs">
+                  Esta cotización es de solo lectura.
+                </p>
+              </div>
+            </div>
+            {quote.convertedToDeliveryNoteId ? (
+              <Link href={`/notas/${quote.convertedToDeliveryNoteId}`}>
+                <Button size="sm" variant="secondary">
+                  Ver Nota N° {quote.convertedToNoteNumber}
+                </Button>
+              </Link>
+            ) : null}
+          </div>
+        ) : null}
+
+        {/* Resumen de cliente y vigencia */}
+        <section className="ps-layer-1 rounded-[var(--ps-radius-lg)] p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--ps-text-secondary)]">
+                Cliente
+              </p>
+              <h2 className="text-lg font-bold text-[var(--ps-text)]">
+                {quote.clientName}
+              </h2>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--ps-text-secondary)]">
+                {quote.clientRif ? (
+                  <span className="font-medium tabular-nums">
+                    RIF · {quote.clientRif}
+                  </span>
+                ) : null}
+                {quote.clientPhone ? (
+                  <span className="flex items-center gap-1 tabular-nums">
+                    <Phone className="h-3.5 w-3.5 text-[var(--ps-teal-700)]" />
+                    {formatPhoneDisplay(quote.clientPhone)}
+                  </span>
+                ) : null}
+                {quote.clientAddress ? (
+                  <span className="flex items-center gap-1">
+                    <MapPin className="h-3.5 w-3.5 text-[var(--ps-teal-700)]" />
+                    {quote.clientAddress}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="flex flex-col items-end gap-1.5">
+              {quote.isConverted ? (
+                <Badge variant="info">
+                  Convertida en Nota N° {quote.convertedToNoteNumber ?? "—"}
+                </Badge>
+              ) : (
+                <>
+                  <Badge variant={quote.validity.badgeVariant as BadgeVariant}>
+                    {quote.validity.label}
+                  </Badge>
+                  <span className="text-[11px] font-medium tabular-nums text-[var(--ps-text-secondary)]">
+                    Válida hasta el {formatDateVe(getQuoteValidUntil(quote.createdAt))}
+                  </span>
+                </>
+              )}
+              <span className="flex items-center gap-1.5 text-xs text-[var(--ps-text-secondary)]">
+                <User className="h-3.5 w-3.5 text-[var(--ps-teal-700)]" />
+                {quote.creatorName}
+                <span>·</span>
+                <Calendar className="h-3.5 w-3.5 text-[var(--ps-teal-700)]" />
+                {formatDateVe(quote.createdAt)}
+              </span>
+            </div>
+          </div>
+        </section>
+
+        {/* Líneas con precios congelados (R2 / R3 / 5.7) */}
+        <section className="ps-layer-1 rounded-[var(--ps-radius-lg)] p-4 sm:p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-base font-semibold text-[var(--ps-text)]">
+              Productos ({quote.items.length})
+            </h3>
+            <span className="text-xs text-[var(--ps-text-secondary)]">
+              Precios congelados al emitir
+            </span>
+          </div>
+
+          <div className="space-y-2.5">
+            {quote.items.map((item) => (
+              <div
+                key={item.id}
+                className="flex flex-col gap-2 rounded-[var(--ps-radius-md)] border border-[var(--ps-border)] bg-[var(--ps-surface-subtle)] p-3.5 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-[var(--ps-text)]">
+                    {item.description}
+                  </p>
+                  <p className="mt-0.5 text-xs tabular-nums text-[var(--ps-text-secondary)]">
+                    Cant: <strong className="text-[var(--ps-text)]">{item.quantity}</strong>{" "}
+                    · Unit. Divisas ${formatNumberVe(item.priceDivisas)} · Unit. Ref. $
+                    {formatNumberVe(item.priceReferencial)}
+                  </p>
+                  {item.discountLineRef > 0 ? (
+                    <div className="mt-1">
+                      <Badge variant="warning">
+                        Descuento línea: -${formatNumberVe(item.discountLineRef)} ref.
+                      </Badge>
+                    </div>
+                  ) : null}
+                </div>
+
+                <div className="text-left sm:text-right text-xs tabular-nums space-y-0.5">
+                  <p className="font-bold text-[var(--ps-green-800)]">
+                    Divisas: ${formatNumberVe(item.totalDivisas)}
+                  </p>
+                  <p className="font-bold text-[var(--ps-teal-700)]">
+                    Ref: ${formatNumberVe(item.totalRef)}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Totales dobles congelados y tasa BCV original (R2 / R3 / R16) */}
+        <section className="ps-layer-2 rounded-[var(--ps-radius-xl)] border border-[var(--ps-border)] p-4 sm:p-5 space-y-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div>
+              <p className="text-xs text-[var(--ps-text-secondary)]">
+                Total pagando en efectivo $
+              </p>
+              <p className="mt-0.5 text-2xl font-bold tabular-nums text-[var(--ps-green-800)]">
+                ${formatNumberVe(quote.totalDivisas)}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-xs text-[var(--ps-text-secondary)]">
+                Total pagando en Bs (${formatNumberVe(quote.totalRef)} ref.)
+              </p>
+              <p className="mt-0.5 text-2xl font-bold tabular-nums text-[var(--ps-teal-700)]">
+                {formatNumberVe(quote.totalBs)} Bs.
+              </p>
+            </div>
+
+            <div>
+              <p className="text-xs text-[var(--ps-text-secondary)]">
+                Tasa BCV congelada ({quote.bcvRateDate})
+              </p>
+              <p className="mt-0.5 text-base font-semibold tabular-nums text-[var(--ps-text)]">
+                {formatNumberVe(quote.bcvRate, 4)} Bs/$
+              </p>
+              {quote.discountTotalRef > 0 ? (
+                <p className="mt-1 text-xs font-medium text-[var(--ps-warn-text)]">
+                  Descuento global: -${formatNumberVe(quote.discountTotalRef)} ref.
+                </p>
+              ) : null}
+            </div>
+          </div>
+        </section>
+    </div>
+  );
+
+  if (embedded) return detailContent;
+
+  return (
+    <AppShell
+      title={quote.quoteNumber}
+      subtitle={`Emitida el ${formatDateTimeVe(quote.createdAt)} · Por ${quote.creatorName}`}
+      bcvIndicator={bcvIndicator}
+      userName={userName}
+      userRole={userRole}
+      headerActions={
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/cotizaciones">
+            <Button size="sm" variant="secondary" className="gap-1.5">
+              <ArrowLeft className="h-4 w-4" />
+              <span>Volver</span>
+            </Button>
+          </Link>
+
+          {canEdit && !quote.isConverted ? (
+            <Link href={`/cotizaciones/${quote.id}/editar`}>
+              <Button size="sm" variant="primary" className="gap-1.5">
+                <Pencil className="h-4 w-4" />
+                <span>Editar</span>
+              </Button>
+            </Link>
+          ) : null}
+        </div>
+      }
+    >
+      {detailContent}
+    </AppShell>
+  );
+}

@@ -83,16 +83,16 @@
 
 ### R3. Cotización
 - Muestra **dos totales**: total pagando en efectivo $ (Precio Divisas) y total en Bs (Precio Referencial × tasa). El cliente decide cómo pagar.
-- Es solo un presupuesto y tiene una **vigencia de 3 días**: se crea en el **día 0** y es válida hasta el final del día 3 (hora de Caracas). Si el cliente no responde afirmativamente y no se convierte en nota de entrega antes de que termine esa vigencia, se **elimina automáticamente** **[S3]**.
+- Es solo un presupuesto y tiene una **vigencia de 7 días**: se crea en el **día 0** y es válida hasta el final del día 7 (hora de Caracas). Si el cliente no responde afirmativamente y no se convierte en nota de entrega antes de que termine esa vigencia, se **elimina automáticamente** **[S3]**.
 - Sigue sin tener estados (no hay borrador, enviada, aceptada, etc.).
-- Las cotizaciones **ya convertidas no se eliminan**: quedan como historial, vinculadas a su nota.
-- Al eliminarse, **no se conserva ningún registro** de la cotización: desaparece por completo **[S17]**.
+- Las cotizaciones convertidas no vencen automáticamente. Un usuario con permiso de creación/edición puede eliminarlas manualmente; la nota de entrega asociada se conserva.
+- Las cotizaciones no convertidas que vencen se eliminan automáticamente sin dejar registro **[S17]**. Las eliminaciones manuales sí se registran en auditoría.
 - Es editable hasta que se convierte en nota de entrega. Después queda en solo lectura y **vinculada** a la nota que generó (se debe ver "Convertida en Nota N° X" y, desde la nota, de qué cotización salió). Una cotización se convierte **una sola vez**.
 - Puede hacerse a un cliente no registrado, creándolo al vuelo. **[S2]**
 
 ### R4. Conversión de cotización a nota de entrega
 - Cuando el cliente acepta, la cotización pasa a ser nota de entrega.
-- La nota **conserva los precios de la cotización** (que tiene como máximo 3 días de antigüedad). Si la tasa BCV vigente cambió desde que se cotizó, el sistema **avisa antes de emitir**, mostrando el total en Bs de la cotización y el nuevo. **[S3]**
+- La nota **conserva los precios de la cotización** (que tiene como máximo 7 días de antigüedad). Si la tasa BCV vigente cambió desde que se cotizó, el sistema **avisa antes de emitir**, mostrando el total en Bs de la cotización y el nuevo. **[S3]**
 - La nota **siempre** toma la tasa BCV vigente al momento de emitirse.
 - Una nota de entrega también puede crearse directamente, sin cotización previa.
 
@@ -201,7 +201,7 @@ Estos cálculos deben cumplirse al centavo y servir como pruebas de aceptación.
 - **Zona horaria única: `America/Caracas`** (UTC−4, sin horario de verano). Las fechas se almacenan en UTC y se **calculan y muestran** en hora de Caracas.
 - El "día" para la tasa vigente, la fecha de emisión, el vencimiento y los cortes de mes de las estadísticas es el **día calendario en Caracas**. Una nota emitida el 01/12 a las 23:30 hora de Caracas cuenta como del 01/12, aunque en UTC ya sea el 02/12.
 - **Vencimiento (crédito):** el día de emisión es el **día 0**; vence a los **10 días calendario** **[S13, confirmado]**. La nota vence al terminar ese día y se considera **vencida desde el día siguiente**. Ejemplo: emitida el 01/12 (día 0) → vence el 11/12 → vencida desde el 12/12 a las 00:00.
-- **Vigencia de la cotización:** misma convención: creada el día 0, válida hasta el final del día 3 y eliminada desde el día siguiente. Ejemplo: creada el 01/12 → válida hasta el 04/12 → eliminada desde el 05/12 a las 00:00 si no se convirtió.
+- **Vigencia de la cotización:** misma convención: creada el día 0, válida hasta el final del día 7 y eliminada desde el día siguiente. Ejemplo: creada el 01/12 → válida hasta el 08/12 → eliminada desde el 09/12 a las 00:00 si no se convirtió.
 - **Tasa del día [S14, confirmado]:** la tasa **cambia por día entre semana**: de lunes a viernes rige la tasa con fecha de vigencia de ese día. **Sábados y domingos rige la tasa del lunes siguiente.** Los feriados entre semana siguen el mismo criterio: rige la tasa del siguiente día hábil. Para lograrlo, el sistema debe poder obtener y guardar la tasa del siguiente día hábil apenas esté publicada (por ejemplo, el viernes), **sin aplicarla antes de su fecha de vigencia**. Si la tasa que corresponde a ese día no está disponible, se usa la última disponible y se muestra el aviso de desactualización.
 
 ### R18. Validaciones numéricas y de texto **[S15]**
@@ -211,7 +211,8 @@ Estos cálculos deben cumplirse al centavo y servir como pruebas de aceptación.
 | Precio (divisas o referencial) | Mayor que 0,00 y hasta 1.000.000,00, con 2 decimales (0 o vacío = sin precio) |
 | Descuento por porcentaje | Mayor que 0 y hasta 100 |
 | Descuento por monto | Mayor que 0 y no puede superar la base a la que se aplica |
-| Cotización o nota | Mínimo 1 línea y máximo 100; **total mayor que 0,00** (un descuento que deje el total en cero o negativo se rechaza) |
+| Cotización | Mínimo 1 línea y máximo 100; total mayor que 0,00, o 0,00 cuando un descuento válido cubra todo el subtotal (regalo); nunca negativo |
+| Nota de entrega | Mínimo 1 línea y máximo 100; **total mayor que 0,00** |
 | Monto de un pago | Mayor que 0,00, con 2 decimales, sin superar el saldo pendiente |
 | Referencia de transferencia o pago móvil | Obligatoria; 4 a 30 caracteres alfanuméricos |
 | Motivo de anulación | 10 a 500 caracteres |
@@ -245,7 +246,7 @@ Estos cálculos deben cumplirse al centavo y servir como pruebas de aceptación.
 ### 5.3 Responsive 100% y doble experiencia
 - Todas las pantallas deben funcionar y verse bien en **teléfono, tablet y escritorio**, sin desbordes ni scroll horizontal accidental.
 - **Escritorio:** vista amplia y completa (tablas densas, paneles laterales, atajos de trabajo rápido).
-- **Móvil:** vista ligera, táctil y rápida pensada para vendedores en la calle: objetivos táctiles cómodos, navegación inferior o equivalente, formularios en pasos cuando convenga, tablas convertidas en tarjetas, acciones principales al alcance del pulgar.
+- **Móvil:** vista ligera, táctil y rápida pensada para vendedores en la calle: objetivos táctiles cómodos, barra superior sticky con menú hamburguesa y drawer lateral, formularios en pasos cuando convenga, tablas convertidas en tarjetas y acciones principales al alcance del pulgar. No usar una barra de navegación inferior fija.
 - El flujo crítico (buscar producto → armar cotización → generar PDF → enviar por WhatsApp) debe poder hacerse **cómodamente a una mano desde el celular**.
 - El sistema debe poder **instalarse en el celular como aplicación** (PWA). **[S10]**
 
@@ -260,6 +261,18 @@ Estos cálculos deben cumplirse al centavo y servir como pruebas de aceptación.
 - Búsquedas y listados con muchos registros (800+ productos) deben responder de forma fluida (búsqueda instantánea y **paginación real en el servidor**, ver 5.6).
 
 ### 5.6 Convenciones de interfaz obligatorias
+
+**Navegación y acciones contextuales**
+- En escritorio, usar la barra lateral flotante; en móvil y tablet, barra superior sticky con menú hamburguesa y drawer lateral. No usar navegación inferior fija.
+- Las páginas completas se reservan para destinos principales (por ejemplo, listados y panel principal). El detalle de un registro, su alta/edición y las acciones puntuales se muestran sobre el contexto actual en un modal, no en una vista o ruta aparte.
+- En móvil, usar una hoja inferior para interacciones breves y un modal amplio para formularios o flujos que necesiten más espacio. El contenido debe poder desplazarse dentro del modal, sin ocultar acciones principales ni perder los datos al cerrarlo accidentalmente.
+- Los flujos principales extensos pueden ocupar una superficie amplia; solo deben convertirse en una página independiente cuando la navegación y la complejidad lo justifiquen. No crear páginas separadas solo para ver o editar un registro.
+- Las confirmaciones destructivas o críticas usan un diálogo de confirmación. Las barras inferiores fijas se reservan para acciones y resúmenes propios del flujo (por ejemplo, totales de cotización), nunca para la navegación global.
+
+**Sistema visual**
+- Usar los tokens `.ps-*` y los componentes reutilizables de `src/components/ui/`; no crear estilos paralelos para controles o superficies comunes.
+- Mantener el estilo Apple definido en D6: fondo y capas del sistema, profundidad sutil, Poppins con cifras tabulares y sin modo oscuro.
+- Las vistas principales usan el ancho disponible y un diseño fluido; evitar contenedores estrechos centrados (`max-w-*`), salvo `max-w-prose` para bloques largos de texto.
 
 **Tarjetas de listados y acceso al detalle**
 - Los listados presentados como tarjetas (como productos y clientes) deben permitir abrir el detalle haciendo clic o tocando cualquier zona libre de la tarjeta.
@@ -304,7 +317,7 @@ Estos cálculos deben cumplirse al centavo y servir como pruebas de aceptación.
 - **Producto:** categoría, descripción, Precio Divisas, Precio Referencial, estado de precio (completo / incompleto / sin precio), activo/inactivo. Sin stock, SKU ni lotes.
 - **Cliente:** nombre, RIF/documento, dirección, teléfono.
 - **Tasa BCV:** valor, **fecha de vigencia (fecha valor)**, fuente (API principal, respaldo o manual), quién la fijó si fue manual.
-- **Cotización:** número, cliente (registrado o datos del cliente ocasional), creador, fecha, **fecha de vigencia (3 días)**, tasa BCV usada, descuentos, líneas, vínculo a la nota resultante (si existe). Las no convertidas se eliminan por completo al vencer, sin dejar rastro.
+- **Cotización:** número, cliente (registrado o datos del cliente ocasional), creador, fecha, **fecha de vigencia (7 días)**, tasa BCV usada, descuentos, líneas, vínculo a la nota resultante (si existe). Las no convertidas se eliminan por completo al vencer, sin dejar rastro.
 - **Línea (de cotización y de nota):** producto (con copia de su descripción y de ambos precios **al momento**), cantidad, descuento, saldo referencial pendiente (solo en nota).
 - **Nota de entrega:** número, cliente, creador, fecha de emisión, tasa BCV de emisión, cotización de origen (opcional), tipo (contado/crédito), fecha de vencimiento (si crédito), estado derivado (pagada / pendiente / vencida / anulada), motivo y autor de anulación.
 - **Pago/Abono:** nota, fecha, tasa BCV del día del pago, quién lo registró, y uno o más **medios de pago** (efectivo $, transferencia, pago móvil) con monto y referencia; además, cómo se aplicó a las líneas y cuánto saldo referencial canceló.
@@ -367,7 +380,7 @@ Total: **12 fases y 92 subfases**.
 - **Listo cuando:** ambos sistemas se pueden usar desde cualquier pantalla y respetan las reglas de la sección 5.6.
 
 #### 0.6 Layout y navegación responsive
-- **Debe lograr:** estructura general con logo; en escritorio, barra lateral; en móvil, navegación inferior; adaptable a todos los anchos.
+- **Debe lograr:** estructura general con logo; en escritorio, barra lateral flotante; en móvil y tablet, barra superior sticky con menú hamburguesa y drawer lateral; adaptable a todos los anchos, sin navegación inferior fija.
 - **Listo cuando:** la navegación funciona y se ve bien en teléfono, tablet y escritorio.
 
 #### 0.7 Utilidades transversales y paginación base
@@ -488,8 +501,8 @@ Total: **12 fases y 92 subfases**.
 - **Listo cuando:** con 800+ productos el listado responde fluido y solo se traen los registros de la página actual.
 
 #### 3.3 Detalle de producto
-- **Debe lograr:** vista con ambos precios y el equivalente en Bs a la tasa vigente.
-- **Listo cuando:** el detalle muestra los valores correctos al centavo.
+- **Debe lograr:** mostrar ambos precios y el equivalente en Bs a la tasa vigente en un modal abierto desde el listado, sin navegar a una vista aparte.
+- **Listo cuando:** el modal muestra los valores correctos al centavo y se puede cerrar para volver al mismo punto del listado.
 
 #### 3.4 Gestión de categorías (admin)
 - **Debe lograr:** crear, editar y desactivar categorías.
@@ -546,8 +559,8 @@ Total: **12 fases y 92 subfases**.
 - **Listo cuando:** el trabajador no puede editar ni eliminar.
 
 #### 4.5 Ficha del cliente
-- **Debe lograr:** vista con datos y espacio preparado para historial de compras y estado de cuenta (se completan en fases 6 y 7).
-- **Listo cuando:** la ficha existe y está lista para recibir esas secciones.
+- **Debe lograr:** mostrar los datos del cliente en un modal abierto desde el listado, con espacio preparado para historial de compras y estado de cuenta (se completan en fases 6 y 7).
+- **Listo cuando:** la ficha modal está lista para recibir esas secciones y se puede cerrar para volver al mismo punto del listado.
 
 #### 4.6 Importación de clientes desde Excel
 - **Debe lograr:** importar nombre, RIF, dirección y teléfono con vista previa **paginada**, detección de duplicados y filas inválidas, y reporte final.
@@ -591,26 +604,26 @@ Total: **12 fases y 92 subfases**.
 - **Listo cuando:** los descuentos recalculan ambos totales correctamente y quedan auditados.
 
 #### 5.7 Guardar, ver, editar y duplicar
-- **Debe lograr:** guardar la cotización; ver su detalle; editarla mientras no esté convertida; duplicarla; mostrar "Convertida en Nota N° X" cuando aplique.
+- **Debe lograr:** guardar la cotización; abrir el detalle y la edición en modales desde el listado; editarla mientras no esté convertida; duplicarla; mostrar "Convertida en Nota N° X" cuando aplique. La creación/edición no debe obligar a navegar a una página aparte.
 - **Listo cuando:** cambiar precios del catálogo o la tasa después no altera cotizaciones ya guardadas.
 
 #### 5.8 Flujo móvil de la cotización
-- **Debe lograr:** el proceso completo (cliente → productos → descuentos → guardar) cómodo a una mano en el celular, con totales siempre visibles, siguiendo el boceto del **Anexo B.3**.
+- **Debe lograr:** el proceso completo (cliente → productos → descuentos → guardar) cómodo a una mano en el celular, dentro de un modal amplio sobre el contexto actual, con totales siempre visibles, siguiendo el boceto del **Anexo B.3**.
 - **Listo cuando:** se crea una cotización completa desde un teléfono en un flujo corto.
 
 #### 5.9 Expiración automática de cotizaciones
-- **Debe lograr:** eliminar automáticamente, con un proceso diario, toda cotización no convertida cuya vigencia de 3 días ya terminó (R3, R17); las convertidas se conservan; no se conserva ningún registro de las eliminadas **[S17]**; la vigencia se muestra en el detalle, el listado y el PDF.
-- **Listo cuando:** el caso del **Anexo A.3** (punto 4) se cumple: una cotización creada el 01/12 desaparece el 05/12 a las 00:00 si no se convirtió, y una convertida a tiempo se conserva.
+- **Debe lograr:** eliminar automáticamente, con un proceso diario, toda cotización no convertida cuya vigencia de 7 días ya terminó (R3, R17); las convertidas se conservan; no se conserva ningún registro de las eliminadas **[S17]**; la vigencia se muestra en el detalle, el listado y el PDF.
+- **Listo cuando:** el caso del **Anexo A.3** (punto 4) se cumple: una cotización creada el 01/12 desaparece el 09/12 a las 00:00 si no se convirtió, y una convertida a tiempo se conserva.
 
 **Criterios de cierre de la Fase 5**
-- [ ] Una cotización completa se crea cómodamente desde un teléfono.
-- [ ] Los dos totales y la tasa se muestran siempre y son exactos.
-- [ ] No se agregan productos sin precio completo.
-- [ ] Los descuentos funcionan y quedan registrados.
-- [ ] Cambios posteriores de precio o tasa no alteran cotizaciones existentes.
-- [ ] La numeración no se duplica con uso simultáneo.
-- [ ] Todos los usuarios ven todas las cotizaciones y el listado está paginado.
-- [ ] Las cotizaciones no convertidas desaparecen solas tras su vigencia de 3 días, y las convertidas se conservan.
+- [x] Una cotización completa se crea cómodamente desde un teléfono.
+- [x] Los dos totales y la tasa se muestran siempre y son exactos.
+- [x] No se agregan productos sin precio completo.
+- [x] Los descuentos funcionan y quedan registrados.
+- [x] Cambios posteriores de precio o tasa no alteran cotizaciones existentes.
+- [x] La numeración no se duplica con uso simultáneo.
+- [x] Todos los usuarios ven todas las cotizaciones y el listado está paginado.
+- [x] Las cotizaciones no convertidas desaparecen solas tras su vigencia de 7 días, y las convertidas se conservan.
 
 ---
 
@@ -635,8 +648,8 @@ Total: **12 fases y 92 subfases**.
 - **Listo cuando:** una prueba con la tasa modificada muestra el aviso y la nota se emite con los precios de la cotización y la tasa vigente.
 
 #### 6.5 Listado y detalle de notas
-- **Debe lograr:** listado **paginado en el servidor** con búsqueda y filtros (cliente, fecha, creador, estado: pagada / pendiente / vencida / anulada); detalle con líneas, totales dobles, tasa congelada, origen y espacio para pagos (Fase 7). Todos ven todas.
-- **Listo cuando:** el listado es fluido y el detalle muestra todo correctamente.
+- **Debe lograr:** listado **paginado en el servidor** con búsqueda y filtros (cliente, fecha, creador, estado: pagada / pendiente / vencida / anulada); detalle en modal con líneas, totales dobles, tasa congelada, origen y espacio para pagos (Fase 7). Todos ven todas.
+- **Listo cuando:** el listado es fluido y el detalle modal muestra todo correctamente sin perder el contexto del listado.
 
 #### 6.6 Anulación
 - **Debe lograr:** solo el admin puede anular, con **motivo obligatorio** (R11); la nota anulada sigue visible con motivo, autor y fecha; su número no se reutiliza; las notas emitidas no se editan; todo auditado.
@@ -665,12 +678,12 @@ Total: **12 fases y 92 subfases**.
 - **Debe lograr:** almacenar pagos con fecha, tasa BCV del día, autor y uno o más medios (efectivo $, transferencia, pago móvil) con monto y referencia; y cómo se aplicó cada pago a las líneas y cuánto saldo referencial canceló.
 - **Listo cuando:** un pago se guarda de forma atómica (completo o no se aplica) y no permite superar el saldo.
 
-#### 7.3 Pantalla de pago — modo por productos
-- **Debe lograr:** (siguiendo el boceto del **Anexo B.4**) el usuario marca qué líneas paga en efectivo $ (precio de divisas) y el resto en Bs; resumen previo a confirmar con saldo pendiente en $ referenciales y su equivalente en Bs a la tasa del día.
+#### 7.3 Registrar pago en modal — modo por productos
+- **Debe lograr:** desde el detalle de la nota, abrir un modal u hoja inferior (según el espacio disponible; **Anexo B.4**) donde el usuario marca qué líneas paga en efectivo $ (precio de divisas) y el resto en Bs; mostrar resumen previo a confirmar con saldo pendiente en $ referenciales y su equivalente en Bs a la tasa del día. No navegar a una pantalla aparte para iniciar el pago.
 - **Listo cuando:** coincide con los casos A y B de R15.
 
-#### 7.4 Pantalla de pago — modo por monto
-- **Debe lograr:** el usuario escribe un monto; el sistema reparte por defecto según el orden de líneas con la última parcial (R6); opción de elegir manualmente las líneas que cubre el efectivo.
+#### 7.4 Registrar pago en modal — modo por monto
+- **Debe lograr:** dentro del mismo flujo modal, el usuario escribe un monto; el sistema reparte por defecto según el orden de líneas con la última parcial (R6); opción de elegir manualmente las líneas que cubre el efectivo.
 - **Listo cuando:** coincide con los casos C y D de R15 y el resumen muestra el efecto antes de confirmar.
 
 #### 7.5 Combinación de métodos y referencias
@@ -719,7 +732,7 @@ Total: **12 fases y 92 subfases**.
 - **Listo cuando:** los datos precargados son **ProSalud Servicios Integrales, C.A.**, RIF **J-50435652-2** y dirección *Av 6 Edif Chama Piso 1 Apt A-1, Sector Las Acacias, Pquia Juan Ignacio Montilla, Mcipio Valera, Trujillo, Zona Postal 3101*.
 
 #### 8.2 PDF de la cotización
-- **Debe lograr:** documento con encabezado de empresa, datos del cliente, líneas, **ambos totales** (efectivo $ y Bs) y la tasa con su fecha, sin pagos; indica claramente hasta qué fecha es válida (3 días); tipografía Poppins cuando sea posible.
+- **Debe lograr:** documento con encabezado de empresa, datos del cliente, líneas, **ambos totales** (efectivo $ y Bs) y la tasa con su fecha, sin pagos; indica claramente hasta qué fecha es válida (7 días); tipografía Poppins cuando sea posible.
 - **Listo cuando:** se ve profesional y los valores son los originales congelados.
 
 #### 8.3 PDF de la nota de entrega
@@ -888,7 +901,7 @@ Total: **12 fases y 92 subfases**.
 - Control de inventario: stock, descuento automático, alertas de inventario bajo, entradas de mercancía, lotes, SKU, fechas de vencimiento. *(Se agregará más adelante solo si la dueña lo solicita; el diseño de datos no debe impedirlo.)*
 - Factura fiscal, recibos de pago o cualquier documento distinto de cotización y nota de entrega.
 - API de WhatsApp Business o envío automático sin intervención del usuario.
-- Estados en las cotizaciones (la eliminación automática a los 3 días sí está dentro del alcance).
+- Estados en las cotizaciones (la eliminación automática a los 7 días sí está dentro del alcance).
 - Multi-sucursal, multi-empresa o multi-moneda más allá de $ y Bs.
 - Pasarelas de pago o integración bancaria.
 - Impuestos (IVA/IGTF) en los documentos.
@@ -901,7 +914,7 @@ Total: **12 fases y 92 subfases**.
 |---|---|
 | S1 | Un producto sin precio, o con solo uno de los dos precios, no puede cotizarse hasta completarse. Se importa igualmente. |
 | S2 | Al cotizar se puede crear un cliente nuevo al vuelo. |
-| S3 | **(Corregido por el cliente)** La cotización dura 3 días (día 0 = creación) y se elimina sola si no se convierte. Al convertirla, la nota conserva sus precios y toma la tasa vigente, avisando si la tasa cambió. |
+| S3 | **(Actualizado por el cliente)** La cotización dura 7 días (día 0 = creación) y se elimina sola si no se convierte. Al convertirla, la nota conserva sus precios y toma la tasa vigente, avisando si la tasa cambió. |
 | S4 | Una nota puede tener un pago parcial al emitirse y el resto a crédito. Pagada por completo al emitir = contado. |
 | S5 | **(Existencia confirmada por el cliente; la forma de aplicarlo es supuesto)** Los descuentos manuales (R9) se dan a una línea o a la orden; se aplican proporcionalmente a ambos precios; uno por monto se define en $ referenciales y se traslada con el factor de divisas. Aclarado: el Precio Divisas **no** es un descuento, son dos precios fijos. |
 | S6 | Cotizaciones y notas de entrega tienen series de numeración separadas. |
@@ -989,7 +1002,7 @@ Además, las cotizaciones de diciembre que no se convirtieron ya expiraron y fue
 1. Nota emitida el **01/12 a las 23:30 (Caracas)**: su fecha es 01/12 (aunque en UTC ya sea 02/12), vence el **11/12** y es **vencida desde el 12/12 a las 00:00** (Caracas).
 2. Nota emitida el **31/12 a las 22:00 (Caracas)** (ya es 01/01 en UTC): cuenta en las estadísticas de **diciembre**.
 3. **Fin de semana:** un **sábado** o **domingo** usa la tasa con fecha de vigencia del **lunes siguiente**, guardada desde el viernes sin aplicarse antes. Si la tasa del lunes aún no está disponible, se usa la última (la del viernes) y aparece el aviso de desactualización. Un **día hábil** sin su tasa: también aparece el aviso.
-4. **Vigencia de cotizaciones:** una cotización creada el **01/12** (día 0) es válida hasta el final del **04/12**. Si no se convirtió, desaparece por completo desde el **05/12 a las 00:00** (Caracas), sin dejar registro. Una cotización creada el 01/12 y **convertida el 04/12 a las 23:00** se conserva, vinculada a su nota.
+4. **Vigencia de cotizaciones:** una cotización creada el **01/12** (día 0) es válida hasta el final del **08/12**. Si no se convirtió, desaparece por completo desde el **09/12 a las 00:00** (Caracas), sin dejar registro. Una cotización creada el 01/12 y **convertida el 08/12 a las 23:00** se conserva, vinculada a su nota.
 
 ### A.4 Redondeo (R16)
 1. **Descuento por porcentaje:** línea de 3 unidades a $11,15 = 33,45; descuento 10 % = 3,345 → **3,35**; total de línea = **30,10**.
@@ -1011,7 +1024,7 @@ Además, las cotizaciones de diciembre que no se convirtieron ya expiraron y fue
 | **0 — Fondo** | Fondo general | Gris/blanco muy suave, sin ruido visual |
 | **1 — Superficie** | Tarjetas, tablas, formularios | Blanco, esquinas muy redondeadas, sombra suave y difusa |
 | **2 — Elevado** | Elementos que sobresalen: totales fijos, tarjetas seleccionadas, botón principal | Sombra más marcada, ligera elevación al interactuar |
-| **3 — Flotante** | Barra superior e inferior, menús, hojas inferiores, modales, notificaciones | Translucidez con desenfoque del fondo, borde sutil, sombra amplia |
+| **3 — Flotante** | Barra superior, barra contextual inferior, menús, hojas inferiores, modales, notificaciones | Translucidez con desenfoque del fondo, borde sutil, sombra amplia; la barra inferior es contextual, no de navegación |
 
 - La profundidad comunica **jerarquía y foco**: lo más importante está más elevado. No se usa sombra decorativa sin función.
 - Las animaciones de entrada y salida de capas deben ser suaves y breves.
@@ -1024,11 +1037,11 @@ Además, las cotizaciones de diciembre que no se convirtieron ya expiraron y fue
 - Los estados deben distinguirse también por **texto o ícono**, no solo por color.
 - Cifras de dinero siempre alineadas y con jerarquía clara; el **total** es el elemento visual más prominente de cada documento.
 
-### B.3 Armar cotización (móvil)
+### B.3 Armar cotización en modal (móvil)
 
 ```
 ┌───────────────────────────────┐
-│ ←  Nueva cotización           │  barra superior translúcida
+│ ×  Nueva cotización            │  modal amplio, barra superior translúcida
 ├───────────────────────────────┤
 │ Cliente                       │
 │ [ Ana Pérez              ▾ ]  │  buscar o + crear cliente
@@ -1044,7 +1057,7 @@ Además, las cotizaciones de diciembre que no se convirtieron ya expiraron y fue
 │ │ …                         │ │
 │ └───────────────────────────┘ │
 │ Descuento   [ % | $ ]  [ __ ] │
-├───────────────────────────────┤  ← hoja inferior flotante, SIEMPRE visible
+├───────────────────────────────┤  ← resumen/acciones fijos dentro del modal
 │ Pagando en efectivo $  78,00  │
 │ Pagando en Bs   4.000,00 Bs   │
 │ Tasa 40,00 · 26/11/2026       │
@@ -1052,13 +1065,14 @@ Además, las cotizaciones de diciembre que no se convirtieron ya expiraron y fue
 └───────────────────────────────┘
 ```
 - Los **dos totales** y la tasa están siempre a la vista; el botón principal queda al alcance del pulgar.
+- El modal conserva el contexto del listado y no abre una ruta/página aparte; el resumen fijo es parte del flujo, no una barra de navegación.
 - Mientras carga, la lista de productos y las tarjetas se muestran como **skeletons**.
 
-### B.4 Pantalla de pago (móvil)
+### B.4 Registrar pago en modal (móvil)
 
 ```
 ┌───────────────────────────────┐
-│ ←  Registrar pago             │
+│ ×  Registrar pago              │  modal amplio o hoja inferior según el contenido
 │ Nota N° 07 · Ana Pérez        │
 │ Saldo  $100,00 ref.           │
 │        ≈ 4.000,00 Bs (tasa 40)│
@@ -1082,7 +1096,7 @@ Además, las cotizaciones de diciembre que no se convirtieron ya expiraron y fue
 - En el modo **"Por productos"**, se listan las líneas con un interruptor "Pagar en efectivo $" por cada una y el resumen se actualiza al instante.
 - El resumen siempre muestra el efecto **antes** de confirmar. La confirmación notifica con Sonner.
 
-### B.5 Panel principal (escritorio)
+### B.5 Panel principal (escritorio y móvil)
 
 ```
 ┌────────────┬──────────────────────────────────────────────┐
@@ -1100,8 +1114,9 @@ Además, las cotizaciones de diciembre que no se convirtieron ya expiraron y fue
 │ 40,00      │              │                  │              │
 └────────────┴───────────────────────────────────────────────┘
 ```
-- Barra lateral con navegación; indicador de **tasa BCV** siempre visible.
-- Cuatro indicadores principales arriba; gráfico y alertas en el centro; rankings abajo. En móvil, todo se apila en una columna con la navegación inferior.
+- Escritorio: barra lateral flotante con navegación; indicador de **tasa BCV** siempre visible.
+- Móvil y tablet: barra superior sticky con menú hamburguesa y drawer lateral; no hay navegación inferior fija.
+- Cuatro indicadores principales arriba; gráfico y alertas en el centro; rankings abajo. En móvil, el contenido se apila en una columna.
 
 ### B.6 Nota de entrega (PDF, tamaño carta)
 

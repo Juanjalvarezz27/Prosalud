@@ -8,7 +8,9 @@ export type Permission =
   | "clients:read"
   | "clients:create"
   | "clients:manage"
+  | "quotes:read"
   | "quotes:create_edit"
+  | "quotes:delete"
   | "quotes:convert"
   | "payments:create"
   | "discounts:apply"
@@ -25,7 +27,9 @@ const PERMISSION_MATRIX: Record<Permission, readonly SessionRole[]> = {
   "clients:read": ["ADMIN", "TRABAJADOR"],
   "clients:create": ["ADMIN", "TRABAJADOR"], // S7
   "clients:manage": ["ADMIN"], // S7: trabajador no edita clientes
+  "quotes:read": ["ADMIN", "TRABAJADOR"], // R12: todos ven todas las cotizaciones
   "quotes:create_edit": ["ADMIN", "TRABAJADOR"],
+  "quotes:delete": ["ADMIN"],
   "quotes:convert": ["ADMIN", "TRABAJADOR"],
   "payments:create": ["ADMIN", "TRABAJADOR"], // S7
   "discounts:apply": ["ADMIN", "TRABAJADOR"],
@@ -40,6 +44,7 @@ const PERMISSION_DENIED_MESSAGES: Partial<Record<Permission, string>> = {
   "products:manage": "Solo el administrador puede crear, editar o desactivar productos y categorías.",
   "products:import": "Solo el administrador puede importar o actualizar precios por Excel.",
   "clients:manage": "Solo el administrador puede editar clientes.",
+  "quotes:delete": "Solo el administrador puede eliminar cotizaciones.",
   "notes:void": "No tienes permiso para anular notas de entrega.",
   "users:manage": "Solo el administrador puede gestionar usuarios.",
   "audit:read": "Solo el administrador puede consultar el registro de auditoría.",

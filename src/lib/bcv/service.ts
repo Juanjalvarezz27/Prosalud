@@ -1,17 +1,17 @@
 // Servicio de almacenamiento, consulta e historial inmutable de tasas BCV (2.1)
 
-import type { BcvRateSource } from "../../generated/prisma/client";
+import type { BcvRateSource } from "../../generated/prisma/client.js";
 import {
   addCaracasDays,
   formatCalendarDateIso,
   getCaracasCalendarDate,
   parseIsoDateString,
-} from "../dates";
-import { prisma } from "../prisma";
-import { recordAudit, type AuditActor } from "../audit/logger";
-import { getTargetBcvEffectiveDate } from "./dates";
-import { fetchBcvRateWithFallback } from "./providers";
-import { checkBcvVariation, type BcvVariationCheck } from "./validation";
+} from "../dates.ts";
+import { prisma } from "../prisma.ts";
+import { recordAudit, type AuditActor } from "../audit/logger.ts";
+import { getTargetBcvEffectiveDate } from "./dates.ts";
+import { fetchBcvRateWithFallback } from "./providers.ts";
+import { checkBcvVariation, type BcvVariationCheck } from "./validation.ts";
 
 export interface SaveBcvRateInput {
   value: string | number;
