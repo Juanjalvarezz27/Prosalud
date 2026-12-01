@@ -35,9 +35,11 @@ model User {
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
   auditLogs    AuditLog[]
-  bcvRates     BcvRate[]
-  clients      Client[]
-  quotes       Quote[]
+  bcvRates            BcvRate[]
+  clients             Client[]
+  quotes              Quote[]
+  deliveryNotes       DeliveryNote[] @relation("DeliveryNoteCreatedBy")
+  voidedDeliveryNotes DeliveryNote[] @relation("DeliveryNoteVoidedBy")
 
   @@index([role, isActive])
   @@index([name])
@@ -98,6 +100,7 @@ model Product {
   createdAt             DateTime           @default(now())
   updatedAt             DateTime           @updatedAt
   quoteItems            QuoteItem[]
+  deliveryNoteItems     DeliveryNoteItem[]
 
   @@unique([categoryId, normalizedDescription])
   @@index([isActive, priceStatus])
@@ -114,9 +117,10 @@ model Client {
   phone         String?  @db.VarChar(20)
   isActive      Boolean  @default(true)
   createdById   String?
-  createdBy     User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdBy     User?          @relation(fields: [createdById], references: [id], onDelete: SetNull)
   quotes        Quote[]
-  createdAt     DateTime @default(now())
+  deliveryNotes DeliveryNote[]
+  createdAt     DateTime       @default(now())
   updatedAt     DateTime @updatedAt
 
   @@index([isActive, name])
@@ -164,6 +168,7 @@ model Quote {
   createdAt                 DateTime      @default(now())
   updatedAt                 DateTime      @updatedAt
   items                     QuoteItem[]
+  deliveryNote              DeliveryNote?
 
   @@index([createdAt, sequenceNumber])
   @@index([quoteNumber])
@@ -191,5 +196,81 @@ model QuoteItem {
   createdAt            DateTime      @default(now())
 
   @@index([quoteId, lineOrder])
+  @@index([productId])
+}
+
+enum DeliveryNoteStatus {
+  PENDING
+  PAID
+  OVERDUE
+  VOIDED
+}
+
+model DeliveryNote {
+  id                    String             @id @default(cuid())
+  sequenceNumber        Int                @unique
+  noteNumber            String             @unique @db.VarChar(30)
+  quoteId               String?            @unique
+  quote                 Quote?             @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  quoteNumberSnapshot   String?            @db.VarChar(30)
+  clientId              String?
+  client                Client?            @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  clientNameSnapshot    String             @db.VarChar(150)
+  clientRifSnapshot     String?            @db.VarChar(20)
+  clientAddressSnapshot String?            @db.VarChar(300)
+  clientPhoneSnapshot   String?            @db.VarChar(20)
+  bcvRateSnapshot       Decimal            @db.Decimal(18, 8)
+  bcvRateDateSnapshot   String             @db.VarChar(10)
+  discountType          DiscountType?
+  discountValue         Decimal?           @db.Decimal(14, 2)
+  discountTotalRef      Decimal            @default(0.00) @db.Decimal(14, 2)
+  subtotalRef           Decimal            @db.Decimal(14, 2)
+  subtotalDivisas       Decimal            @db.Decimal(14, 2)
+  totalRef              Decimal            @db.Decimal(14, 2)
+  totalDivisas          Decimal            @db.Decimal(14, 2)
+  totalBs               Decimal            @db.Decimal(18, 2)
+  pendingRefBalance     Decimal            @db.Decimal(14, 2)
+  status                DeliveryNoteStatus @default(PENDING)
+  dueDate               String             @db.VarChar(10)
+  notes                 String?            @db.VarChar(500)
+  issuedAt              DateTime           @default(now())
+  voidedAt              DateTime?
+  voidReason            String?            @db.VarChar(500)
+  voidedById            String?
+  voidedBy              User?              @relation("DeliveryNoteVoidedBy", fields: [voidedById], references: [id], onDelete: SetNull)
+  voidedByNameSnapshot  String?            @db.VarChar(100)
+  createdById           String?
+  createdBy             User?              @relation("DeliveryNoteCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  creatorNameSnapshot   String             @db.VarChar(100)
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+  items                 DeliveryNoteItem[]
+
+  @@index([issuedAt, sequenceNumber])
+  @@index([status, dueDate])
+  @@index([clientId])
+  @@index([createdById])
+}
+
+model DeliveryNoteItem {
+  id                   String        @id @default(cuid())
+  deliveryNoteId       String
+  deliveryNote         DeliveryNote  @relation(fields: [deliveryNoteId], references: [id], onDelete: Cascade)
+  lineOrder            Int           @default(0)
+  productId            String?
+  product              Product?      @relation(fields: [productId], references: [id], onDelete: SetNull)
+  descriptionSnapshot  String        @db.VarChar(250)
+  quantity             Int
+  priceDivisasSnapshot Decimal       @db.Decimal(14, 2)
+  priceRefSnapshot     Decimal       @db.Decimal(14, 2)
+  discountType         DiscountType?
+  discountValue        Decimal?      @db.Decimal(14, 2)
+  discountLineRef      Decimal       @default(0.00) @db.Decimal(14, 2)
+  totalRef             Decimal       @db.Decimal(14, 2)
+  totalDivisas         Decimal       @db.Decimal(14, 2)
+  pendingRefBalance    Decimal       @db.Decimal(14, 2)
+  createdAt            DateTime      @default(now())
+
+  @@index([deliveryNoteId, lineOrder])
   @@index([productId])
 }

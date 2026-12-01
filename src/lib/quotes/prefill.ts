@@ -72,6 +72,7 @@ export async function getQuotePrefillForBuilder(
   const productMap = new Map(products.map((p) => [p.id, p]));
   const initialLines: QuoteDraftLine[] = [];
   let omittedCount = 0;
+  let priceChangedCount = 0;
 
   for (const item of sourceQuote.items) {
     if (!item.productId) {
@@ -101,6 +102,12 @@ export async function getQuotePrefillForBuilder(
       continue;
     }
 
+    const currentDiv = Number(product.priceDivisas!).toFixed(2);
+    const currentRef = Number(product.priceReferencial!).toFixed(2);
+    if (currentDiv !== item.priceDivisas || currentRef !== item.priceReferencial) {
+      priceChangedCount += 1;
+    }
+
     initialLines.push({
       productId: product.id,
       description: product.description,
@@ -120,10 +127,18 @@ export async function getQuotePrefillForBuilder(
       ? { type: sourceQuote.discountType, value: sourceQuote.discountValue }
       : null;
 
-  const warning =
-    omittedCount > 0
-      ? `${omittedCount} ${omittedCount === 1 ? "producto fue omitido" : "productos fueron omitidos"} porque está inactivo o no tiene ambos precios completos.`
-      : null;
+  const warnings: string[] = [];
+  if (omittedCount > 0) {
+    warnings.push(
+      `${omittedCount} ${omittedCount === 1 ? "producto fue omitido" : "productos fueron omitidos"} porque está inactivo o no tiene ambos precios completos.`
+    );
+  }
+  if (priceChangedCount > 0) {
+    warnings.push(
+      `${priceChangedCount} ${priceChangedCount === 1 ? "producto cambió" : "productos cambiaron"} de precio en el catálogo desde que se emitió esta cotización; al guardar se aplicarán los precios vigentes.`
+    );
+  }
+  const warning = warnings.length > 0 ? warnings.join(" ") : null;
 
   const initialQuickClientName =
     !initialClient && sourceQuote.clientName !== DEFAULT_QUICK_CLIENT_NAME

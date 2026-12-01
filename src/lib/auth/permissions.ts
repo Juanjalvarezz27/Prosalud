@@ -12,6 +12,8 @@ export type Permission =
   | "quotes:create_edit"
   | "quotes:delete"
   | "quotes:convert"
+  | "notes:read"
+  | "notes:create"
   | "payments:create"
   | "discounts:apply"
   | "notes:void"
@@ -31,6 +33,8 @@ const PERMISSION_MATRIX: Record<Permission, readonly SessionRole[]> = {
   "quotes:create_edit": ["ADMIN", "TRABAJADOR"],
   "quotes:delete": ["ADMIN"],
   "quotes:convert": ["ADMIN", "TRABAJADOR"],
+  "notes:read": ["ADMIN", "TRABAJADOR"],
+  "notes:create": ["ADMIN", "TRABAJADOR"],
   "payments:create": ["ADMIN", "TRABAJADOR"], // S7
   "discounts:apply": ["ADMIN", "TRABAJADOR"],
   "notes:void": ["ADMIN"],

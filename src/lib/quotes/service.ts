@@ -53,7 +53,7 @@ function normalizeDiscountInput(
   return { type, value: val };
 }
 
-async function prepareValidatedQuote(
+export async function prepareValidatedQuote(
   payload: QuoteMutationPayload
 ): Promise<
   ServiceResult<{

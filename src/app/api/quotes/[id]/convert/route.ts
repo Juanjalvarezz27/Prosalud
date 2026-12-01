@@ -1,0 +1,56 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { requireApiPermission } from "@/src/lib/auth/current-user";
+import {
+  convertQuoteToDeliveryNote,
+  getQuoteConversionPreview,
+  type ConvertQuotePayload,
+} from "@/src/lib/delivery-notes/service";
+
+interface ConvertRouteParams {
+  params: Promise<{ id: string }>;
+}
+
+// Vista previa de conversión con detección de cambio de tasa BCV (6.4 / S3)
+export async function GET(_request: NextRequest, { params }: ConvertRouteParams) {
+  const auth = await requireApiPermission("quotes:convert");
+  if (auth.errorResponse) {
+    return auth.errorResponse;
+  }
+
+  const { id } = await params;
+  const result = await getQuoteConversionPreview(id);
+
+  if (!result.ok) {
+    return NextResponse.json({ error: result.error }, { status: result.status });
+  }
+
+  return NextResponse.json({ preview: result.data });
+}
+
+// Convierte una cotización vigente en nota de entrega atómicamente (6.3 / R4)
+export async function POST(request: NextRequest, { params }: ConvertRouteParams) {
+  const auth = await requireApiPermission("quotes:convert");
+  if (auth.errorResponse) {
+    return auth.errorResponse;
+  }
+
+  const { id } = await params;
+  const body = (await request.json().catch(() => ({}))) as ConvertQuotePayload;
+
+  const result = await convertQuoteToDeliveryNote(id, body ?? {}, {
+    id: auth.user.id,
+    name: auth.user.name,
+  });
+
+  if (!result.ok) {
+    return NextResponse.json(
+      {
+        error: result.error,
+        preview: result.preview,
+      },
+      { status: result.status }
+    );
+  }
+
+  return NextResponse.json({ deliveryNote: result.data }, { status: 201 });
+}

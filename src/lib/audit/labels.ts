@@ -23,6 +23,8 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   CLIENT_IMPORT_APPLIED: "Importación de clientes",
   DISCOUNT_APPLIED: "Descuento aplicado",
   QUOTE_DELETED: "Cotización eliminada",
+  QUOTE_CONVERTED: "Cotización convertida",
+  DELIVERY_NOTE_CREATED: "Nota de entrega creada",
   PAYMENT_CREATED: "Pago registrado",
   NOTE_VOIDED: "Nota anulada",
 };

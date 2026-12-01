@@ -26,8 +26,10 @@ import { notify } from "@/src/lib/notify";
 export interface QuoteClientSelectorProps {
   selectedClient: ClientListItem | null;
   onSelectClient: (client: ClientListItem | null) => void;
-  quickClientName: string;
-  onQuickClientNameChange: (name: string) => void;
+  quickClientName?: string;
+  onQuickClientNameChange?: (name: string) => void;
+  allowQuickClient?: boolean;
+  title?: string;
   canCreateClient: boolean;
 }
 
@@ -35,12 +37,16 @@ export interface QuoteClientSelectorProps {
 export function QuoteClientSelector({
   selectedClient,
   onSelectClient,
-  quickClientName,
+  quickClientName = "",
   onQuickClientNameChange,
+  allowQuickClient = true,
+  title = "2. Cliente (opcional)",
   canCreateClient,
 }: QuoteClientSelectorProps) {
   const [mode, setMode] = React.useState<"directory" | "new">(() =>
-    !selectedClient && quickClientName.trim().length > 0 ? "new" : "directory"
+    allowQuickClient && !selectedClient && quickClientName.trim().length > 0
+      ? "new"
+      : "directory"
   );
   const [query, setQuery] = React.useState("");
   const [results, setResults] = React.useState<ClientListItem[]>([]);
@@ -198,52 +204,67 @@ export function QuoteClientSelector({
     <section className="ps-layer-1 rounded-[var(--ps-radius-lg)] p-4 sm:p-5 space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-base font-semibold text-[var(--ps-text)]">
-          2. Cliente (opcional)
+          {title}
         </h2>
 
-        <div className="flex flex-wrap items-center gap-2">
+        {allowQuickClient ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant={mode === "directory" ? "primary" : "outline"}
+              aria-pressed={mode === "directory"}
+              onClick={() => {
+                setMode("directory");
+                if (quickClientName && onQuickClientNameChange) {
+                  onQuickClientNameChange("");
+                }
+              }}
+              className="gap-1.5"
+            >
+              <Search className="h-4 w-4" />
+              Directorio
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={mode === "new" ? "primary" : "outline"}
+              aria-pressed={mode === "new"}
+              onClick={() => setMode("new")}
+              className="gap-1.5"
+            >
+              <UserPlus className="h-4 w-4" />
+              Cliente nuevo
+            </Button>
+          </div>
+        ) : canCreateClient ? (
           <Button
             type="button"
             size="sm"
-            variant={mode === "directory" ? "primary" : "outline"}
-            aria-pressed={mode === "directory"}
-            onClick={() => {
-              setMode("directory");
-              if (quickClientName) onQuickClientNameChange("");
-            }}
-            className="gap-1.5"
-          >
-            <Search className="h-4 w-4" />
-            Directorio
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={mode === "new" ? "primary" : "outline"}
-            aria-pressed={mode === "new"}
-            onClick={() => setMode("new")}
+            variant="outline"
+            onClick={() => setCreateOpen(true)}
             className="gap-1.5"
           >
             <UserPlus className="h-4 w-4" />
-            Cliente nuevo
+            Registrar cliente nuevo
           </Button>
-        </div>
+        ) : null}
       </div>
 
-      {mode === "new" ? (
+      {allowQuickClient && mode === "new" ? (
         <Input
           label="Nombre o referencia del cliente"
           placeholder="Ej. Consulta WhatsApp - Ana"
           surface="inset"
           maxLength={150}
           value={quickClientName}
-          onChange={(e) => onQuickClientNameChange(e.target.value)}
+          onChange={(e) => onQuickClientNameChange?.(e.target.value)}
           rightSlot={
             quickClientName ? (
               <button
                 type="button"
                 aria-label="Limpiar cliente nuevo"
-                onClick={() => onQuickClientNameChange("")}
+                onClick={() => onQuickClientNameChange?.("")}
                 className="rounded-full p-1 text-[var(--ps-text-secondary)] hover:text-[var(--ps-text)]"
               >
                 <X className="h-3.5 w-3.5" />

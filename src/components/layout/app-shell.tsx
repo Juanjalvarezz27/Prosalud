@@ -53,6 +53,9 @@ function PageTitleIcon({ pathname }: { pathname: string }) {
   if (pathname === "/cotizaciones" || pathname.startsWith("/cotizaciones/")) {
     return <FileText {...props} />;
   }
+  if (pathname === "/notas" || pathname.startsWith("/notas/")) {
+    return <FileText {...props} />;
+  }
   if (pathname === "/productos/categorias") return <Tags {...props} />;
   if (pathname === "/productos/importar") return <FileSpreadsheet {...props} />;
   if (pathname === "/productos" || pathname.startsWith("/productos/")) {

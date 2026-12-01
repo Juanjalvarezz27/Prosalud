@@ -25,6 +25,7 @@ import { useUrlSearchFilters } from "@/src/hooks/use-url-filters";
 import { formatDateVe } from "@/src/lib/dates";
 import { formatNumberVe } from "@/src/lib/format";
 import { QuoteDetailModal } from "./quote-detail-modal";
+import type { BcvIndicatorData } from "@/src/lib/bcv/labels";
 import type {
   QuoteListItem,
   QuoteListResponse,
@@ -34,6 +35,8 @@ export interface QuotesListProps {
   data: QuoteListResponse;
   canCreateQuote?: boolean;
   canDeleteQuote?: boolean;
+  canCreateClient?: boolean;
+  bcvIndicator?: BcvIndicatorData;
   onCreateQuote?: () => void;
 }
 
@@ -80,6 +83,8 @@ export function QuotesList({
   data,
   canCreateQuote = true,
   canDeleteQuote = false,
+  canCreateClient = true,
+  bcvIndicator,
   onCreateQuote,
 }: QuotesListProps) {
   const [selectedQuoteId, setSelectedQuoteId] = React.useState<string | null>(
@@ -199,6 +204,8 @@ export function QuotesList({
           quoteId={selectedQuoteId}
           canEdit={canCreateQuote}
           canDelete={canDeleteQuote}
+          canCreateClient={canCreateClient}
+          bcvIndicator={bcvIndicator}
           onClose={() => setSelectedQuoteId(null)}
         />
       ) : null}

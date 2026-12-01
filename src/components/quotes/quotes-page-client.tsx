@@ -57,6 +57,8 @@ export function QuotesPageClient({
           data={initialData}
           canCreateQuote={canCreateQuote}
           canDeleteQuote={canDeleteQuote}
+          canCreateClient={canCreateClient}
+          bcvIndicator={bcvIndicator}
           onCreateQuote={
             canOpenCreateModal ? () => setCreateQuoteOpen(true) : undefined
           }

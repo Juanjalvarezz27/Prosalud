@@ -26,6 +26,8 @@ describe("Autorización por rol R12 (1.5)", () => {
     "quotes:read",
     "quotes:create_edit",
     "quotes:convert",
+    "notes:read",
+    "notes:create",
     "payments:create",
     "discounts:apply",
     "stats:read",

@@ -34,10 +34,20 @@ export function parseProductListFilters(searchParams?: RawSearchParams) {
   const where: Prisma.ProductWhereInput = {};
 
   if (cleanQ) {
-    where.OR = [
-      { description: { contains: cleanQ, mode: "insensitive" } },
-      { category: { name: { contains: cleanQ, mode: "insensitive" } } },
-    ];
+    const tokens = cleanQ.split(/\s+/).filter(Boolean);
+    if (tokens.length === 1) {
+      where.OR = [
+        { description: { contains: tokens[0], mode: "insensitive" } },
+        { category: { name: { contains: tokens[0], mode: "insensitive" } } },
+      ];
+    } else if (tokens.length > 1) {
+      where.AND = tokens.map((token) => ({
+        OR: [
+          { description: { contains: token, mode: "insensitive" } },
+          { category: { name: { contains: token, mode: "insensitive" } } },
+        ],
+      }));
+    }
   }
 
   if (categoryId) {

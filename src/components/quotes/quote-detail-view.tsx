@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   Calendar,
   CheckCircle2,
+  FileCheck2,
   MapPin,
   Pencil,
   Phone,
@@ -13,6 +14,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/src/components/layout/app-shell";
 import { Badge, Button, Skeleton, type BadgeVariant } from "@/src/components/ui";
+import { ConvertQuoteModal } from "./convert-quote-modal";
 import type { BcvIndicatorData } from "@/src/lib/bcv/labels";
 import { formatPhoneDisplay } from "@/src/lib/clients/normalize";
 import { formatDateTimeVe, formatDateVe, getQuoteValidUntil } from "@/src/lib/dates";
@@ -22,6 +24,7 @@ import type { QuoteDetail } from "@/src/lib/quotes/queries";
 export interface QuoteDetailViewProps {
   quote: QuoteDetail;
   canEdit: boolean;
+  canCreateClient?: boolean;
   embedded?: boolean;
   bcvIndicator?: BcvIndicatorData;
   userName?: string;
@@ -51,11 +54,14 @@ export function QuoteDetailSkeleton() {
 export function QuoteDetailView({
   quote,
   canEdit,
+  canCreateClient = true,
   embedded = false,
   bcvIndicator,
   userName,
   userRole = "admin",
 }: QuoteDetailViewProps) {
+  const [convertOpen, setConvertOpen] = React.useState(false);
+
   const detailContent = (
     <div className="space-y-5">
         {/* Banner de conversión si ya pasó a Nota de Entrega (R3 / 5.7) */}
@@ -245,17 +251,34 @@ export function QuoteDetailView({
           </Link>
 
           {canEdit && !quote.isConverted ? (
-            <Link href={`/cotizaciones/${quote.id}/editar`}>
-              <Button size="sm" variant="primary" className="gap-1.5">
-                <Pencil className="h-4 w-4" />
-                <span>Editar</span>
+            <>
+              <Button
+                size="sm"
+                variant="primary"
+                className="gap-1.5"
+                onClick={() => setConvertOpen(true)}
+              >
+                <FileCheck2 className="h-4 w-4" />
+                <span>Convertir en nota</span>
               </Button>
-            </Link>
+              <Link href={`/cotizaciones/${quote.id}/editar`}>
+                <Button size="sm" variant="secondary" className="gap-1.5">
+                  <Pencil className="h-4 w-4" />
+                  <span>Editar</span>
+                </Button>
+              </Link>
+            </>
           ) : null}
         </div>
       }
     >
       {detailContent}
+      <ConvertQuoteModal
+        quoteId={quote.id}
+        open={convertOpen}
+        canCreateClient={canCreateClient}
+        onClose={() => setConvertOpen(false)}
+      />
     </AppShell>
   );
 }

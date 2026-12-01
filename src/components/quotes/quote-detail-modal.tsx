@@ -3,20 +3,26 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FileText, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, FileCheck2, FileText, Pencil, Trash2 } from "lucide-react";
 import { Button, ConfirmDialog, EmptyState, Modal } from "@/src/components/ui";
 import {
   QuoteDetailSkeleton,
   QuoteDetailView,
 } from "@/src/components/quotes/quote-detail-view";
+import type { BcvIndicatorData } from "@/src/lib/bcv/labels";
 import { formatDateTimeVe } from "@/src/lib/dates";
 import { notify } from "@/src/lib/notify";
+import type { QuoteBuilderPrefill } from "@/src/lib/quotes/prefill";
 import type { QuoteDetail } from "@/src/lib/quotes/queries";
+import { ConvertQuoteModal } from "./convert-quote-modal";
+import { QuoteBuilder, QuoteBuilderSkeleton } from "./quote-builder";
 
 interface QuoteDetailModalProps {
   quoteId: string;
   canEdit: boolean;
   canDelete?: boolean;
+  canCreateClient?: boolean;
+  bcvIndicator?: BcvIndicatorData;
   onClose: () => void;
 }
 
@@ -29,14 +35,22 @@ export function QuoteDetailModal({
   quoteId,
   canEdit,
   canDelete = false,
+  canCreateClient = true,
+  bcvIndicator,
   onClose,
 }: QuoteDetailModalProps) {
   const router = useRouter();
   const [state, setState] = React.useState<QuoteDetailState>({
     status: "loading",
   });
+  const [reloadTick, setReloadTick] = React.useState(0);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = React.useState(false);
+  const [convertOpen, setConvertOpen] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
+
+  const [editMode, setEditMode] = React.useState(false);
+  const [loadingPrefill, setLoadingPrefill] = React.useState(false);
+  const [prefill, setPrefill] = React.useState<QuoteBuilderPrefill | null>(null);
 
   React.useEffect(() => {
     const controller = new AbortController();
@@ -72,9 +86,37 @@ export function QuoteDetailModal({
 
     void loadQuote();
     return () => controller.abort();
-  }, [quoteId]);
+  }, [quoteId, reloadTick]);
 
   const quote = state.status === "ready" ? state.quote : null;
+
+  async function handleStartEdit() {
+    if (!quote || !bcvIndicator || loadingPrefill) return;
+    setEditMode(true);
+    setLoadingPrefill(true);
+    setPrefill(null);
+
+    try {
+      const response = await fetch(`/api/quotes/${quote.id}?prefill=1`);
+      const data = (await response.json().catch(() => null)) as {
+        prefill?: QuoteBuilderPrefill;
+        error?: string;
+      } | null;
+
+      if (!response.ok || !data?.prefill) {
+        notify.error(data?.error ?? "No se pudo preparar la edición.");
+        setEditMode(false);
+        return;
+      }
+
+      setPrefill(data.prefill);
+    } catch {
+      notify.error("Error de conexión al preparar la edición.");
+      setEditMode(false);
+    } finally {
+      setLoadingPrefill(false);
+    }
+  }
 
   async function handleDelete() {
     if (!quote || deleting) return;
@@ -109,26 +151,70 @@ export function QuoteDetailModal({
       <Modal
         open
         onClose={() => {
-          if (!deleteConfirmOpen && !deleting) onClose();
+          if (!deleteConfirmOpen && !convertOpen && !deleting) onClose();
         }}
-        title={quote ? quote.quoteNumber : "Detalle de cotización"}
+        title={
+          editMode && quote
+            ? `Editar ${quote.quoteNumber}`
+            : quote
+              ? quote.quoteNumber
+              : "Detalle de cotización"
+        }
         description={
-          quote
-            ? `Emitida el ${formatDateTimeVe(quote.createdAt)} · Por ${quote.creatorName}`
-            : undefined
+          editMode
+            ? "Actualiza productos, descuentos o cliente mientras no esté convertida."
+            : quote
+              ? `Emitida el ${formatDateTimeVe(quote.createdAt)} · Por ${quote.creatorName}`
+              : undefined
         }
         titleIcon={<FileText className="h-5 w-5" aria-hidden="true" />}
         size="wide"
         footer={
-          quote && !quote.isConverted && (canEdit || canDelete) ? (
+          editMode ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              className="gap-1.5"
+              onClick={() => {
+                setEditMode(false);
+                setPrefill(null);
+              }}
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>Volver al detalle</span>
+            </Button>
+          ) : quote && !quote.isConverted && (canEdit || canDelete) ? (
             <>
               {canEdit ? (
-                <Link href={`/cotizaciones/${quote.id}/editar`}>
-                  <Button size="sm" variant="primary" className="gap-1.5">
-                    <Pencil className="h-4 w-4" />
-                    <span>Editar</span>
+                <>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    className="gap-1.5"
+                    onClick={() => setConvertOpen(true)}
+                  >
+                    <FileCheck2 className="h-4 w-4" />
+                    <span>Convertir en nota</span>
                   </Button>
-                </Link>
+                  {bcvIndicator ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="gap-1.5"
+                      onClick={() => void handleStartEdit()}
+                    >
+                      <Pencil className="h-4 w-4" />
+                      <span>Editar</span>
+                    </Button>
+                  ) : (
+                    <Link href={`/cotizaciones/${quote.id}/editar`}>
+                      <Button size="sm" variant="secondary" className="gap-1.5">
+                        <Pencil className="h-4 w-4" />
+                        <span>Editar</span>
+                      </Button>
+                    </Link>
+                  )}
+                </>
               ) : null}
               {canDelete ? (
                 <Button
@@ -145,12 +231,41 @@ export function QuoteDetailModal({
           ) : undefined
         }
       >
-        {state.status === "loading" ? (
+        {editMode ? (
+          loadingPrefill || !prefill || !bcvIndicator ? (
+            <QuoteBuilderSkeleton />
+          ) : (
+            <QuoteBuilder
+              mode="edit"
+              inModal
+              quoteId={prefill.sourceQuote.id}
+              quoteNumber={prefill.sourceQuote.quoteNumber}
+              initialClient={prefill.initialClient}
+              initialQuickClientName={prefill.initialQuickClientName}
+              initialLines={prefill.initialLines}
+              initialGlobalDiscount={prefill.initialGlobalDiscount}
+              duplicateWarning={prefill.warning}
+              canCreateClient={canCreateClient}
+              bcvIndicator={bcvIndicator}
+              onSaved={() => {
+                setEditMode(false);
+                setPrefill(null);
+                setState({ status: "loading" });
+                setReloadTick((t) => t + 1);
+              }}
+            />
+          )
+        ) : state.status === "loading" ? (
           <QuoteDetailSkeleton />
         ) : state.status === "error" ? (
           <EmptyState title="Cotización no disponible" description={state.message} />
         ) : (
-          <QuoteDetailView quote={state.quote} canEdit={canEdit} embedded />
+          <QuoteDetailView
+            quote={state.quote}
+            canEdit={canEdit}
+            canCreateClient={canCreateClient}
+            embedded
+          />
         )}
       </Modal>
 
@@ -170,6 +285,19 @@ export function QuoteDetailModal({
         loading={deleting}
         confirmationPhrase="ELIMINAR"
       />
+
+      {quote ? (
+        <ConvertQuoteModal
+          quoteId={quote.id}
+          open={convertOpen}
+          canCreateClient={canCreateClient}
+          onClose={() => setConvertOpen(false)}
+          onConverted={(noteId) => {
+            onClose();
+            router.push(`/notas/${noteId}`);
+          }}
+        />
+      ) : null}
     </>
   );
 }

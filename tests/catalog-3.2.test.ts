@@ -32,7 +32,9 @@ describe("3.2 Listado paginado de productos - filtros y etiquetas", () => {
     assert.equal(res.where.isActive, undefined);
     assert.equal(res.where.categoryId, "cat_123");
     assert.equal(res.where.priceStatus, "INCOMPLETO");
-    assert.ok(Array.isArray(res.where.OR) && res.where.OR.length === 2);
+    assert.ok(Array.isArray(res.where.AND) && res.where.AND.length === 2);
+    const singleWord = parseProductListFilters({ q: "Glucosa" });
+    assert.ok(Array.isArray(singleWord.where.OR) && singleWord.where.OR.length === 2);
   });
 
   it("ignora estados de precio inválidos y traduce etiquetas de estado", () => {

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { requireApiPermission } from "@/src/lib/auth/current-user";
 import { recordAudit } from "@/src/lib/audit/logger";
 import { prisma } from "@/src/lib/prisma";
+import { getQuotePrefillForBuilder } from "@/src/lib/quotes/prefill";
 import { getQuoteDetail } from "@/src/lib/quotes/queries";
 import { updateQuote, type QuoteMutationPayload } from "@/src/lib/quotes/service";
 
@@ -9,14 +10,27 @@ interface QuoteRouteParams {
   params: Promise<{ id: string }>;
 }
 
-// Consulta de detalle de cotización (5.7)
-export async function GET(_request: NextRequest, { params }: QuoteRouteParams) {
+// Consulta de detalle (y opcionalmente prefill para edición modal) de cotización (5.7)
+export async function GET(request: NextRequest, { params }: QuoteRouteParams) {
   const auth = await requireApiPermission("quotes:read");
   if (auth.errorResponse) {
     return auth.errorResponse;
   }
 
   const { id } = await params;
+  const includePrefill = request.nextUrl.searchParams.get("prefill") === "1";
+
+  if (includePrefill) {
+    const prefill = await getQuotePrefillForBuilder(id);
+    if (!prefill) {
+      return NextResponse.json(
+        { error: "La cotización no existe o venció su vigencia de 7 días." },
+        { status: 404 }
+      );
+    }
+    return NextResponse.json({ quote: prefill.sourceQuote, prefill });
+  }
+
   const quote = await getQuoteDetail(id);
   if (!quote) {
     return NextResponse.json(

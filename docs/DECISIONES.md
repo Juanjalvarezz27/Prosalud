@@ -61,7 +61,7 @@ Registro vivo de decisiones técnicas, supuestos (`S1`–`S17`) y avance por fas
   - [x] Fase 3 — Catálogo de productos (`3.1`–`3.9`)
   - [x] Fase 4 — Clientes (`4.1`–`4.6`)
   - [x] Fase 5 — Cotizaciones (`5.1`–`5.9`)
-  - [ ] Fase 6 — Notas de entrega (`6.1`–`6.6`)
+  - [x] Fase 6 — Notas de entrega (`6.1`–`6.6`)
   - [ ] Fase 7 — Pagos, crédito y cuentas por cobrar (`7.1`–`7.10`)
   - [ ] Fase 8 — Documentos PDF y envío por WhatsApp (`8.1`–`8.7`)
   - [ ] Fase 9 — Estadísticas y alertas de cobro (`9.1`–`9.6`)

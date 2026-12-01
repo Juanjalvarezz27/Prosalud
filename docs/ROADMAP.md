@@ -656,13 +656,13 @@ Total: **12 fases y 92 subfases**.
 - **Listo cuando:** un trabajador no puede anular y el admin sí, con confirmación y notificación.
 
 **Criterios de cierre de la Fase 6**
-- [ ] Convertir una cotización genera la nota y deja ambas vinculadas; no se puede convertir dos veces.
-- [ ] Si la tasa cambió desde la cotización, el sistema avisa y la nota conserva los precios de la cotización.
-- [ ] La primera nota es la N° 00 y la numeración es consecutiva sin duplicados con uso simultáneo.
-- [ ] La tasa de emisión queda guardada y no cambia.
-- [ ] Solo el admin anula, con motivo; la anulada sigue visible.
-- [ ] Cambios posteriores de precios o tasa no alteran notas emitidas.
-- [ ] Todos ven todas las notas y el listado está paginado.
+- [x] Convertir una cotización genera la nota y deja ambas vinculadas; no se puede convertir dos veces.
+- [x] Si la tasa cambió desde la cotización, el sistema avisa y la nota conserva los precios de la cotización.
+- [x] La primera nota es la N° 00 y la numeración es consecutiva sin duplicados con uso simultáneo.
+- [x] La tasa de emisión queda guardada y no cambia.
+- [x] Solo el admin anula, con motivo; la anulada sigue visible.
+- [x] Cambios posteriores de precios o tasa no alteran notas emitidas.
+- [x] Todos ven todas las notas y el listado está paginado.
 
 ---
 

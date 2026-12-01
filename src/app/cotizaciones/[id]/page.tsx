@@ -64,6 +64,7 @@ async function AuthorizedQuoteDetail({ params }: CotizacionDetallePageProps) {
     <QuoteDetailView
       quote={quote}
       canEdit={hasPermission(user.role, "quotes:create_edit")}
+      canCreateClient={hasPermission(user.role, "clients:create")}
       bcvIndicator={bcvIndicator}
       userName={user.name}
       userRole={userRole}

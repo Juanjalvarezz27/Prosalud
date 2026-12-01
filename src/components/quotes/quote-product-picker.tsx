@@ -19,27 +19,45 @@ export interface QuoteProductPickerProps {
   productQuantities: ReadonlyMap<string, number>;
 }
 
-// Búsqueda bajo demanda del catálogo para agregar productos a la cotización (5.4 / R1)
+// Búsqueda multipalabra bajo demanda y paginada del catálogo para agregar productos (5.4 / R1)
 export function QuoteProductPicker({
   onAddProduct,
   productQuantities,
 }: QuoteProductPickerProps) {
   const [query, setQuery] = React.useState("");
+  const [onlyComplete, setOnlyComplete] = React.useState(true);
   const [results, setResults] = React.useState<ProductListItem[]>([]);
+  const [page, setPage] = React.useState(1);
   const [hasMoreResults, setHasMoreResults] = React.useState(false);
   const [totalResults, setTotalResults] = React.useState(0);
   const [loading, setLoading] = React.useState(false);
+  const [loadingMore, setLoadingMore] = React.useState(false);
   const searchRequestId = React.useRef(0);
 
   const fetchProducts = React.useCallback(
-    async (searchText: string, requestId: number) => {
+    async (
+      searchText: string,
+      targetPage: number,
+      append: boolean,
+      completeOnly: boolean,
+      requestId: number
+    ) => {
+      if (append) {
+        setLoadingMore(true);
+      } else {
+        setLoading(true);
+      }
+
       try {
         const params = new URLSearchParams({
-          page: "1",
+          page: String(targetPage),
           pageSize: "10",
           status: "active",
           q: searchText,
         });
+        if (completeOnly) {
+          params.set("priceStatus", "COMPLETO");
+        }
 
         const res = await fetch(`/api/products?${params.toString()}`);
         const data = (await res.json().catch(() => null)) as ProductListResponse | null;
@@ -51,7 +69,8 @@ export function QuoteProductPicker({
           return;
         }
 
-        setResults(data.items);
+        setResults((prev) => (append ? [...prev, ...data.items] : data.items));
+        setPage(data.pagination.page);
         setHasMoreResults(data.pagination.hasNextPage);
         setTotalResults(data.pagination.total);
       } catch {
@@ -61,6 +80,7 @@ export function QuoteProductPicker({
       } finally {
         if (requestId === searchRequestId.current) {
           setLoading(false);
+          setLoadingMore(false);
         }
       }
     },
@@ -76,11 +96,11 @@ export function QuoteProductPicker({
     }
 
     const timer = window.setTimeout(() => {
-      void fetchProducts(searchText, requestId);
+      void fetchProducts(searchText, 1, false, onlyComplete, requestId);
     }, 250);
 
     return () => window.clearTimeout(timer);
-  }, [query, fetchProducts]);
+  }, [query, onlyComplete, fetchProducts]);
 
   function handleSelect(product: ProductListItem) {
     const check = canAddProductToQuote(product);
@@ -95,35 +115,61 @@ export function QuoteProductPicker({
     searchRequestId.current += 1;
     setQuery(value);
     setResults([]);
+    setPage(1);
     setHasMoreResults(false);
     setTotalResults(0);
     setLoading(value.trim().length >= 2);
+  }
+
+  function handleToggleOnlyComplete(nextValue: boolean) {
+    searchRequestId.current += 1;
+    setOnlyComplete(nextValue);
+    setResults([]);
+    setPage(1);
+    setHasMoreResults(false);
+    setTotalResults(0);
+    setLoading(query.trim().length >= 2);
   }
 
   const normalizedQuery = query.trim();
 
   return (
     <div className="space-y-3">
-      <Input
-        aria-label="Buscar producto por descripción o categoría"
-        placeholder="Buscar producto o categoría…"
-        surface="inset"
-        value={query}
-        onChange={(e) => handleQueryChange(e.target.value)}
-        leftIcon={<Search className="h-4 w-4" />}
-        rightSlot={
-          query ? (
-            <button
-              type="button"
-              aria-label="Limpiar búsqueda de producto"
-              onClick={() => handleQueryChange("")}
-              className="rounded-full p-1 text-[var(--ps-text-secondary)] hover:text-[var(--ps-text)]"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          ) : undefined
-        }
-      />
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="flex-1">
+          <Input
+            aria-label="Buscar producto por descripción o categoría"
+            placeholder="Buscar producto o categoría (ej. guante latex)…"
+            surface="inset"
+            value={query}
+            onChange={(e) => handleQueryChange(e.target.value)}
+            leftIcon={<Search className="h-4 w-4" />}
+            rightSlot={
+              query ? (
+                <button
+                  type="button"
+                  aria-label="Limpiar búsqueda de producto"
+                  onClick={() => handleQueryChange("")}
+                  className="rounded-full p-1 text-[var(--ps-text-secondary)] hover:text-[var(--ps-text)]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              ) : undefined
+            }
+          />
+        </div>
+
+        <Button
+          type="button"
+          size="sm"
+          variant={onlyComplete ? "secondary" : "outline"}
+          aria-pressed={!onlyComplete}
+          onClick={() => handleToggleOnlyComplete(!onlyComplete)}
+          className="shrink-0"
+        >
+          {onlyComplete ? "Solo cotizables" : "Mostrando todos"}
+        </Button>
+      </div>
 
       {normalizedQuery.length < 2 ? (
         <p className="rounded-[var(--ps-radius-md)] bg-[var(--ps-surface-subtle)] px-3 py-2 text-xs text-[var(--ps-text-secondary)]">
@@ -144,7 +190,23 @@ export function QuoteProductPicker({
       ) : results.length === 0 ? (
         <EmptyState
           title="No hay productos coincidentes"
-          description={`No encontramos productos activos para "${normalizedQuery}".`}
+          description={
+            onlyComplete
+              ? `No encontramos productos activos con precio completo para "${normalizedQuery}".`
+              : `No encontramos productos activos para "${normalizedQuery}".`
+          }
+          action={
+            onlyComplete ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => handleToggleOnlyComplete(false)}
+              >
+                Incluir productos sin precio completo
+              </Button>
+            ) : undefined
+          }
         />
       ) : (
         <div className="space-y-3">
@@ -155,7 +217,7 @@ export function QuoteProductPicker({
               const addActionLabel =
                 quantity > 0
                   ? `Agregar otra unidad de ${product.description}`
-                  : `Agregar ${product.description} a la cotización`;
+                  : `Agregar ${product.description} a la orden`;
 
               return (
                 <div
@@ -206,15 +268,17 @@ export function QuoteProductPicker({
                     className="shrink-0 gap-1"
                     aria-label={
                       canAdd && quantity > 0
-                        ? `${addActionLabel}. Actualmente hay ${quantity} en la cotización.`
+                        ? `${addActionLabel}. Actualmente hay ${quantity}.`
                         : addActionLabel
                     }
-                    title={canAdd
-                      ? addActionLabel
-                      : "Solo productos con ambos precios completos pueden cotizarse (R1)"}
+                    title={
+                      canAdd
+                        ? addActionLabel
+                        : "Solo productos con ambos precios completos pueden agregarse (R1)"
+                    }
                   >
                     <Plus className="h-3.5 w-3.5" />
-                    <span>{quantity > 0 ? `${quantity} en cotización` : "Agregar"}</span>
+                    <span>{quantity > 0 ? `${quantity} agregados` : "Agregar"}</span>
                   </Button>
                 </div>
               );
@@ -222,9 +286,28 @@ export function QuoteProductPicker({
           </div>
 
           {hasMoreResults ? (
-            <p className="pt-1 text-xs text-[var(--ps-text-secondary)]">
-              Mostrando {results.length} de {totalResults} coincidencias. Afina la búsqueda para encontrar el producto.
-            </p>
+            <div className="flex items-center justify-between pt-1">
+              <span className="text-xs text-[var(--ps-text-secondary)]">
+                Mostrando {results.length} de {totalResults} productos
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={loadingMore}
+                onClick={() =>
+                  void fetchProducts(
+                    normalizedQuery,
+                    page + 1,
+                    true,
+                    onlyComplete,
+                    searchRequestId.current
+                  )
+                }
+              >
+                {loadingMore ? "Cargando…" : "Cargar más productos"}
+              </Button>
+            </div>
           ) : null}
         </div>
       )}
