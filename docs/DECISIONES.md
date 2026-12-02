@@ -32,10 +32,9 @@ Registro vivo de decisiones técnicas, supuestos (`S1`–`S17`) y avance por fas
 | **S6** | Cotizaciones y notas de entrega tienen series de numeración separadas. | Pendiente validación final cliente |
 | **S7** | Trabajadores crean y consultan clientes (no editan ni borran) y registran pagos/abonos. | Confirmado |
 | **S8** | Trabajadores ven estadísticas en solo lectura. | Pendiente validación final cliente |
-| **S9** | Registro de auditoría de acciones sensibles (anulaciones, descuentos, precios, pagos, tasa manual, usuarios). | Pendiente validación final cliente |
 | **S10** | El sistema es instalable en el celular (PWA). | Pendiente validación final cliente |
 | **S11** | Total vendido = suma de totales ref. de notas no anuladas; total cobrado = saldo ref. cancelado por pagos (más detalle efectivo `$` y `Bs.` por método). | Confirmado |
-| **S12** | Los pagos registrados no se editan ni borran; correcciones quedan trazadas en auditoría. | Pendiente validación final cliente |
+| **S12** | Los pagos registrados no se editan ni borran. | Pendiente validación final cliente |
 | **S13** | Crédito: día de emisión = día 0; vence a los 10 días calendario; vencida desde el día siguiente. | Confirmado |
 | **S14** | Tasa cambia por día hábil; fin de semana y feriados rige tasa del siguiente día hábil (o última disponible con aviso). | Confirmado |
 | **S15** | Validaciones numéricas y de texto de R18 (enteros, máx. 100 líneas, variación BCV 35%, límites Excel 5 MB / 5.000 filas). | Umbral BCV ajustado a 35%; cotizaciones pueden quedar en cero si un descuento válido cubre todo el subtotal |

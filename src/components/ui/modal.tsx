@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { AlertTriangle, X } from "lucide-react";
 import { cn } from "@/src/lib/cn";
 import { matchesConfirmationPhrase } from "@/src/lib/confirmation";
@@ -15,17 +16,48 @@ export interface ModalProps {
   titleIcon?: React.ReactNode;
   children: React.ReactNode;
   footer?: React.ReactNode;
-  size?: "sm" | "md" | "lg" | "xl" | "2xl" | "wide";
+  onExitComplete?: () => void;
+  size?: "sm" | "md" | "lg" | "lg-wide" | "xl" | "2xl" | "wide";
 }
 
 const MODAL_SIZES = {
   sm: "max-w-md",
   md: "max-w-lg",
   lg: "max-w-2xl",
+  "lg-wide": "max-w-3xl",
   xl: "max-w-4xl",
   "2xl": "max-w-5xl",
   wide: "max-w-[1280px]",
 };
+
+const DIALOG_EXIT_DURATION_MS = 240;
+
+function useDialogPresence(open: boolean, onExitComplete?: () => void) {
+  const [isPresent, setIsPresent] = React.useState(open);
+  const onExitCompleteRef = React.useRef(onExitComplete);
+
+  React.useEffect(() => {
+    onExitCompleteRef.current = onExitComplete;
+  }, [onExitComplete]);
+
+  if (open && !isPresent) setIsPresent(true);
+
+  React.useEffect(() => {
+    if (open || !isPresent) return;
+
+    const delay = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? 0
+      : DIALOG_EXIT_DURATION_MS;
+    const timeout = window.setTimeout(() => {
+      setIsPresent(false);
+      onExitCompleteRef.current?.();
+    }, delay);
+
+    return () => window.clearTimeout(timeout);
+  }, [open, isPresent]);
+
+  return isPresent;
+}
 
 // Modal flotante centrado (Capa 3) con cierre por Escape y clic externo
 export function Modal({
@@ -36,8 +68,11 @@ export function Modal({
   titleIcon,
   children,
   footer,
+  onExitComplete,
   size = "md",
 }: ModalProps) {
+  const isPresent = useDialogPresence(open, onExitComplete);
+
   React.useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -47,21 +82,25 @@ export function Modal({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!isPresent || typeof document === "undefined") return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0f1d24]/45 p-4 backdrop-blur-sm"
+      className="ps-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center bg-[#0f1d24]/45 p-4 backdrop-blur-sm"
+      data-state={open ? "open" : "closing"}
       role="dialog"
-      aria-modal="true"
+      aria-modal={open}
+      aria-hidden={!open}
+      inert={!open}
       aria-label={title}
       onClick={onClose}
     >
       <div
         className={cn(
-          "ps-layer-modal ps-route-enter max-h-[90dvh] w-full overflow-hidden rounded-[var(--ps-radius-xl)] bg-white/95 backdrop-blur-xl",
+          "ps-layer-modal ps-dialog-panel max-h-[90dvh] w-full overflow-hidden rounded-[var(--ps-radius-xl)] bg-white/95 backdrop-blur-xl",
           MODAL_SIZES[size]
         )}
+        data-state={open ? "open" : "closing"}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="ps-scrollbar-subtle max-h-[90dvh] overflow-y-auto overscroll-contain p-5 sm:p-6">
@@ -107,13 +146,15 @@ export function Modal({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
 export interface BottomSheetProps {
   open: boolean;
   onClose: () => void;
+  onExitComplete?: () => void;
   title: string;
   description?: string;
   children: React.ReactNode;
@@ -124,11 +165,14 @@ export interface BottomSheetProps {
 export function BottomSheet({
   open,
   onClose,
+  onExitComplete,
   title,
   description,
   children,
   footer,
 }: BottomSheetProps) {
+  const isPresent = useDialogPresence(open, onExitComplete);
+
   React.useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -138,18 +182,22 @@ export function BottomSheet({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!isPresent || typeof document === "undefined") return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#0f1d24]/45 sm:items-center sm:p-4 backdrop-blur-sm"
+      className="ps-dialog-backdrop fixed inset-0 z-50 flex items-end justify-center bg-[#0f1d24]/45 sm:items-center sm:p-4 backdrop-blur-sm"
+      data-state={open ? "open" : "closing"}
       role="dialog"
-      aria-modal="true"
+      aria-modal={open}
+      aria-hidden={!open}
+      inert={!open}
       aria-label={title}
       onClick={onClose}
     >
       <div
-        className="ps-layer-modal max-h-[88vh] w-full overflow-hidden rounded-t-[var(--ps-radius-xl)] bg-white/95 backdrop-blur-xl sm:max-w-lg sm:rounded-[var(--ps-radius-xl)]"
+        className="ps-layer-modal ps-dialog-panel max-h-[88vh] w-full overflow-hidden rounded-t-[var(--ps-radius-xl)] bg-white/95 backdrop-blur-xl sm:max-w-lg sm:rounded-[var(--ps-radius-xl)]"
+        data-state={open ? "open" : "closing"}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="ps-scrollbar-subtle max-h-[88vh] overflow-y-auto px-5 pb-6 pt-3 sm:p-6">
@@ -182,7 +230,8 @@ export function BottomSheet({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

@@ -8,6 +8,7 @@ import {
 import { AppShell } from "@/src/components/layout/app-shell";
 import { Button, EmptyState } from "@/src/components/ui";
 import { checkPagePermission } from "@/src/lib/auth/current-user";
+import { hasPermission } from "@/src/lib/auth/permissions";
 import { getBcvIndicatorData } from "@/src/lib/bcv/queries";
 import { getDeliveryNoteDetail } from "@/src/lib/delivery-notes/queries";
 
@@ -62,6 +63,7 @@ async function AuthorizedNoteDetail({ params }: NotaDetallePageProps) {
   return (
     <DeliveryNoteDetailView
       note={note}
+      canCreatePayment={hasPermission(user.role, "payments:create")}
       bcvIndicator={bcvIndicator}
       userName={user.name}
       userRole={userRole}

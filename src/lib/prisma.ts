@@ -19,7 +19,12 @@ function createPrismaClient() {
       ? rawUrl.replace("sslmode=require", "sslmode=verify-full")
       : rawUrl;
 
-  const adapter = new PrismaPg({ connectionString });
+  const adapter = new PrismaPg({
+    connectionString,
+    max: 10,
+    idleTimeoutMillis: 20_000,
+    connectionTimeoutMillis: 10_000,
+  });
   return new PrismaClient({ adapter });
 }
 

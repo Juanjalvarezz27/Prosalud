@@ -1,4 +1,5 @@
 import type { DeliveryNoteStatus, Prisma } from "../../generated/prisma/client.js";
+import type { PaymentHistoryItem } from "../payments/service.ts";
 import { prisma } from "../prisma.ts";
 import {
   buildPaginatedResult,
@@ -75,6 +76,7 @@ export interface DeliveryNoteDetail extends DeliveryNoteListItem {
   discountTotalRef: number;
   notes: string | null;
   items: DeliveryNoteDetailItemLine[];
+  payments: PaymentHistoryItem[];
 }
 
 export interface DeliveryNoteListResponse
@@ -276,6 +278,10 @@ export async function getDeliveryNoteDetail(
     where: { id },
     include: {
       items: { orderBy: { lineOrder: "asc" } },
+      payments: {
+        orderBy: { paidAt: "desc" },
+        include: { methods: true },
+      },
     },
   });
 
@@ -329,6 +335,23 @@ export async function getDeliveryNoteDetail(
       totalRef: Number(item.totalRef),
       totalDivisas: Number(item.totalDivisas),
       pendingRefBalance: Number(item.pendingRefBalance),
+    })),
+    payments: row.payments.map((p) => ({
+      id: p.id,
+      mode: p.mode,
+      bcvRate: Number(p.bcvRateSnapshot),
+      bcvRateDate: p.bcvRateDateSnapshot,
+      totalCashUsd: Number(p.totalCashUsd),
+      totalBs: Number(p.totalBs),
+      totalRefCanceled: Number(p.totalRefCanceled),
+      paidAt: p.paidAt.toISOString(),
+      creatorName: p.creatorNameSnapshot,
+      methods: p.methods.map((m) => ({
+        id: m.id,
+        method: m.method,
+        amount: Number(m.amount),
+        reference: m.reference,
+      })),
     })),
   };
 }

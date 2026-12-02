@@ -5,7 +5,6 @@ import {
   planProductImport,
   type ExistingProductSnapshot,
 } from "../src/lib/catalog/import-planner.ts";
-import { buildPriceAuditDetail } from "../src/lib/catalog/price-diff.ts";
 
 describe("3.9 Actualización masiva repetible e idempotencia", () => {
   const INITIAL_ROWS: RawExcelProductRow[] = [
@@ -53,7 +52,7 @@ describe("3.9 Actualización masiva repetible e idempotencia", () => {
     assert.equal(updateRows.length, 0);
   });
 
-  it("actualiza únicamente los productos cuyos precios cambiaron y audita el cambio (Anexo A.1)", () => {
+  it("actualiza únicamente los productos cuyos precios cambiaron (Anexo A.1)", () => {
     // 1. Snapshot inicial
     const initialPlan = planProductImport(INITIAL_ROWS, []);
     const databaseSnapshot: ExistingProductSnapshot[] = initialPlan.rows
@@ -92,7 +91,7 @@ describe("3.9 Actualización masiva repetible e idempotencia", () => {
     assert.equal(v2Plan.summary.duplicates, 1);
     assert.equal(v2Plan.summary.errors, 2);
 
-    // Verificar que solo la fila con cambio de precio genera diff y auditoría
+    // Verificar que solo la fila con cambio de precio genera diff
     const updated = v2Plan.rows.find((r) => r.action === "UPDATE");
     assert.ok(updated);
     assert.equal(updated.description, "Glucosa Enzimatica 1x500ml");
@@ -102,9 +101,6 @@ describe("3.9 Actualización masiva repetible e idempotencia", () => {
     assert.equal(updated.priceDiff.previousReferencial, "12.50");
     assert.equal(updated.priceDiff.nextReferencial, "13.75");
 
-    const auditDetail = buildPriceAuditDetail(updated.description, updated.priceDiff);
-    assert.ok(auditDetail.includes("Divisas $10,00 → $11,00"));
-    assert.ok(auditDetail.includes("Referencial $12,50 → $13,75"));
   });
 
   it("evita duplicación ante variaciones de espacios en blanco o mayúsculas/minúsculas", () => {

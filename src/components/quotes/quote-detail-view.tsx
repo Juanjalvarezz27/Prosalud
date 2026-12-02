@@ -17,7 +17,12 @@ import { Badge, Button, Skeleton, type BadgeVariant } from "@/src/components/ui"
 import { ConvertQuoteModal } from "./convert-quote-modal";
 import type { BcvIndicatorData } from "@/src/lib/bcv/labels";
 import { formatPhoneDisplay } from "@/src/lib/clients/normalize";
-import { formatDateTimeVe, formatDateVe, getQuoteValidUntil } from "@/src/lib/dates";
+import {
+  formatDateTimeVe,
+  formatDateVe,
+  getCaracasDayStartUtc,
+  getQuoteValidUntil,
+} from "@/src/lib/dates";
 import { formatNumberVe } from "@/src/lib/format";
 import type { QuoteDetail } from "@/src/lib/quotes/queries";
 
@@ -166,11 +171,20 @@ export function QuoteDetailView({
                   <p className="text-sm font-semibold text-[var(--ps-text)]">
                     {item.description}
                   </p>
-                  <p className="mt-0.5 text-xs tabular-nums text-[var(--ps-text-secondary)]">
-                    Cant: <strong className="text-[var(--ps-text)]">{item.quantity}</strong>{" "}
-                    · Unit. Divisas ${formatNumberVe(item.priceDivisas)} · Unit. Ref. $
-                    {formatNumberVe(item.priceReferencial)}
-                  </p>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums">
+                    <span className="rounded-full border border-[var(--ps-border)] bg-white px-2 py-0.5 text-[11px] font-medium text-[var(--ps-text-secondary)]">
+                      {item.quantity} {item.quantity === 1 ? "unidad" : "unidades"}
+                    </span>
+                    <span className="text-[11px] text-[var(--ps-text-secondary)]">
+                      Unitario
+                    </span>
+                    <span className="font-medium text-[var(--ps-green-800)]">
+                      ${formatNumberVe(item.priceDivisas)} divisas
+                    </span>
+                    <span className="font-medium text-[var(--ps-teal-700)]">
+                      ${formatNumberVe(item.priceReferencial)} ref.
+                    </span>
+                  </div>
                   {item.discountLineRef > 0 ? (
                     <div className="mt-1">
                       <Badge variant="warning">
@@ -180,13 +194,23 @@ export function QuoteDetailView({
                   ) : null}
                 </div>
 
-                <div className="text-left sm:text-right text-xs tabular-nums space-y-0.5">
-                  <p className="font-bold text-[var(--ps-green-800)]">
-                    Divisas: ${formatNumberVe(item.totalDivisas)}
-                  </p>
-                  <p className="font-bold text-[var(--ps-teal-700)]">
-                    Ref: ${formatNumberVe(item.totalRef)}
-                  </p>
+                <div className="grid w-full grid-cols-2 gap-2 tabular-nums sm:w-auto sm:min-w-64">
+                  <div className="rounded-[var(--ps-radius-sm)] border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)]/70 px-3 py-2 text-center">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ps-green-800)]">
+                      Divisas
+                    </p>
+                    <p className="mt-0.5 text-sm font-bold text-[var(--ps-green-800)]">
+                      ${formatNumberVe(item.totalDivisas)}
+                    </p>
+                  </div>
+                  <div className="rounded-[var(--ps-radius-sm)] border border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)]/70 px-3 py-2 text-center">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ps-teal-700)]">
+                      Referencial
+                    </p>
+                    <p className="mt-0.5 text-sm font-bold text-[var(--ps-teal-700)]">
+                      ${formatNumberVe(item.totalRef)}
+                    </p>
+                  </div>
                 </div>
               </div>
             ))}
@@ -196,7 +220,7 @@ export function QuoteDetailView({
         {/* Totales dobles congelados y tasa BCV original (R2 / R3 / R16) */}
         <section className="ps-layer-2 rounded-[var(--ps-radius-xl)] border border-[var(--ps-border)] p-4 sm:p-5 space-y-3">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div>
+            <div className="text-center">
               <p className="text-xs text-[var(--ps-text-secondary)]">
                 Total pagando en efectivo $
               </p>
@@ -205,7 +229,7 @@ export function QuoteDetailView({
               </p>
             </div>
 
-            <div>
+            <div className="text-center">
               <p className="text-xs text-[var(--ps-text-secondary)]">
                 Total pagando en Bs (${formatNumberVe(quote.totalRef)} ref.)
               </p>
@@ -214,12 +238,15 @@ export function QuoteDetailView({
               </p>
             </div>
 
-            <div>
-              <p className="text-xs text-[var(--ps-text-secondary)]">
-                Tasa BCV congelada ({quote.bcvRateDate})
+            <div className="text-center">
+              <p className="flex flex-wrap items-baseline justify-center gap-x-1.5 text-xs font-medium text-[var(--ps-text-secondary)]">
+                <span>Tasa BCV</span>
+                <span className="text-[11px] font-normal tabular-nums">
+                  · {formatDateVe(getCaracasDayStartUtc(quote.bcvRateDate))}
+                </span>
               </p>
               <p className="mt-0.5 text-base font-semibold tabular-nums text-[var(--ps-text)]">
-                {formatNumberVe(quote.bcvRate, 4)} Bs/$
+                {formatNumberVe(quote.bcvRate, 2)} Bs/$
               </p>
               {quote.discountTotalRef > 0 ? (
                 <p className="mt-1 text-xs font-medium text-[var(--ps-warn-text)]">

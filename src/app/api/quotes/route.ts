@@ -1,7 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { readJsonObject } from "@/src/lib/api/http";
 import { requireApiPermission } from "@/src/lib/auth/current-user";
+import { getPermissionDeniedMessage, hasPermission } from "@/src/lib/auth/permissions";
 import { listQuotes } from "@/src/lib/quotes/queries";
 import { createQuote, type QuoteMutationPayload } from "@/src/lib/quotes/service";
+import { hasRequestedDiscounts } from "@/src/lib/quotes/validation";
 
 // Listado paginado real en servidor de cotizaciones con filtros y vigencia (5.2 / R12)
 export async function GET(request: NextRequest) {
@@ -21,11 +24,21 @@ export async function POST(request: NextRequest) {
     return auth.errorResponse;
   }
 
-  const body = (await request.json().catch(() => null)) as QuoteMutationPayload | null;
+  const body = (await readJsonObject(request)) as QuoteMutationPayload | null;
   if (!body) {
     return NextResponse.json(
       { error: "Cuerpo de solicitud inválido." },
       { status: 400 }
+    );
+  }
+
+  if (
+    hasRequestedDiscounts(body) &&
+    !hasPermission(auth.user.role, "discounts:apply")
+  ) {
+    return NextResponse.json(
+      { error: getPermissionDeniedMessage("discounts:apply") },
+      { status: 403 }
     );
   }
 

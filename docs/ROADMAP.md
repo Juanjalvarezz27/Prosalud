@@ -86,7 +86,7 @@
 - Es solo un presupuesto y tiene una **vigencia de 7 días**: se crea en el **día 0** y es válida hasta el final del día 7 (hora de Caracas). Si el cliente no responde afirmativamente y no se convierte en nota de entrega antes de que termine esa vigencia, se **elimina automáticamente** **[S3]**.
 - Sigue sin tener estados (no hay borrador, enviada, aceptada, etc.).
 - Las cotizaciones convertidas no vencen automáticamente. Un usuario con permiso de creación/edición puede eliminarlas manualmente; la nota de entrega asociada se conserva.
-- Las cotizaciones no convertidas que vencen se eliminan automáticamente sin dejar registro **[S17]**. Las eliminaciones manuales sí se registran en auditoría.
+- Las cotizaciones no convertidas que vencen se eliminan automáticamente y no se incluyen en las estadísticas **[S17]**.
 - Es editable hasta que se convierte en nota de entrega. Después queda en solo lectura y **vinculada** a la nota que generó (se debe ver "Convertida en Nota N° X" y, desde la nota, de qué cotización salió). Una cotización se convierte **una sola vez**.
 - Puede hacerse a un cliente no registrado, creándolo al vuelo. **[S2]**
 
@@ -160,9 +160,6 @@ Sea una línea con saldo referencial `S` y factor de divisas `f`:
 ### R13. Sin inventario
 - En esta versión **no existe control de stock**: ni cantidades disponibles, ni descuento automático, ni alertas de inventario bajo, ni lotes, SKU o vencimientos.
 - El diseño de datos no debe impedir añadir inventario más adelante.
-
-### R14. Auditoría **[S9]**
-- Deben quedar registradas, con usuario y fecha: anulaciones, descuentos, cambios de precios, pagos registrados y cambios manuales de la tasa BCV.
 
 ### R15. Ejemplo de referencia obligatorio (debe comportarse exactamente así)
 
@@ -272,6 +269,9 @@ Estos cálculos deben cumplirse al centavo y servir como pruebas de aceptación.
 **Sistema visual**
 - Usar los tokens `.ps-*` y los componentes reutilizables de `src/components/ui/`; no crear estilos paralelos para controles o superficies comunes.
 - Mantener el estilo Apple definido en D6: fondo y capas del sistema, profundidad sutil, Poppins con cifras tabulares y sin modo oscuro.
+- En saldos y resúmenes agregados de una nota u orden, mostrar juntos y con etiqueta los importes en Divisas y Referencial. Calcular Divisas por línea con su factor propio y sumar los resultados; no aplicar un factor promedio al saldo referencial total. La equivalencia en Bs. puede mostrarse aparte como conversión a la tasa vigente.
+- Todos los modales y hojas inferiores reutilizan las transiciones globales de `Modal` y `BottomSheet`: entrada con desvanecido y elevación sutil, salida animada antes de desmontar y respeto por `prefers-reduced-motion`. Si un padre los monta condicionalmente, debe esperar `onExitComplete` para desmontarlos. No crear animaciones aisladas por pantalla.
+- Todos los botones habilitados deben mostrar cursor de mano y una microinteracción hover sutil y consistente (ligera elevación y realce); los deshabilitados muestran cursor no permitido. Respetar `prefers-reduced-motion` y no depender del hover en dispositivos táctiles.
 - Las vistas principales usan el ancho disponible y un diseño fluido; evitar contenedores estrechos centrados (`max-w-*`), salvo `max-w-prose` para bloques largos de texto.
 
 **Tarjetas de listados y acceso al detalle**
@@ -288,7 +288,7 @@ Estos cálculos deben cumplirse al centavo y servir como pruebas de aceptación.
 - La fuente debe cargarse sin parpadeos ni saltos de diseño visibles.
 
 **Paginación real (servidor estable)**
-- **Todo** listado del sistema (productos, clientes, cotizaciones, notas, pagos, deudas, usuarios, tasas, auditoría, vistas previas de importación) usa **paginación real del lado del servidor**: solo se consultan y envían los registros de la página actual.
+- **Todo** listado del sistema (productos, clientes, cotizaciones, notas, pagos, deudas, usuarios, tasas y vistas previas de importación) usa **paginación real del lado del servidor**: solo se consultan y envían los registros de la página actual.
 - Búsqueda, filtros y orden se ejecutan en el servidor; el orden debe ser estable entre páginas.
 - Cada respuesta incluye el total de registros y de páginas; el tamaño de página tiene un **límite máximo** que el cliente no puede superar.
 - La página, la búsqueda y los filtros se reflejan en la URL, para poder volver atrás o compartir un enlace sin perder el estado.
@@ -321,7 +321,6 @@ Estos cálculos deben cumplirse al centavo y servir como pruebas de aceptación.
 - **Línea (de cotización y de nota):** producto (con copia de su descripción y de ambos precios **al momento**), cantidad, descuento, saldo referencial pendiente (solo en nota).
 - **Nota de entrega:** número, cliente, creador, fecha de emisión, tasa BCV de emisión, cotización de origen (opcional), tipo (contado/crédito), fecha de vencimiento (si crédito), estado derivado (pagada / pendiente / vencida / anulada), motivo y autor de anulación.
 - **Pago/Abono:** nota, fecha, tasa BCV del día del pago, quién lo registró, y uno o más **medios de pago** (efectivo $, transferencia, pago móvil) con monto y referencia; además, cómo se aplicó a las líneas y cuánto saldo referencial canceló.
-- **Registro de auditoría:** acción, usuario, fecha, detalle.
 - **Configuración de empresa:** razón social, RIF, dirección, teléfonos, logo (usados en PDF).
 
 Principio clave: **los documentos históricos nunca cambian** aunque cambien los precios, la tasa o el catálogo después (se guardan copias de los valores usados).
@@ -433,17 +432,13 @@ Total: **12 fases y 92 subfases**.
 - **Debe lograr:** crear, editar, desactivar/reactivar usuarios y restablecer acceso, con notificaciones de cada acción.
 - **Listo cuando:** un usuario desactivado no puede entrar ni mantener sesión activa.
 
-#### 1.8 Auditoría base
-- **Debe lograr:** registro de acciones sensibles con usuario, fecha y detalle (R14) y vista **paginada** para el admin.
-- **Listo cuando:** las acciones de usuarios aparecen en la auditoría.
-
 **Criterios de cierre de la Fase 1**
 - [ ] Un visitante sin sesión no ve ni consume nada del sistema.
 - [ ] Un trabajador no puede ejecutar acciones reservadas al admin.
 - [ ] El admin gestiona usuarios; un usuario desactivado queda fuera.
 - [ ] La sesión funciona bien en celular.
 - [ ] Menú y pantallas respetan el rol.
-- [ ] Las acciones de usuarios quedan auditadas y todos los listados están paginados.
+- [ ] Todos los listados están paginados.
 
 ---
 
@@ -460,15 +455,15 @@ Total: **12 fases y 92 subfases**.
 - **Listo cuando:** el sistema obtiene y guarda la tasa del día sin intervención.
 
 #### 2.3 Fuente de respaldo y lógica de fallback
-- **Debe lograr:** segunda fuente que se usa si la principal falla o devuelve datos inválidos; el uso del respaldo queda registrado.
-- **Listo cuando:** al simular la caída de la principal, se usa el respaldo y se registra.
+- **Debe lograr:** segunda fuente que se usa si la principal falla o devuelve datos inválidos; la tasa guarda cuál fuente se utilizó.
+- **Listo cuando:** al simular la caída de la principal, se usa el respaldo y la tasa indica esa fuente.
 
 #### 2.4 Actualización diaria y validaciones
 - **Debe lograr:** actualización automática programada con la frecuencia necesaria para capturar cada tasa apenas se publique (incluida la del siguiente día hábil); rechazo de valores no numéricos, cero, negativos o variaciones superiores al umbral de R18 respecto a la anterior (rechazo en modo automático; confirmación del admin en modo manual).
 - **Listo cuando:** una tasa inválida no se guarda y la tasa se refresca sola cada día.
 
 #### 2.5 Entrada manual (admin)
-- **Debe lograr:** el admin puede fijar la tasa manualmente (con confirmación si la variación es grande); queda auditado; el trabajador no puede.
+- **Debe lograr:** el admin puede fijar la tasa manualmente (con confirmación si la variación es grande); la tasa conserva quién la fijó; el trabajador no puede.
 - **Listo cuando:** una tasa manual queda con su autor y un trabajador no puede fijarla.
 
 #### 2.6 Indicador global de tasa y aviso de desactualización
@@ -509,8 +504,8 @@ Total: **12 fases y 92 subfases**.
 - **Listo cuando:** el admin gestiona categorías; el trabajador no.
 
 #### 3.5 Gestión de productos (admin)
-- **Debe lograr:** crear, editar y desactivar productos (no se eliminan si ya están en documentos); cambios de precio auditados.
-- **Listo cuando:** el admin cambia precios y queda auditado; el trabajador solo consulta.
+- **Debe lograr:** crear, editar y desactivar productos; no se eliminan si ya están en documentos.
+- **Listo cuando:** el admin puede gestionar productos; el trabajador solo consulta.
 
 #### 3.6 Importación: carga y lectura del Excel
 - **Debe lograr:** subir el Excel con la estructura de `Lista_de_Precios_Agosto_2026.xlsx` (N°, Categoría/Marca, Descripción, PVP Divisas ($), PVP Bs ($); se ignora la columna de estado por fórmula) y leerlo validando formato.
@@ -526,7 +521,7 @@ Total: **12 fases y 92 subfases**.
 
 #### 3.9 Actualización masiva repetible
 - **Debe lograr:** reimportar el mismo archivo no duplica nada; un archivo con precios modificados actualiza solo lo que cambió.
-- **Listo cuando:** ambas pruebas pasan y los cambios de precio quedan auditados.
+- **Listo cuando:** ambas pruebas pasan y solo se actualizan los precios que cambiaron.
 
 **Criterios de cierre de la Fase 3**
 - [x] El Excel real se importa completo con el estado de precio correcto.
@@ -601,7 +596,7 @@ Total: **12 fases y 92 subfases**.
 
 #### 5.6 Descuentos
 - **Debe lograr:** descuentos por porcentaje o monto, por línea y/o a toda la orden (R9, S5), registrados.
-- **Listo cuando:** los descuentos recalculan ambos totales correctamente y quedan auditados.
+- **Listo cuando:** los descuentos recalculan ambos totales correctamente.
 
 #### 5.7 Guardar, ver, editar y duplicar
 - **Debe lograr:** guardar la cotización; abrir el detalle y la edición en modales desde el listado; editarla mientras no esté convertida; duplicarla; mostrar "Convertida en Nota N° X" cuando aplique. La creación/edición no debe obligar a navegar a una página aparte.
@@ -652,7 +647,7 @@ Total: **12 fases y 92 subfases**.
 - **Listo cuando:** el listado es fluido y el detalle modal muestra todo correctamente sin perder el contexto del listado.
 
 #### 6.6 Anulación
-- **Debe lograr:** solo el admin puede anular, con **motivo obligatorio** (R11); la nota anulada sigue visible con motivo, autor y fecha; su número no se reutiliza; las notas emitidas no se editan; todo auditado.
+- **Debe lograr:** solo el admin puede anular, con **motivo obligatorio** (R11); la nota anulada sigue visible con motivo, autor y fecha; su número no se reutiliza; las notas emitidas no se editan.
 - **Listo cuando:** un trabajador no puede anular y el admin sí, con confirmación y notificación.
 
 **Criterios de cierre de la Fase 6**
@@ -707,7 +702,7 @@ Total: **12 fases y 92 subfases**.
 - **Listo cuando:** filtros y totales son correctos y las notas anuladas no cuentan.
 
 #### 7.10 Robustez y cierre
-- **Debe lograr:** verificación de concurrencia (dos usuarios pagando la misma nota), de no sobrepago y de auditoría completa de pagos **[S12]**.
+- **Debe lograr:** verificación de concurrencia (dos usuarios pagando la misma nota), de no sobrepago y de persistencia atómica de los pagos.
 - **Listo cuando:** se cumplen los criterios de cierre.
 
 **Criterios de cierre de la Fase 7**
@@ -823,7 +818,7 @@ Total: **12 fases y 92 subfases**.
 - **Debe lograr:** carga inicial rápida, listados grandes fluidos, sin parpadeos; consultas eficientes que mantengan el servidor estable bajo uso simultáneo.
 - **Listo cuando:** las pantallas principales cargan rápido en conexión móvil normal.
 
-#### 10.5 Skeletons, notificaciones y paginación — auditoría de consistencia
+#### 10.5 Skeletons, notificaciones y paginación — revisión de consistencia
 - **Debe lograr:** verificar que **ningún** lugar use spinners, que **todo** listado esté paginado en el servidor y que **toda** acción relevante notifique con Sonner.
 - **Listo cuando:** la revisión no encuentra excepciones.
 
@@ -920,10 +915,9 @@ Total: **12 fases y 92 subfases**.
 | S6 | Cotizaciones y notas de entrega tienen series de numeración separadas. |
 | S7 | **(Confirmado)** Los trabajadores pueden crear y consultar clientes (no editarlos ni borrarlos) y registrar pagos y abonos. |
 | S8 | Los trabajadores ven las estadísticas en solo lectura. |
-| S9 | Existe un registro de auditoría de acciones sensibles (anulaciones, descuentos, precios, pagos, tasa manual, usuarios). |
 | S10 | El sistema es instalable en el celular (PWA). |
 | S11 | **(Confirmado: ambas medidas)** "Total vendido" = suma de totales referenciales de notas no anuladas. "Total cobrado" = saldo referencial cancelado por pagos. También se muestra el efectivo $ y los Bs realmente recibidos, por método. No hay tasa de conversión: las cotizaciones vencidas no dejan registro, así que solo se cuenta cuántas cotizaciones se convirtieron en notas. |
-| S12 | Los pagos registrados no se editan ni se borran; las correcciones quedan trazadas en auditoría. |
+| S12 | Los pagos registrados no se editan ni se borran. |
 | S13 | **(Confirmado)** Día de emisión = día 0; el crédito vence a los 10 días calendario; vencida desde el día siguiente. |
 | S14 | **(Confirmado; feriados por analogía)** La tasa cambia por día entre semana; sábados y domingos rige la tasa del lunes siguiente (y en feriados, la del siguiente día hábil). Si no está disponible, se usa la última con aviso. |
 | S15 | Límites de validación de R18 (cantidades enteras, máximo 100 líneas, variación de tasa del 35%, tamaños de texto y de archivo). |

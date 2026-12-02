@@ -119,8 +119,7 @@ test("5.7 Inmutabilidad de cotizaciones ante cambios posteriores de precios/tasa
       {
         clientId: client.id,
         lines: [{ productId: product.id, quantity: 1 }],
-      },
-      { id: actor.id, name: actor.name }
+      }
     );
 
     assert.equal(editAttempt.ok, false);
@@ -152,7 +151,6 @@ test("5.7 Inmutabilidad de cotizaciones ante cambios posteriores de precios/tasa
       await prisma.quote.deleteMany({ where: { id: quickQuoteId } });
     }
     if (createdQuoteId) {
-      await prisma.auditLog.deleteMany({ where: { entityId: createdQuoteId } });
       await prisma.quote.deleteMany({ where: { id: createdQuoteId } });
     }
     if (newRateId) {

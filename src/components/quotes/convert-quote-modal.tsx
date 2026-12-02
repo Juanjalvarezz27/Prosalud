@@ -2,30 +2,35 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, CheckCircle2, FileCheck2 } from "lucide-react";
-import { QuoteClientSelector } from "./quote-client-selector";
+import {
+  ArrowLeft,
+  FileCheck2,
+  RefreshCw,
+  UserCheck,
+} from "lucide-react";
 import { Button, Modal, Skeleton } from "@/src/components/ui";
 import type { ClientListItem } from "@/src/lib/clients/queries";
 import type { QuoteConversionPreview } from "@/src/lib/delivery-notes/service";
 import { formatNumberVe } from "@/src/lib/format";
 import { notify } from "@/src/lib/notify";
+import { QuoteClientSelector } from "./quote-client-selector";
 
-interface ConvertQuoteModalProps {
+export interface ConvertQuotePanelProps {
   quoteId: string;
-  open: boolean;
+  active: boolean;
   canCreateClient?: boolean;
-  onClose: () => void;
+  onCancel?: () => void;
   onConverted?: (noteId: string) => void;
 }
 
-// Modal de conversión de cotización a nota de entrega con cliente formal obligatorio, cambio de cliente y aviso BCV (6.3 / 6.4 / S3)
-export function ConvertQuoteModal({
+// Panel de formalización de cotización en Nota de Entrega (ancho desktop, 2 columnas, sin modal sobre modal)
+export function ConvertQuotePanel({
   quoteId,
-  open,
+  active,
   canCreateClient = true,
-  onClose,
+  onCancel,
   onConverted,
-}: ConvertQuoteModalProps) {
+}: ConvertQuotePanelProps) {
   const router = useRouter();
   const [loading, setLoading] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
@@ -38,7 +43,7 @@ export function ConvertQuoteModal({
   const [notes, setNotes] = React.useState("");
 
   React.useEffect(() => {
-    if (!open) return;
+    if (!active) return;
     const controller = new AbortController();
     setLoading(true);
     setError(null);
@@ -79,7 +84,7 @@ export function ConvertQuoteModal({
 
     void loadPreview();
     return () => controller.abort();
-  }, [open, quoteId]);
+  }, [active, quoteId]);
 
   const effectiveClientId =
     selectedClient?.id ??
@@ -89,7 +94,7 @@ export function ConvertQuoteModal({
   async function handleConfirm() {
     if (!preview || submitting) return;
     if (!effectiveClientId) {
-      notify.warning("Debes seleccionar o registrar un cliente formal para emitir la nota.");
+      notify.warning("Selecciona o registra un cliente formal para emitir la nota.");
       return;
     }
 
@@ -114,14 +119,11 @@ export function ConvertQuoteModal({
         return;
       }
 
-      notify.success(
-        `Nota de Entrega N° ${data.deliveryNote.noteNumber} emitida`
-      );
-      onClose();
+      notify.success(`Nota de Entrega N° ${data.deliveryNote.noteNumber} emitida`);
       if (onConverted) {
         onConverted(data.deliveryNote.id);
       } else {
-        router.push(`/notas/${data.deliveryNote.id}`);
+        router.push(`/notas?noteId=${data.deliveryNote.id}`);
       }
       router.refresh();
     } catch {
@@ -131,179 +133,226 @@ export function ConvertQuoteModal({
     }
   }
 
-  return (
-    <Modal
-      open={open}
-      onClose={() => {
-        if (!submitting) onClose();
-      }}
-      title="Convertir en nota de entrega"
-      description={
-        preview
-          ? `${preview.quoteNumber} · Formaliza cliente, revisa tasa y agrega observaciones`
-          : "Verificando precios y tasa BCV vigente…"
-      }
-      titleIcon={<FileCheck2 className="h-5 w-5" aria-hidden="true" />}
-      size="md"
-      footer={
-        <>
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={submitting}
-            onClick={onClose}
-          >
-            Cancelar
-          </Button>
-          <Button
-            size="sm"
-            variant="primary"
-            disabled={loading || submitting || !preview || !hasFormalClient}
-            onClick={() => void handleConfirm()}
-          >
-            {submitting
-              ? "Emitiendo…"
-              : preview?.rateChanged
-                ? "Confirmar y emitir nota"
-                : "Emitir nota de entrega"}
-          </Button>
-        </>
-      }
-    >
-      {loading ? (
-        <div className="space-y-3">
-          <Skeleton className="h-16 w-full" />
-          <Skeleton className="h-12 w-full" />
+  if (loading) {
+    return (
+      <div className="space-y-4">
+        <Skeleton rounded="lg" className="h-28 w-full" />
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <Skeleton rounded="lg" className="h-36 w-full" />
+          <Skeleton rounded="lg" className="h-36 w-full" />
         </div>
-      ) : error ? (
-        <p className="text-sm font-medium text-[var(--ps-danger-text)]">{error}</p>
-      ) : preview ? (
-        <div className="space-y-4">
-          {/* 1. Cliente formal (obligatorio; permite asignar o cambiar) */}
-          {!changingClient && preview.clientId && preview.clientActive ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--ps-radius-md)] border border-[var(--ps-border)] bg-[var(--ps-surface-subtle)] p-3.5">
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="rounded-[var(--ps-radius-lg)] border border-[var(--ps-danger-border)] bg-[var(--ps-danger-bg)] p-4 text-sm font-medium text-[var(--ps-danger-text)]">
+        {error}
+      </div>
+    );
+  }
+
+  if (!preview) return null;
+
+  return (
+    <div className="space-y-4">
+      {/* 1. Cliente formal */}
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-bold uppercase tracking-wider text-[var(--ps-text-secondary)]">
+            1. Cliente formal (obligatorio)
+          </span>
+          {changingClient && preview.clientId && preview.clientActive ? (
+            <button
+              type="button"
+              onClick={() => {
+                setChangingClient(false);
+                setSelectedClient(null);
+              }}
+              className="text-xs font-semibold text-[var(--ps-teal-700)] hover:underline"
+            >
+              Mantener cliente original
+            </button>
+          ) : null}
+        </div>
+
+        {!changingClient && preview.clientId && preview.clientActive ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--ps-radius-lg)] border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)]/45 p-4">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[var(--ps-green-800)] shadow-xs">
+                <UserCheck className="h-5 w-5" aria-hidden="true" />
+              </span>
               <div>
-                <span className="block text-[10px] font-semibold uppercase tracking-wide text-[var(--ps-text-secondary)]">
-                  Cliente formal asignado
-                </span>
-                <p className="text-sm font-semibold text-[var(--ps-text)]">
+                <p className="text-sm font-bold text-[var(--ps-text)]">
                   {preview.clientName}
                 </p>
                 {preview.clientRif ? (
-                  <p className="text-xs tabular-nums text-[var(--ps-text-secondary)]">
+                  <p className="text-xs font-medium tabular-nums text-[var(--ps-text-secondary)]">
                     RIF · {preview.clientRif}
                   </p>
                 ) : null}
               </div>
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                onClick={() => setChangingClient(true)}
-              >
-                Cambiar cliente
-              </Button>
             </div>
-          ) : (
-            <div className="space-y-2">
-              {!preview.clientId ? (
-                <div className="rounded-[var(--ps-radius-md)] border border-[var(--ps-warn-border)] bg-[var(--ps-warn-bg)] px-3 py-2 text-xs font-medium text-[var(--ps-warn-text)]">
-                  Este presupuesto ({preview.clientName}) no tiene un cliente formal vinculado. Selecciona o registra el cliente para emitir la nota de entrega.
-                </div>
-              ) : !preview.clientActive ? (
-                <div className="rounded-[var(--ps-radius-md)] border border-[var(--ps-warn-border)] bg-[var(--ps-warn-bg)] px-3 py-2 text-xs font-medium text-[var(--ps-warn-text)]">
-                  El cliente de esta cotización ({preview.clientName}) está inactivo. Selecciona o registra un cliente activo para emitir la nota.
-                </div>
-              ) : null}
-              <QuoteClientSelector
-                selectedClient={selectedClient}
-                onSelectClient={setSelectedClient}
-                allowQuickClient={false}
-                title="Cliente formal de la nota (obligatorio)"
-                canCreateClient={canCreateClient}
-              />
-            </div>
-          )}
-
-          {/* 2. Aviso de cambio de tasa BCV (S3) */}
-          {preview.rateChanged ? (
-            <div
-              role="alert"
-              className="rounded-[var(--ps-radius-md)] border border-[var(--ps-warn-border)] bg-[var(--ps-warn-bg)] p-3.5 text-xs text-[var(--ps-warn-text)] space-y-2"
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="gap-1.5"
+              onClick={() => setChangingClient(true)}
             >
-              <div className="flex items-start gap-2">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                <p className="font-semibold">
-                  La tasa BCV cambió desde que se cotizó (S3)
-                </p>
-              </div>
-              <p>
-                Se conservan los precios en dólares de la cotización, pero el total en Bs. se ajusta a la tasa vigente. Informa al cliente antes de emitir:
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>Cambiar</span>
+            </Button>
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {!selectedClient && !preview.clientId ? (
+              <p className="rounded-[var(--ps-radius-md)] border border-[var(--ps-warn-border)] bg-[var(--ps-warn-bg)] px-3.5 py-2.5 text-xs font-medium text-[var(--ps-warn-text)]">
+                Este presupuesto no tiene cliente registrado. Selecciona o registra uno del directorio.
               </p>
-              <div className="grid grid-cols-2 gap-2 rounded-lg bg-white/80 p-2.5 tabular-nums text-[var(--ps-text)]">
-                <div>
-                  <span className="block text-[10px] uppercase text-[var(--ps-text-secondary)]">
-                    Bs. cotizado ({formatNumberVe(preview.quotedBcvRate, 4)})
-                  </span>
-                  <span className="text-sm font-semibold line-through text-[var(--ps-text-secondary)]">
-                    {formatNumberVe(preview.quotedTotalBs)} Bs.
-                  </span>
-                </div>
-                <div>
-                  <span className="block text-[10px] uppercase text-[var(--ps-text-secondary)]">
-                    Bs. actual ({formatNumberVe(preview.currentBcvRate, 4)})
-                  </span>
-                  <span className="text-sm font-bold text-[var(--ps-teal-700)]">
-                    {formatNumberVe(preview.newTotalBs)} Bs.
-                  </span>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="flex items-start gap-2.5 rounded-[var(--ps-radius-md)] border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)] p-3.5 text-xs text-[var(--ps-green-800)]">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-              <p>
-                La tasa BCV vigente ({formatNumberVe(preview.currentBcvRate, 4)} Bs/$) coincide con la cotización.
+            ) : !selectedClient && !preview.clientActive ? (
+              <p className="rounded-[var(--ps-radius-md)] border border-[var(--ps-warn-border)] bg-[var(--ps-warn-bg)] px-3.5 py-2.5 text-xs font-medium text-[var(--ps-warn-text)]">
+                El cliente original ({preview.clientName}) está inactivo. Selecciona otro cliente activo.
               </p>
-            </div>
-          )}
+            ) : null}
+            <QuoteClientSelector
+              selectedClient={selectedClient}
+              onSelectClient={setSelectedClient}
+              allowQuickClient={false}
+              title="Buscar o registrar cliente"
+              canCreateClient={canCreateClient}
+            />
+          </div>
+        )}
+      </div>
 
-          {/* 3. Totales */}
-          <div className="grid grid-cols-2 gap-3 rounded-[var(--ps-radius-md)] border border-[var(--ps-border)] bg-[var(--ps-surface-subtle)] p-3 tabular-nums">
-            <div>
-              <span className="block text-[11px] text-[var(--ps-text-secondary)]">
-                Total Divisas ($)
-              </span>
-              <span className="text-base font-bold text-[var(--ps-green-800)]">
-                ${formatNumberVe(preview.totalDivisas)}
-              </span>
-            </div>
-            <div>
-              <span className="block text-[11px] text-[var(--ps-text-secondary)]">
-                Total Bs. a emitir
-              </span>
-              <span className="text-base font-bold text-[var(--ps-teal-700)]">
-                {formatNumberVe(preview.newTotalBs)} Bs.
-              </span>
-            </div>
+      {/* 2. Montos a emitir */}
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-bold uppercase tracking-wider text-[var(--ps-text-secondary)]">
+            2. Montos y tasa BCV vigente
+          </span>
+          <span
+            className={`rounded-full border px-3 py-1 text-[11px] font-semibold tabular-nums ${
+              preview.rateChanged
+                ? "border-[var(--ps-warn-border)] bg-[var(--ps-warn-bg)] text-[var(--ps-warn-text)]"
+                : "border-[var(--ps-green-border)] bg-[var(--ps-green-soft)] text-[var(--ps-green-800)]"
+            }`}
+          >
+            {preview.rateChanged ? "Tasa actualizada" : "Tasa al día"} ·{" "}
+            {formatNumberVe(preview.currentBcvRate, 2)} Bs/$
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 tabular-nums">
+          <div className="rounded-[var(--ps-radius-lg)] border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)]/45 p-4">
+            <span className="block text-xs font-medium text-[var(--ps-text-secondary)]">
+              Total Dólares ($)
+            </span>
+            <span className="mt-1 block text-2xl font-bold text-[var(--ps-green-800)]">
+              ${formatNumberVe(preview.totalDivisas)}
+            </span>
           </div>
 
-          {/* 4. Observaciones opcionales */}
-          <label className="block space-y-1.5">
-            <span className="block text-xs font-semibold text-[var(--ps-text)]">
-              Observaciones de entrega (opcional)
+          <div className="rounded-[var(--ps-radius-lg)] border border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)]/45 p-4">
+            <span className="block text-xs font-medium text-[var(--ps-text-secondary)]">
+              Total Bolívares (${formatNumberVe(preview.totalRef)} ref.)
             </span>
-            <textarea
-              rows={2}
-              maxLength={500}
-              placeholder="Ej. Entregar en almacén principal…"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className="w-full rounded-lg border border-[var(--ps-border)] bg-white p-2.5 text-sm text-[var(--ps-text)] focus:border-[var(--ps-teal-700)] focus:outline-none"
-            />
-          </label>
+            <span className="mt-1 block text-2xl font-bold text-[var(--ps-teal-700)]">
+              {formatNumberVe(preview.newTotalBs)} Bs.
+            </span>
+            {preview.rateChanged ? (
+              <span className="mt-0.5 block text-[11px] font-medium text-[var(--ps-warn-text)]">
+                Antes: {formatNumberVe(preview.quotedTotalBs)} Bs.
+              </span>
+            ) : null}
+          </div>
         </div>
-      ) : null}
+      </div>
+
+      {/* 3. Observaciones */}
+      <label className="block space-y-2">
+        <span className="block text-xs font-bold uppercase tracking-wider text-[var(--ps-text-secondary)]">
+          3. Observaciones de entrega (opcional)
+        </span>
+        <textarea
+          rows={2}
+          maxLength={500}
+          placeholder="Ej. Entregar en almacén principal, recibe encargado de compras…"
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          className="w-full rounded-[var(--ps-radius-md)] border border-[var(--ps-border)] bg-[var(--ps-inset)] p-3 text-sm text-[var(--ps-text)] focus:border-[var(--ps-teal-700)] focus:bg-white focus:outline-none"
+        />
+      </label>
+
+      {/* Barra de acción */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ps-border)] pt-4">
+        {onCancel ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={submitting}
+            onClick={onCancel}
+            className="gap-1.5"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span>Volver al detalle</span>
+          </Button>
+        ) : (
+          <span />
+        )}
+        <Button
+          type="button"
+          size="md"
+          variant="primary"
+          disabled={submitting || !hasFormalClient}
+          onClick={() => void handleConfirm()}
+          className="gap-1.5"
+        >
+          <FileCheck2 className="h-4 w-4" />
+          <span>{submitting ? "Emitiendo…" : "Emitir nota de entrega"}</span>
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+interface ConvertQuoteModalProps {
+  quoteId: string;
+  open: boolean;
+  canCreateClient?: boolean;
+  onClose: () => void;
+  onConverted?: (noteId: string) => void;
+}
+
+export function ConvertQuoteModal({
+  quoteId,
+  open,
+  canCreateClient = true,
+  onClose,
+  onConverted,
+}: ConvertQuoteModalProps) {
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Convertir en Nota de Entrega"
+      description="Confirma el cliente formal, verifica los montos a la tasa vigente y emite la nota (plazo 10 días)."
+      titleIcon={<FileCheck2 className="h-5 w-5" aria-hidden="true" />}
+      size="xl"
+    >
+      <ConvertQuotePanel
+        quoteId={quoteId}
+        active={open}
+        canCreateClient={canCreateClient}
+        onCancel={onClose}
+        onConverted={(noteId) => {
+          onClose();
+          onConverted?.(noteId);
+        }}
+      />
     </Modal>
   );
 }

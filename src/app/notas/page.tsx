@@ -36,12 +36,17 @@ async function AuthorizedNotesContent({ searchParams }: NotasPageProps) {
 
   const resolvedParams = await searchParams;
   const initialData = await listDeliveryNotes(resolvedParams);
+  const rawNoteId = resolvedParams.noteId;
+  const initialSelectedNoteId =
+    typeof rawNoteId === "string" ? rawNoteId.trim() || null : null;
 
   return (
     <DeliveryNotesPageClient
       initialData={initialData}
+      initialSelectedNoteId={initialSelectedNoteId}
       canCreateNote={hasPermission(user.role, "notes:create")}
       canVoidNote={hasPermission(user.role, "notes:void")}
+      canCreatePayment={hasPermission(user.role, "payments:create")}
       canCreateClient={hasPermission(user.role, "clients:create")}
       bcvIndicator={bcvIndicator}
       userName={user.name}

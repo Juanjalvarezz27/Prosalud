@@ -20,7 +20,7 @@ async function AuthorizedUsersContent({ searchParams }: UsersPageProps) {
     return (
       <AppShell
         title="Usuarios y Roles"
-        subtitle="Administración de accesos del sistema (R12)"
+        subtitle="Administración de accesos del sistema"
         bcvIndicator={bcvIndicator}
         userName={user.name}
         userRole={user.role === "ADMIN" ? "admin" : "trabajador"}

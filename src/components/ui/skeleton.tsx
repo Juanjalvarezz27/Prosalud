@@ -101,8 +101,6 @@ export function SkeletonTableRow({ columns = 4 }: { columns?: number }) {
 export type SkeletonTableVariant =
   | "product"
   | "category"
-  | "user"
-  | "audit"
   | "rate";
 
 function SkeletonVariantRow({ variant }: { variant: SkeletonTableVariant }) {
@@ -123,28 +121,6 @@ function SkeletonVariantRow({ variant }: { variant: SkeletonTableVariant }) {
       <div key="actions" className="ml-auto flex justify-end gap-2">
         <Skeleton rounded="full" className="h-8 w-8" />
         <Skeleton rounded="full" className="h-8 w-8" />
-      </div>,
-    ],
-    user: [
-      <div key="user" className="space-y-1.5">
-        <Skeleton className="h-4 w-32" />
-        <Skeleton className="h-3 w-40" />
-      </div>,
-      <Skeleton key="role" rounded="full" className="h-6 w-24" />,
-      <Skeleton key="status" rounded="full" className="h-6 w-20" />,
-      <Skeleton key="date" className="h-4 w-24" />,
-      <div key="actions" className="ml-auto flex justify-end gap-2">
-        <Skeleton rounded="full" className="h-8 w-8" />
-        <Skeleton rounded="full" className="h-8 w-8" />
-      </div>,
-    ],
-    audit: [
-      <Skeleton key="date" className="h-4 w-28" />,
-      <Skeleton key="action" rounded="full" className="h-6 w-28" />,
-      <Skeleton key="actor" className="h-4 w-28" />,
-      <div key="detail" className="space-y-1.5">
-        <Skeleton className="h-4 w-52" />
-        <Skeleton className="h-3 w-32" />
       </div>,
     ],
     rate: [
@@ -219,44 +195,6 @@ function SkeletonMobileCard({ variant }: { variant: SkeletonTableVariant }) {
     );
   }
 
-  if (variant === "user") {
-    return (
-      <div aria-hidden="true" className="ps-layer-1 space-y-3 rounded-[var(--ps-radius-lg)] p-4">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0 flex-1 space-y-2">
-            <Skeleton className="h-4 w-36" />
-            <Skeleton className="h-3 w-44" />
-          </div>
-          <Skeleton rounded="full" className="h-6 w-16 shrink-0" />
-        </div>
-        <div className="flex items-center justify-between border-t border-[var(--ps-border)] pt-3">
-          <div className="space-y-2">
-            <Skeleton className="h-3 w-20" />
-            <Skeleton className="h-3 w-24" />
-          </div>
-          <div className="flex gap-2">
-            <Skeleton rounded="full" className="h-8 w-8" />
-            <Skeleton rounded="full" className="h-8 w-8" />
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (variant === "audit") {
-    return (
-      <div aria-hidden="true" className="ps-layer-1 space-y-2 rounded-[var(--ps-radius-lg)] p-4">
-        <div className="flex items-center justify-between gap-2">
-          <Skeleton rounded="full" className="h-6 w-24" />
-          <Skeleton className="h-3 w-28" />
-        </div>
-        <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-4 w-3/4" />
-        <Skeleton className="h-3 w-32" />
-      </div>
-    );
-  }
-
   const fieldWidths = ["w-24", "w-28", "w-20", "w-32", "w-28"];
 
   return (
@@ -289,8 +227,6 @@ export function SkeletonTable({
   const headerWidths: Record<SkeletonTableVariant, string[]> = {
     product: ["w-20", "w-20", "w-28", "w-16"],
     category: ["w-20", "w-20", "w-16", "w-16"],
-    user: ["w-20", "w-12", "w-16", "w-24", "w-20"],
-    audit: ["w-24", "w-16", "w-20", "w-20"],
     rate: ["w-20", "w-20", "w-16", "w-16", "w-24"],
   };
   const widths = variant ? headerWidths[variant] : [];

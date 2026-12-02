@@ -2,19 +2,23 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Ban, FileText } from "lucide-react";
+import { Ban, FileText, Wallet } from "lucide-react";
 import { Button, EmptyState, Modal } from "@/src/components/ui";
 import {
   DeliveryNoteDetailSkeleton,
   DeliveryNoteDetailView,
 } from "@/src/components/delivery-notes/delivery-note-detail-view";
+import type { BcvIndicatorData } from "@/src/lib/bcv/labels";
 import { formatDateTimeVe } from "@/src/lib/dates";
 import { notify } from "@/src/lib/notify";
 import type { DeliveryNoteDetail } from "@/src/lib/delivery-notes/queries";
+import { RegisterPaymentModal } from "./register-payment-modal";
 
 interface DeliveryNoteDetailModalProps {
   noteId: string;
   canVoid: boolean;
+  canCreatePayment?: boolean;
+  bcvIndicator?: BcvIndicatorData;
   onClose: () => void;
 }
 
@@ -26,10 +30,15 @@ type DetailState =
 export function DeliveryNoteDetailModal({
   noteId,
   canVoid,
+  canCreatePayment = false,
+  bcvIndicator,
   onClose,
 }: DeliveryNoteDetailModalProps) {
   const router = useRouter();
   const [state, setState] = React.useState<DetailState>({ status: "loading" });
+  const [reloadTick, setReloadTick] = React.useState(0);
+  const [detailModalOpen, setDetailModalOpen] = React.useState(true);
+  const [payOpen, setPayOpen] = React.useState(false);
   const [voidOpen, setVoidOpen] = React.useState(false);
   const [voidReason, setVoidReason] = React.useState("");
   const [voiding, setVoiding] = React.useState(false);
@@ -68,7 +77,7 @@ export function DeliveryNoteDetailModal({
 
     void loadNote();
     return () => controller.abort();
-  }, [noteId]);
+  }, [noteId, reloadTick]);
 
   const note = state.status === "ready" ? state.note : null;
 
@@ -98,7 +107,7 @@ export function DeliveryNoteDetailModal({
 
       notify.success(`Nota de entrega N° ${note.noteNumber} anulada.`);
       setVoidOpen(false);
-      onClose();
+      setDetailModalOpen(false);
       router.refresh();
     } catch {
       notify.error("Error de conexión al anular la nota.");
@@ -110,10 +119,11 @@ export function DeliveryNoteDetailModal({
   return (
     <>
       <Modal
-        open
+        open={detailModalOpen}
         onClose={() => {
-          if (!voidOpen && !voiding) onClose();
+          if (!voidOpen && !payOpen && !voiding) setDetailModalOpen(false);
         }}
+        onExitComplete={onClose}
         title={note ? `Nota N° ${note.noteNumber}` : "Detalle de nota de entrega"}
         description={
           note
@@ -123,16 +133,31 @@ export function DeliveryNoteDetailModal({
         titleIcon={<FileText className="h-5 w-5" aria-hidden="true" />}
         size="wide"
         footer={
-          note && canVoid && note.status !== "VOIDED" ? (
-            <Button
-              size="sm"
-              variant="danger"
-              className="gap-1.5"
-              onClick={() => setVoidOpen(true)}
-            >
-              <Ban className="h-4 w-4" />
-              <span>Anular nota</span>
-            </Button>
+          note && note.status !== "VOIDED" ? (
+            <>
+              {canCreatePayment && note.pendingRefBalance > 0 ? (
+                <Button
+                  size="sm"
+                  variant="primary"
+                  className="gap-1.5"
+                  onClick={() => setPayOpen(true)}
+                >
+                  <Wallet className="h-4 w-4" />
+                  <span>Registrar pago</span>
+                </Button>
+              ) : null}
+              {canVoid ? (
+                <Button
+                  size="sm"
+                  variant="danger"
+                  className="gap-1.5"
+                  onClick={() => setVoidOpen(true)}
+                >
+                  <Ban className="h-4 w-4" />
+                  <span>Anular nota</span>
+                </Button>
+              ) : null}
+            </>
           ) : undefined
         }
       >
@@ -151,14 +176,14 @@ export function DeliveryNoteDetailModal({
           if (!voiding) setVoidOpen(false);
         }}
         title={`Anular Nota N° ${note?.noteNumber ?? ""}`}
-        description="La nota quedará visible como anulada y su número no se reutilizará (R11)."
+        description="La nota quedará visible como anulada y su número no se reutilizará."
         titleIcon={<Ban className="h-5 w-5" aria-hidden="true" />}
         size="sm"
         footer={
           <>
             <Button
               size="sm"
-              variant="secondary"
+              variant="outline"
               disabled={voiding}
               onClick={() => setVoidOpen(false)}
             >
@@ -189,6 +214,19 @@ export function DeliveryNoteDetailModal({
           />
         </label>
       </Modal>
+
+      {note && canCreatePayment && note.status !== "VOIDED" && note.pendingRefBalance > 0 ? (
+        <RegisterPaymentModal
+          note={note}
+          open={payOpen}
+          bcvIndicator={bcvIndicator}
+          onClose={() => setPayOpen(false)}
+          onPaid={() => {
+            setReloadTick((t) => t + 1);
+            router.refresh();
+          }}
+        />
+      ) : null}
     </>
   );
 }

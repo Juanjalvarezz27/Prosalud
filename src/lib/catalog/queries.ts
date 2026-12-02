@@ -6,7 +6,7 @@ import {
   type PaginatedResult,
   type RawSearchParams,
 } from "@/src/lib/pagination";
-import { hasProductHistory } from "./deletion";
+import { hasProductDocuments } from "./deletion";
 import { parseProductListFilters } from "./filters";
 
 export { parseProductListFilters };
@@ -189,15 +189,16 @@ export async function getProductDetailById(
       isActive: true,
       createdAt: true,
       updatedAt: true,
+      _count: {
+        select: {
+          quoteItems: true,
+          deliveryNoteItems: true,
+        },
+      },
     },
   });
 
   if (!row) return null;
-
-  const auditEntries = await prisma.auditLog.findMany({
-    where: { entity: "Product", entityId: id },
-    select: { action: true },
-  });
 
   return {
     id: row.id,
@@ -213,7 +214,7 @@ export async function getProductDetailById(
     isActive: row.isActive,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
-    canDelete: !hasProductHistory(auditEntries.map((entry) => entry.action)),
+    canDelete: !hasProductDocuments(row._count),
   };
 }
 

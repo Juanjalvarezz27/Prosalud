@@ -59,11 +59,14 @@ export function getSearchParam(
   return (getParam(params, key) ?? "").trim();
 }
 
+const MAX_PAGE = 10_000;
+const MAX_SEARCH_LENGTH = 120;
+
 function parsePositiveInt(raw: string | undefined, fallback: number): number {
   if (!raw) return fallback;
   const parsed = Number.parseInt(raw, 10);
   if (!Number.isFinite(parsed) || parsed < 1) return fallback;
-  return parsed;
+  return Math.min(parsed, MAX_PAGE);
 }
 
 // Normaliza parámetros de paginación, búsqueda y orden en servidor
@@ -87,7 +90,7 @@ export function parsePaginationParams(
   );
   const pageSize = Math.min(Math.max(1, requestedPageSize), maxPageSize);
 
-  const q = (getParam(searchParams, "q") ?? "").trim();
+  const q = (getParam(searchParams, "q") ?? "").trim().slice(0, MAX_SEARCH_LENGTH);
 
   const rawSort = getParam(searchParams, "sort")?.trim();
   const sort =
@@ -109,7 +112,7 @@ export function parsePaginationParams(
 export function getPrismaPagination(
   params: Pick<PaginationParams, "page" | "pageSize">
 ): { skip: number; take: number } {
-  const safePage = Math.max(1, params.page);
+  const safePage = Math.min(Math.max(1, params.page), MAX_PAGE);
   const safePageSize = Math.min(Math.max(1, params.pageSize), MAX_PAGE_SIZE);
   return {
     skip: (safePage - 1) * safePageSize,

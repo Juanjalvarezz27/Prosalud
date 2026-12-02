@@ -8,7 +8,6 @@ import {
   parseIsoDateString,
 } from "../dates.ts";
 import { prisma } from "../prisma.ts";
-import { recordAudit, type AuditActor } from "../audit/logger.ts";
 import { getTargetBcvEffectiveDate } from "./dates.ts";
 import { fetchBcvRateWithFallback } from "./providers.ts";
 import { checkBcvVariation, type BcvVariationCheck } from "./validation.ts";
@@ -44,8 +43,8 @@ function normalizeRateValue(raw: string | number): string {
     throw new RangeError("La tasa BCV debe ser un número positivo válido.");
   }
   const num = Number(str);
-  if (!Number.isFinite(num) || num <= 0) {
-    throw new RangeError("La tasa BCV debe ser mayor que cero.");
+  if (!Number.isFinite(num) || num <= 0 || num >= 10_000_000_000) {
+    throw new RangeError("La tasa BCV debe ser mayor que cero y menor a 10.000.000.000.");
   }
   const decimals = str.includes(".") ? str.split(".")[1].length : 0;
   if (decimals > MAX_DECIMALS) {
@@ -180,87 +179,58 @@ export async function syncAutomaticBcvRate(
     await fetchBcvRateWithFallback({ now });
   const normalizedValue = normalizeRateValue(quote.value);
 
-  const latestOverall = await prisma.bcvRate.findFirst({
-    orderBy: [{ effectiveDate: "desc" }, { createdAt: "desc" }],
-    select: { value: true },
-  });
+  return prisma.$transaction(async (tx) => {
+    // Lock transaccional por fecha valor para evitar duplicados bajo concurrencia multi-instancia
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`bcv_sync:${quote.effectiveDate}`}))`;
 
-  const variation = checkBcvVariation(
-    normalizedValue,
-    latestOverall?.value.toString() ?? null
-  );
-
-  if (variation.exceedsThreshold) {
-    await prisma.auditLog.create({
-      data: {
-        action: "BCV_AUTO_REJECTED",
-        entity: "BcvRate",
-        entityId: null,
-        detail: `Tasa automática rechazada (${quote.provider}): ${normalizedValue} Bs/$ varía ${variation.variationPercent}% respecto a ${variation.previousValue} (máx. 35%).`,
-        metadata: {
-          provider: quote.provider,
-          source,
-          effectiveDate: quote.effectiveDate,
-          rejectedValue: normalizedValue,
-          previousValue: variation.previousValue,
-          variationPercent: variation.variationPercent,
-        },
-        actorId: null,
-        actorName: "Sistema",
-      },
+    const latestOverall = await tx.bcvRate.findFirst({
+      orderBy: [{ effectiveDate: "desc" }, { createdAt: "desc" }],
+      select: { value: true },
     });
 
-    throw new Error(
-      `Tasa automática rechazada: variación de ${variation.variationPercent}% supera el máximo permitido de 35%.`
+    const variation = checkBcvVariation(
+      normalizedValue,
+      latestOverall?.value.toString() ?? null
     );
-  }
 
-  const latestForDate = await prisma.bcvRate.findFirst({
-    where: { effectiveDate: quote.effectiveDate },
-    orderBy: { createdAt: "desc" },
-    include: { createdBy: { select: { name: true } } },
-  });
+    if (variation.exceedsThreshold) {
+      throw new Error(
+        `Tasa automática rechazada: variación de ${variation.variationPercent}% supera el máximo permitido de 35%.`
+      );
+    }
 
-  if (latestForDate && Number(latestForDate.value.toString()) === Number(normalizedValue)) {
+    const latestForDate = await tx.bcvRate.findFirst({
+      where: { effectiveDate: quote.effectiveDate },
+      orderBy: { createdAt: "desc" },
+      include: { createdBy: { select: { name: true } } },
+    });
+
+    if (latestForDate && Number(latestForDate.value.toString()) === Number(normalizedValue)) {
+      return {
+        status: "unchanged" as const,
+        rate: mapRow(latestForDate),
+        fallbackUsed,
+        primaryError,
+      };
+    }
+
+    const created = await tx.bcvRate.create({
+      data: {
+        value: normalizedValue,
+        effectiveDate: quote.effectiveDate,
+        source,
+        createdById: null,
+      },
+      include: { createdBy: { select: { name: true } } },
+    });
+
     return {
-      status: "unchanged",
-      rate: mapRow(latestForDate),
+      status: "created" as const,
+      rate: mapRow(created),
       fallbackUsed,
       primaryError,
     };
-  }
-
-  const rate = await saveBcvRate({
-    value: normalizedValue,
-    effectiveDate: quote.effectiveDate,
-    source,
   });
-
-  if (fallbackUsed) {
-    await prisma.auditLog.create({
-      data: {
-        action: "BCV_FALLBACK_USED",
-        entity: "BcvRate",
-        entityId: rate.id,
-        detail: `Fuente principal falló (${primaryError ?? "error desconocido"}). Se registró tasa desde respaldo (${quote.provider}): ${rate.value} Bs/$ (${rate.effectiveDate}).`,
-        metadata: {
-          provider: quote.provider,
-          effectiveDate: rate.effectiveDate,
-          value: rate.value,
-          primaryError,
-        },
-        actorId: null,
-        actorName: "Sistema",
-      },
-    });
-  }
-
-  return {
-    status: "created",
-    rate,
-    fallbackUsed,
-    primaryError,
-  };
 }
 
 // Alias de compatibilidad para 2.2
@@ -269,8 +239,38 @@ export async function syncPrimaryBcvRate(now: Date = new Date()) {
 }
 
 const AUTO_SYNC_COOLDOWN_MS = 15 * 60 * 1000;
+const MANUAL_RETRY_COOLDOWN_MS = 15 * 1000;
 let lastAttemptByTargetDate: { targetDate: string; timestamp: number } | null = null;
-let inFlightSync: Promise<void> | null = null;
+let lastManualRetryAt = 0;
+let inFlightSync: Promise<Awaited<ReturnType<typeof syncAutomaticBcvRate>>> | null = null;
+
+function runCoalescedBcvSync(now: Date) {
+  if (!inFlightSync) {
+    inFlightSync = syncAutomaticBcvRate(now).finally(() => {
+      inFlightSync = null;
+    });
+  }
+  return inFlightSync;
+}
+
+// Fuerza un intento controlado evitando estampidas repetidas desde UI (2.6)
+export async function triggerManualBcvSync(now: Date = new Date()) {
+  const nowMs = Date.now();
+  if (inFlightSync) {
+    return inFlightSync;
+  }
+  if (nowMs - lastManualRetryAt < MANUAL_RETRY_COOLDOWN_MS) {
+    const active = await getActiveBcvRate(now);
+    return {
+      status: "unchanged" as const,
+      rate: active?.rate ?? null,
+      fallbackUsed: false,
+      primaryError: null,
+    };
+  }
+  lastManualRetryAt = nowMs;
+  return runCoalescedBcvSync(now);
+}
 
 // Captura bajo demanda al entrar al sistema (D1): evita llamadas repetidas y nunca bloquea si fallan las APIs
 export async function ensureFreshBcvRate(
@@ -296,17 +296,14 @@ export async function ensureFreshBcvRate(
 
   let syncError: string | null = null;
   try {
-    if (!inFlightSync) {
-      lastAttemptByTargetDate = { targetDate, timestamp: nowMs };
-      inFlightSync = syncAutomaticBcvRate(now)
-        .then(() => undefined)
-        .finally(() => {
-          inFlightSync = null;
-        });
-    }
-    await inFlightSync;
+    lastAttemptByTargetDate = { targetDate, timestamp: nowMs };
+    await runCoalescedBcvSync(now);
   } catch (err) {
-    syncError = err instanceof Error ? err.message : String(err);
+    console.error("[bcv/sync] Error al sincronizar tasa automática:", err);
+    syncError =
+      err instanceof Error && err.message.startsWith("Tasa automática rechazada:")
+        ? err.message
+        : "No se pudo consultar la tasa BCV automática en este momento.";
   }
 
   const updated = await getActiveBcvRate(now);
@@ -317,12 +314,12 @@ export type SetManualBcvRateResult =
   | { status: "confirmation_required"; variation: BcvVariationCheck }
   | { status: "created"; rate: BcvRateRecord; variation: BcvVariationCheck };
 
-// Registra una tasa BCV manual por el administrador con confirmación > 35% y auditoría R14 (2.5)
+// Registra una tasa BCV manual por el administrador con confirmación > 35% (2.5)
 export async function setManualBcvRate(params: {
   value: string;
   effectiveDate: string;
   confirmLargeVariation: boolean;
-  actor: AuditActor;
+  actor: { id: string };
 }): Promise<SetManualBcvRateResult> {
   const normalizedValue = normalizeRateValue(params.value);
   parseIsoDateString(params.effectiveDate);
@@ -341,39 +338,16 @@ export async function setManualBcvRate(params: {
     return { status: "confirmation_required", variation };
   }
 
-  const created = await prisma.$transaction(async (tx) => {
-    const row = await tx.bcvRate.create({
-      data: {
-        value: normalizedValue,
-        effectiveDate: params.effectiveDate,
-        source: "MANUAL",
-        createdById: params.actor.id,
-      },
-      include: { createdBy: { select: { name: true } } },
-    });
-
-    await recordAudit({
-      actor: params.actor,
-      action: "BCV_RATE_MANUAL",
-      entity: "BcvRate",
-      entityId: row.id,
-      detail: `Tasa BCV manual fijada en ${normalizedValue} Bs/$ (vigencia ${params.effectiveDate})${
-        variation.exceedsThreshold
-          ? ` con variación confirmada de ${variation.variationPercent}%`
-          : ""
-      }.`,
-      metadata: {
-        value: normalizedValue,
-        effectiveDate: params.effectiveDate,
-        previousValue: variation.previousValue,
-        variationPercent: variation.variationPercent,
-        confirmedLargeVariation: variation.exceedsThreshold,
-      },
-      tx,
-    });
-
-    return mapRow(row);
+  const row = await prisma.bcvRate.create({
+    data: {
+      value: normalizedValue,
+      effectiveDate: params.effectiveDate,
+      source: "MANUAL",
+      createdById: params.actor.id,
+    },
+    include: { createdBy: { select: { name: true } } },
   });
 
+  const created = mapRow(row);
   return { status: "created", rate: created, variation };
 }

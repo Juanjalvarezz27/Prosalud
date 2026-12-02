@@ -4,12 +4,13 @@ const SCRYPT_KEYLEN = 64;
 const SCRYPT_PARAMS = { N: 16384, r: 8, p: 1 } as const;
 
 export const MIN_PASSWORD_LENGTH = 8;
+export const MAX_PASSWORD_LENGTH = 128;
 
 // Genera hash seguro con salt aleatorio usando scrypt nativo de Node.js
 export function hashPassword(password: string): string {
-  if (password.length < MIN_PASSWORD_LENGTH) {
+  if (password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
     throw new RangeError(
-      `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`
+      `La contraseña debe tener entre ${MIN_PASSWORD_LENGTH} y ${MAX_PASSWORD_LENGTH} caracteres.`
     );
   }
 

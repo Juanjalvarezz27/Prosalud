@@ -3,7 +3,7 @@ import { cn } from "@/src/lib/cn";
 
 export interface IconActionButtonProps {
   label: string;
-  variant?: "outline" | "danger" | "secondary";
+  variant?: "outline" | "danger" | "secondary" | "blue";
   onClick: () => void;
   children: React.ReactNode;
   className?: string;
@@ -22,6 +22,8 @@ const VARIANT_CLASSES: Record<
     "border-[var(--ps-danger-border)] bg-[var(--ps-danger-bg)] text-[var(--ps-danger-text)] hover:bg-[#fbdada]",
   secondary:
     "border-transparent bg-[var(--ps-teal-700)] text-white hover:bg-[var(--ps-teal-800)]",
+  blue:
+    "border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)] text-[var(--ps-teal-700)] hover:bg-[#d5eef1]",
 };
 
 // Botón circular solo con ícono y tooltip flotante hacia la izquierda para tablas

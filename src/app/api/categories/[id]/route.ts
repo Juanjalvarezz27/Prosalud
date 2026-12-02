@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isPrismaUniqueConflict, uniqueConflictResponse } from "@/src/lib/api/http";
 import { prisma } from "@/src/lib/prisma";
 import { requireApiPermission } from "@/src/lib/auth/current-user";
-import { recordAudit } from "@/src/lib/audit/logger";
 import { validateCategoryInput } from "@/src/lib/catalog/validation";
 
 interface RouteContext {
@@ -47,30 +47,17 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     }
 
     const nextActive = body.isActive;
-    const updated = await prisma.$transaction(async (tx) => {
-      const category = await tx.category.update({
-        where: { id },
-        data: { isActive: nextActive },
-        select: {
-          id: true,
-          name: true,
-          isActive: true,
-          createdAt: true,
-          updatedAt: true,
-          _count: { select: { products: true } },
-        },
-      });
-
-      await recordAudit({
-        tx,
-        actor: auth.user,
-        action: nextActive ? "CATEGORY_REACTIVATED" : "CATEGORY_DEACTIVATED",
-        entity: "Category",
-        entityId: category.id,
-        detail: `${nextActive ? "Reactivó" : "Desactivó"} la categoría "${category.name}".`,
-      });
-
-      return category;
+    const updated = await prisma.category.update({
+      where: { id },
+      data: { isActive: nextActive },
+      select: {
+        id: true,
+        name: true,
+        isActive: true,
+        createdAt: true,
+        updatedAt: true,
+        _count: { select: { products: true } },
+      },
     });
 
     return NextResponse.json({
@@ -109,8 +96,9 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     }
   }
 
-  const updated = await prisma.$transaction(async (tx) => {
-    const category = await tx.category.update({
+  let updated;
+  try {
+    updated = await prisma.category.update({
       where: { id },
       data: {
         name: validated.data.name,
@@ -125,20 +113,12 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         _count: { select: { products: true } },
       },
     });
-
-    if (category.name !== target.name) {
-      await recordAudit({
-        tx,
-        actor: auth.user,
-        action: "CATEGORY_UPDATED",
-        entity: "Category",
-        entityId: category.id,
-        detail: `Renombró la categoría "${target.name}" a "${category.name}".`,
-      });
+  } catch (err) {
+    if (isPrismaUniqueConflict(err)) {
+      return uniqueConflictResponse("Ya existe otra categoría equivalente.", "name");
     }
-
-    return category;
-  });
+    throw err;
+  }
 
   return NextResponse.json({
     category: {

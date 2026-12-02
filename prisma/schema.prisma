@@ -34,32 +34,15 @@ model User {
   tokenVersion Int        @default(0)
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
-  auditLogs    AuditLog[]
   bcvRates            BcvRate[]
   clients             Client[]
   quotes              Quote[]
   deliveryNotes       DeliveryNote[] @relation("DeliveryNoteCreatedBy")
   voidedDeliveryNotes DeliveryNote[] @relation("DeliveryNoteVoidedBy")
+  payments            Payment[]      @relation("PaymentCreatedBy")
 
   @@index([role, isActive])
   @@index([name])
-}
-
-model AuditLog {
-  id        String   @id @default(cuid())
-  action    String   @db.VarChar(60)
-  entity    String   @db.VarChar(60)
-  entityId  String?  @db.VarChar(80)
-  detail    String   @db.VarChar(500)
-  metadata  Json?
-  actorId   String?
-  actorName String   @db.VarChar(100)
-  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
-  createdAt DateTime @default(now())
-
-  @@index([createdAt, id])
-  @@index([action])
-  @@index([actorId])
 }
 
 model BcvRate {
@@ -171,8 +154,8 @@ model Quote {
   deliveryNote              DeliveryNote?
 
   @@index([createdAt, sequenceNumber])
-  @@index([quoteNumber])
-  @@index([clientId])
+  @@index([convertedAt, createdAt])
+  @@index([clientId, createdAt])
   @@index([createdById])
   @@index([convertedAt])
 }
@@ -245,10 +228,12 @@ model DeliveryNote {
   createdAt             DateTime           @default(now())
   updatedAt             DateTime           @updatedAt
   items                 DeliveryNoteItem[]
+  payments              Payment[]
 
   @@index([issuedAt, sequenceNumber])
+  @@index([status, pendingRefBalance, dueDate])
   @@index([status, dueDate])
-  @@index([clientId])
+  @@index([clientId, issuedAt])
   @@index([createdById])
 }
 
@@ -270,7 +255,67 @@ model DeliveryNoteItem {
   totalDivisas         Decimal       @db.Decimal(14, 2)
   pendingRefBalance    Decimal       @db.Decimal(14, 2)
   createdAt            DateTime      @default(now())
+  paymentAllocations   PaymentAllocation[]
 
   @@index([deliveryNoteId, lineOrder])
   @@index([productId])
+}
+
+enum PaymentMethodType {
+  CASH_USD
+  TRANSFER_BS
+  MOBILE_PAYMENT_BS
+}
+
+enum PaymentMode {
+  BY_PRODUCTS
+  BY_AMOUNT
+}
+
+model Payment {
+  id                  String               @id @default(cuid())
+  deliveryNoteId      String
+  deliveryNote        DeliveryNote         @relation(fields: [deliveryNoteId], references: [id], onDelete: Cascade)
+  mode                PaymentMode
+  bcvRateSnapshot     Decimal              @db.Decimal(18, 8)
+  bcvRateDateSnapshot String               @db.VarChar(10)
+  totalCashUsd        Decimal              @default(0.00) @db.Decimal(14, 2)
+  totalBs             Decimal              @default(0.00) @db.Decimal(18, 2)
+  totalRefCanceled    Decimal              @db.Decimal(14, 2)
+  paidAt              DateTime             @default(now())
+  createdById         String?
+  createdBy           User?                @relation("PaymentCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  creatorNameSnapshot String               @db.VarChar(100)
+  createdAt           DateTime             @default(now())
+  methods             PaymentMethodEntry[]
+  allocations         PaymentAllocation[]
+
+  @@index([deliveryNoteId, paidAt])
+  @@index([createdById])
+}
+
+model PaymentMethodEntry {
+  id        String            @id @default(cuid())
+  paymentId String
+  payment   Payment           @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  method    PaymentMethodType
+  amount    Decimal           @db.Decimal(18, 2)
+  reference String?           @db.VarChar(30)
+
+  @@index([paymentId])
+}
+
+model PaymentAllocation {
+  id                 String           @id @default(cuid())
+  paymentId          String
+  payment            Payment          @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  deliveryNoteItemId String
+  deliveryNoteItem   DeliveryNoteItem @relation(fields: [deliveryNoteItemId], references: [id], onDelete: Cascade)
+  cashUsdApplied     Decimal          @default(0.00) @db.Decimal(14, 2)
+  refCanceledByCash  Decimal          @default(0.00) @db.Decimal(14, 2)
+  refCanceledByBs    Decimal          @default(0.00) @db.Decimal(14, 2)
+  totalRefCanceled   Decimal          @db.Decimal(14, 2)
+
+  @@index([paymentId])
+  @@index([deliveryNoteItemId])
 }

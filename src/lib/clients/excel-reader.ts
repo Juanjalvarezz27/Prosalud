@@ -190,7 +190,7 @@ export async function readClientsExcelBuffer(
     if (dataRows.length > MAX_EXCEL_ROWS) {
       return {
         ok: false,
-        error: `El archivo supera el límite máximo de ${MAX_EXCEL_ROWS} filas permitido (R18).`,
+        error: `El archivo supera el límite máximo de ${MAX_EXCEL_ROWS} filas permitido.`,
         status: 413,
       };
     }

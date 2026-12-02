@@ -187,7 +187,7 @@ export function ProductFormModal({
       open={open}
       onClose={() => !submitting && onClose()}
       title={isEditing ? "Editar producto" : "Nuevo producto"}
-      description="Los cambios de precio quedan registrados automáticamente en auditoría."
+      description="Completa la información y los precios del producto."
       size="md"
       footer={
         <>

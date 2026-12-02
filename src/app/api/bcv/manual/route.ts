@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
     value: validated.data.value,
     effectiveDate: validated.data.effectiveDate,
     confirmLargeVariation: validated.data.confirmLargeVariation,
-    actor: { id: auth.user.id, name: auth.user.name },
+    actor: { id: auth.user.id },
   });
 
   if (result.status === "confirmation_required") {

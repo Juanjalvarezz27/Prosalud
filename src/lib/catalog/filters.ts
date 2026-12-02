@@ -34,7 +34,7 @@ export function parseProductListFilters(searchParams?: RawSearchParams) {
   const where: Prisma.ProductWhereInput = {};
 
   if (cleanQ) {
-    const tokens = cleanQ.split(/\s+/).filter(Boolean);
+    const tokens = cleanQ.split(/\s+/).filter(Boolean).slice(0, 10);
     if (tokens.length === 1) {
       where.OR = [
         { description: { contains: tokens[0], mode: "insensitive" } },

@@ -14,7 +14,7 @@ import { formatDateTimeVe } from "@/src/lib/dates";
 import { notify } from "@/src/lib/notify";
 import type { QuoteBuilderPrefill } from "@/src/lib/quotes/prefill";
 import type { QuoteDetail } from "@/src/lib/quotes/queries";
-import { ConvertQuoteModal } from "./convert-quote-modal";
+import { ConvertQuotePanel } from "./convert-quote-modal";
 import { QuoteBuilder, QuoteBuilderSkeleton } from "./quote-builder";
 
 interface QuoteDetailModalProps {
@@ -44,11 +44,14 @@ export function QuoteDetailModal({
     status: "loading",
   });
   const [reloadTick, setReloadTick] = React.useState(0);
+  const [detailModalOpen, setDetailModalOpen] = React.useState(true);
+  const [nextRoute, setNextRoute] = React.useState<string | null>(null);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = React.useState(false);
-  const [convertOpen, setConvertOpen] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
 
-  const [editMode, setEditMode] = React.useState(false);
+  const [subView, setSubView] = React.useState<"detail" | "edit" | "convert">(
+    "detail"
+  );
   const [loadingPrefill, setLoadingPrefill] = React.useState(false);
   const [prefill, setPrefill] = React.useState<QuoteBuilderPrefill | null>(null);
 
@@ -92,7 +95,7 @@ export function QuoteDetailModal({
 
   async function handleStartEdit() {
     if (!quote || !bcvIndicator || loadingPrefill) return;
-    setEditMode(true);
+    setSubView("edit");
     setLoadingPrefill(true);
     setPrefill(null);
 
@@ -105,14 +108,14 @@ export function QuoteDetailModal({
 
       if (!response.ok || !data?.prefill) {
         notify.error(data?.error ?? "No se pudo preparar la edición.");
-        setEditMode(false);
+        setSubView("detail");
         return;
       }
 
       setPrefill(data.prefill);
     } catch {
       notify.error("Error de conexión al preparar la edición.");
-      setEditMode(false);
+      setSubView("detail");
     } finally {
       setLoadingPrefill(false);
     }
@@ -137,7 +140,7 @@ export function QuoteDetailModal({
 
       notify.success(`Cotización ${quote.quoteNumber} eliminada.`);
       setDeleteConfirmOpen(false);
-      onClose();
+      setDetailModalOpen(false);
       router.refresh();
     } catch {
       notify.error("Error de conexión al eliminar la cotización.");
@@ -146,44 +149,66 @@ export function QuoteDetailModal({
     }
   }
 
+  const modalTitle =
+    subView === "edit" && quote
+      ? `Editar ${quote.quoteNumber}`
+      : subView === "convert" && quote
+        ? `Convertir ${quote.quoteNumber} en Nota de Entrega`
+        : quote
+          ? quote.quoteNumber
+          : "Detalle de cotización";
+
+  const modalDescription =
+    subView === "edit"
+      ? "Actualiza productos, descuentos o cliente mientras no esté convertida."
+      : subView === "convert"
+        ? "Confirma el cliente formal, verifica los montos a la tasa vigente y emite la nota (plazo 10 días)."
+        : quote
+          ? `Emitida el ${formatDateTimeVe(quote.createdAt)} · Por ${quote.creatorName}`
+          : undefined;
+
   return (
     <>
       <Modal
-        open
+        open={detailModalOpen}
         onClose={() => {
-          if (!deleteConfirmOpen && !convertOpen && !deleting) onClose();
+          if (deleteConfirmOpen || deleting) return;
+          if (subView !== "detail") {
+            setSubView("detail");
+            setPrefill(null);
+            return;
+          }
+          setDetailModalOpen(false);
         }}
-        title={
-          editMode && quote
-            ? `Editar ${quote.quoteNumber}`
-            : quote
-              ? quote.quoteNumber
-              : "Detalle de cotización"
+        onExitComplete={() => {
+          onClose();
+          if (nextRoute) router.push(nextRoute);
+        }}
+        title={modalTitle}
+        description={modalDescription}
+        titleIcon={
+          subView === "convert" ? (
+            <FileCheck2 className="h-5 w-5" aria-hidden="true" />
+          ) : (
+            <FileText className="h-5 w-5" aria-hidden="true" />
+          )
         }
-        description={
-          editMode
-            ? "Actualiza productos, descuentos o cliente mientras no esté convertida."
-            : quote
-              ? `Emitida el ${formatDateTimeVe(quote.createdAt)} · Por ${quote.creatorName}`
-              : undefined
-        }
-        titleIcon={<FileText className="h-5 w-5" aria-hidden="true" />}
-        size="wide"
+        size={subView === "convert" ? "xl" : "wide"}
         footer={
-          editMode ? (
+          subView === "edit" ? (
             <Button
               size="sm"
-              variant="secondary"
+              variant="outline"
               className="gap-1.5"
               onClick={() => {
-                setEditMode(false);
+                setSubView("detail");
                 setPrefill(null);
               }}
             >
               <ArrowLeft className="h-4 w-4" />
               <span>Volver al detalle</span>
             </Button>
-          ) : quote && !quote.isConverted && (canEdit || canDelete) ? (
+          ) : subView === "detail" && quote && !quote.isConverted && (canEdit || canDelete) ? (
             <>
               {canEdit ? (
                 <>
@@ -191,7 +216,7 @@ export function QuoteDetailModal({
                     size="sm"
                     variant="primary"
                     className="gap-1.5"
-                    onClick={() => setConvertOpen(true)}
+                    onClick={() => setSubView("convert")}
                   >
                     <FileCheck2 className="h-4 w-4" />
                     <span>Convertir en nota</span>
@@ -199,7 +224,7 @@ export function QuoteDetailModal({
                   {bcvIndicator ? (
                     <Button
                       size="sm"
-                      variant="secondary"
+                      variant="outline"
                       className="gap-1.5"
                       onClick={() => void handleStartEdit()}
                     >
@@ -208,7 +233,7 @@ export function QuoteDetailModal({
                     </Button>
                   ) : (
                     <Link href={`/cotizaciones/${quote.id}/editar`}>
-                      <Button size="sm" variant="secondary" className="gap-1.5">
+                      <Button size="sm" variant="outline" className="gap-1.5">
                         <Pencil className="h-4 w-4" />
                         <span>Editar</span>
                       </Button>
@@ -231,7 +256,18 @@ export function QuoteDetailModal({
           ) : undefined
         }
       >
-        {editMode ? (
+        {subView === "convert" && quote ? (
+          <ConvertQuotePanel
+            quoteId={quote.id}
+            active
+            canCreateClient={canCreateClient}
+            onCancel={() => setSubView("detail")}
+            onConverted={(noteId) => {
+              setNextRoute(`/notas?noteId=${noteId}`);
+              setDetailModalOpen(false);
+            }}
+          />
+        ) : subView === "edit" ? (
           loadingPrefill || !prefill || !bcvIndicator ? (
             <QuoteBuilderSkeleton />
           ) : (
@@ -248,7 +284,7 @@ export function QuoteDetailModal({
               canCreateClient={canCreateClient}
               bcvIndicator={bcvIndicator}
               onSaved={() => {
-                setEditMode(false);
+                setSubView("detail");
                 setPrefill(null);
                 setState({ status: "loading" });
                 setReloadTick((t) => t + 1);
@@ -285,19 +321,6 @@ export function QuoteDetailModal({
         loading={deleting}
         confirmationPhrase="ELIMINAR"
       />
-
-      {quote ? (
-        <ConvertQuoteModal
-          quoteId={quote.id}
-          open={convertOpen}
-          canCreateClient={canCreateClient}
-          onClose={() => setConvertOpen(false)}
-          onConverted={(noteId) => {
-            onClose();
-            router.push(`/notas/${noteId}`);
-          }}
-        />
-      ) : null}
     </>
   );
 }

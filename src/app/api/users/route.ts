@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isPrismaUniqueConflict, uniqueConflictResponse } from "@/src/lib/api/http";
 import { prisma } from "@/src/lib/prisma";
 import { requireApiPermission } from "@/src/lib/auth/current-user";
 import { hashPassword } from "@/src/lib/auth/password";
-import { recordAudit } from "@/src/lib/audit/logger";
 import { listUsersPaginated } from "@/src/lib/users/queries";
 import { validateCreateUser } from "@/src/lib/users/validation";
 
@@ -52,8 +52,9 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const created = await prisma.$transaction(async (tx) => {
-    const user = await tx.user.create({
+  let created;
+  try {
+    created = await prisma.user.create({
       data: {
         name: validated.data.name,
         email: validated.data.email,
@@ -70,19 +71,15 @@ export async function POST(request: NextRequest) {
         createdAt: true,
       },
     });
-
-    await recordAudit({
-      tx,
-      actor: auth.user,
-      action: "USER_CREATED",
-      entity: "User",
-      entityId: user.id,
-      detail: `Creó el usuario ${user.name} (${user.email}) con rol ${user.role === "ADMIN" ? "Administrador" : "Trabajador"}.`,
-      metadata: { role: user.role, email: user.email },
-    });
-
-    return user;
-  });
+  } catch (err) {
+    if (isPrismaUniqueConflict(err)) {
+      return uniqueConflictResponse(
+        "Ya existe un usuario registrado con ese correo electrónico.",
+        "email"
+      );
+    }
+    throw err;
+  }
 
   return NextResponse.json({ user: created }, { status: 201 });
 }

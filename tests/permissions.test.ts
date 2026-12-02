@@ -15,7 +15,6 @@ describe("Autorización por rol R12 (1.5)", () => {
     "quotes:delete",
     "notes:void",
     "users:manage",
-    "audit:read",
     "bcv:set_manual",
   ];
 

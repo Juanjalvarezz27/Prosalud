@@ -82,9 +82,6 @@ describe("6.6 Anulación de notas de entrega (R11 / R12)", () => {
 
   after(async () => {
     if (createdNoteIds.length > 0) {
-      await prisma.auditLog.deleteMany({
-        where: { entity: "DeliveryNote", entityId: { in: createdNoteIds } },
-      });
       await prisma.deliveryNote.deleteMany({ where: { id: { in: createdNoteIds } } });
     }
     const remainingNotes = await prisma.deliveryNote.count();
@@ -109,7 +106,7 @@ describe("6.6 Anulación de notas de entrega (R11 / R12)", () => {
     await prisma.$disconnect();
   });
 
-  it("restringe notes:void a ADMIN, exige motivo y conserva la nota visible con auditoría", async () => {
+  it("restringe notes:void a ADMIN y conserva el motivo, autor y fecha", async () => {
     assert.equal(hasPermission("TRABAJADOR", "notes:void"), false);
     assert.equal(hasPermission("ADMIN", "notes:void"), true);
 
@@ -149,9 +146,5 @@ describe("6.6 Anulación de notas de entrega (R11 / R12)", () => {
     assert.equal(note.voidedByNameSnapshot, actor.name);
     assert.ok(note.voidedAt);
 
-    const audit = await prisma.auditLog.findFirst({
-      where: { entity: "DeliveryNote", entityId: created.data.id, action: "NOTE_VOIDED" },
-    });
-    assert.ok(audit);
   });
 });

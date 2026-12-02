@@ -10,6 +10,7 @@ import { checkPagePermission } from "@/src/lib/auth/current-user";
 import { hasPermission } from "@/src/lib/auth/permissions";
 import { getBcvIndicatorData } from "@/src/lib/bcv/queries";
 import { getClientById } from "@/src/lib/clients/queries";
+import { getClientAccountSummary } from "@/src/lib/payments/queries";
 
 interface ClienteDetailPageProps {
   params: Promise<{ id: string }>;
@@ -17,11 +18,12 @@ interface ClienteDetailPageProps {
 
 async function AuthorizedClientDetailContent({ params }: ClienteDetailPageProps) {
   const { id } = await params;
-  const [{ user, allowed, deniedMessage }, bcvIndicator, client] =
+  const [{ user, allowed, deniedMessage }, bcvIndicator, client, accountSummary] =
     await Promise.all([
       checkPagePermission(`/clientes/${id}`, "clients:read"),
       getBcvIndicatorData(),
       getClientById(id),
+      getClientAccountSummary(id),
     ]);
 
   const userRole = user.role === "ADMIN" ? "admin" : "trabajador";
@@ -54,6 +56,7 @@ async function AuthorizedClientDetailContent({ params }: ClienteDetailPageProps)
     >
       <ClientDetailView
         client={client}
+        accountSummary={accountSummary}
         canManage={hasPermission(user.role, "clients:manage")}
       />
     </AppShell>

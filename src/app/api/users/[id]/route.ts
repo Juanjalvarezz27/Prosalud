@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isPrismaUniqueConflict, uniqueConflictResponse } from "@/src/lib/api/http";
 import { prisma } from "@/src/lib/prisma";
 import { requireApiPermission } from "@/src/lib/auth/current-user";
 import { hashPassword } from "@/src/lib/auth/password";
-import { recordAudit } from "@/src/lib/audit/logger";
 import {
   validatePasswordInput,
   validateUserProfile,
@@ -64,37 +64,22 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       );
     }
 
-    const updated = await prisma.$transaction(async (tx) => {
-      const user = await tx.user.update({
-        where: { id },
-        data: {
-          isActive: body.isActive as boolean,
-          // Incrementa tokenVersion al desactivar para cerrar sesiones activas al instante
-          ...(body.isActive === false
-            ? { tokenVersion: { increment: 1 } }
-            : {}),
-        },
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          role: true,
-          isActive: true,
-        },
-      });
-
-      await recordAudit({
-        tx,
-        actor: auth.user,
-        action: user.isActive ? "USER_REACTIVATED" : "USER_DEACTIVATED",
-        entity: "User",
-        entityId: user.id,
-        detail: user.isActive
-          ? `Reactivó la cuenta de ${user.name} (${user.email}).`
-          : `Desactivó la cuenta de ${user.name} (${user.email}).`,
-      });
-
-      return user;
+    const updated = await prisma.user.update({
+      where: { id },
+      data: {
+        isActive: body.isActive as boolean,
+        // Incrementa tokenVersion al desactivar para cerrar sesiones activas al instante
+        ...(body.isActive === false
+          ? { tokenVersion: { increment: 1 } }
+          : {}),
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        isActive: true,
+      },
     });
 
     return NextResponse.json({ user: updated });
@@ -109,23 +94,12 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       );
     }
 
-    await prisma.$transaction(async (tx) => {
-      await tx.user.update({
-        where: { id },
-        data: {
-          passwordHash: hashPassword(pass.password),
-          tokenVersion: { increment: 1 },
-        },
-      });
-
-      await recordAudit({
-        tx,
-        actor: auth.user,
-        action: "USER_PASSWORD_RESET",
-        entity: "User",
-        entityId: targetUser.id,
-        detail: `Restableció la contraseña de ${targetUser.name} (${targetUser.email}).`,
-      });
+    await prisma.user.update({
+      where: { id },
+      data: {
+        passwordHash: hashPassword(pass.password),
+        tokenVersion: { increment: 1 },
+      },
     });
 
     return NextResponse.json({ ok: true });
@@ -177,17 +151,19 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     }
   }
 
+  const emailChanged = validated.data.email !== targetUser.email;
   const roleChanged = validated.data.role !== targetUser.role;
   const passwordChanged = rawNewPassword.length > 0;
-  const updated = await prisma.$transaction(async (tx) => {
-    const user = await tx.user.update({
+  let updated;
+  try {
+    updated = await prisma.user.update({
       where: { id },
       data: {
         name: validated.data.name,
         email: validated.data.email,
         role: validated.data.role,
         ...(passwordChanged ? { passwordHash: hashPassword(rawNewPassword) } : {}),
-        ...(roleChanged || passwordChanged
+        ...(emailChanged || roleChanged || passwordChanged
           ? { tokenVersion: { increment: 1 } }
           : {}),
       },
@@ -199,21 +175,15 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         isActive: true,
       },
     });
-
-    await recordAudit({
-      tx,
-      actor: auth.user,
-      action: passwordChanged && !roleChanged && user.name === targetUser.name && user.email === targetUser.email
-        ? "USER_PASSWORD_RESET"
-        : "USER_UPDATED",
-      entity: "User",
-      entityId: user.id,
-      detail: `Editó a ${user.name} (${user.email})${roleChanged ? `, rol: ${user.role === "ADMIN" ? "Administrador" : "Trabajador"}` : ""}${passwordChanged ? " y actualizó su contraseña" : ""}.`,
-      metadata: { roleChanged, passwordChanged },
-    });
-
-    return user;
-  });
+  } catch (err) {
+    if (isPrismaUniqueConflict(err)) {
+      return uniqueConflictResponse(
+        "Ya existe otro usuario con ese correo electrónico.",
+        "email"
+      );
+    }
+    throw err;
+  }
 
   return NextResponse.json({ user: updated });
 }

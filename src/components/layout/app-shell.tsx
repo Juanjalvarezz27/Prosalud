@@ -10,7 +10,6 @@ import {
   Compass,
   FileSpreadsheet,
   FileText,
-  History,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -20,6 +19,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { Button, Modal } from "@/src/components/ui";
 import { APP_NAV_ITEMS } from "@/src/config/navigation";
 import { cn } from "@/src/lib/cn";
 import { notify } from "@/src/lib/notify";
@@ -56,14 +56,15 @@ function PageTitleIcon({ pathname }: { pathname: string }) {
   if (pathname === "/notas" || pathname.startsWith("/notas/")) {
     return <FileText {...props} />;
   }
+  if (pathname === "/cobranza" || pathname.startsWith("/cobranza/")) {
+    return <CircleDollarSign {...props} />;
+  }
   if (pathname === "/productos/categorias") return <Tags {...props} />;
   if (pathname === "/productos/importar") return <FileSpreadsheet {...props} />;
   if (pathname === "/productos" || pathname.startsWith("/productos/")) {
     return <Package {...props} />;
   }
-  if (pathname === "/tasas") return <CircleDollarSign {...props} />;
   if (pathname === "/usuarios") return <Users {...props} />;
-  if (pathname === "/auditoria") return <History {...props} />;
   return <Compass {...props} />;
 }
 
@@ -85,9 +86,37 @@ export function AppShell({
   const [clientIndicator, setClientIndicator] =
     React.useState<BcvIndicatorData | null>(null);
   const [retryingBcv, setRetryingBcv] = React.useState(false);
+  const [manualBcvOpen, setManualBcvOpen] = React.useState(false);
+  const [manualBcvValue, setManualBcvValue] = React.useState("");
+  const [savingManualBcv, setSavingManualBcv] = React.useState(false);
+  const [confirmVariationMessage, setConfirmVariationMessage] = React.useState<string | null>(null);
+  const autoBcvSyncRef = React.useRef(false);
   const mainRef = React.useRef<HTMLElement | null>(null);
 
   const indicator = clientIndicator ?? bcvIndicator ?? null;
+
+  React.useEffect(() => {
+    if (!indicator || (!indicator.isOutdated && indicator.hasRate)) return;
+    if (autoBcvSyncRef.current) return;
+    autoBcvSyncRef.current = true;
+
+    let cancelled = false;
+    fetch("/api/bcv/active", { method: "POST" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { indicator?: BcvIndicatorData } | null) => {
+        if (!cancelled && data?.indicator) {
+          setClientIndicator(data.indicator);
+          if (!data.indicator.isOutdated && data.indicator.hasRate) {
+            router.refresh();
+          }
+        }
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [indicator, router]);
 
   // El scroll vive dentro de <main>, así que cada cambio de ruta debe volver arriba
   React.useEffect(() => {
@@ -137,6 +166,53 @@ export function AppShell({
       notify.error("No se pudo consultar la tasa BCV en este momento.");
     } finally {
       setRetryingBcv(false);
+    }
+  }
+
+  async function handleSaveManualBcv(confirmVariation = false) {
+    const trimmed = manualBcvValue.trim();
+    if (!trimmed || savingManualBcv) return;
+    setSavingManualBcv(true);
+
+    try {
+      const res = await fetch("/api/bcv/manual", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          value: trimmed,
+          confirmVariation,
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        indicator?: BcvIndicatorData;
+        requiresConfirmation?: boolean;
+        error?: string;
+      } | null;
+
+      if (res.status === 409 && data?.requiresConfirmation) {
+        setConfirmVariationMessage(
+          data.error ?? "La variación supera el 35%. Confirma si deseas aplicarla."
+        );
+        return;
+      }
+
+      if (!res.ok) {
+        notify.error(data?.error ?? "No se pudo guardar la tasa manual.");
+        return;
+      }
+
+      if (data?.indicator) {
+        setClientIndicator(data.indicator);
+      }
+      notify.success("Tasa BCV manual guardada.");
+      setManualBcvOpen(false);
+      setManualBcvValue("");
+      setConfirmVariationMessage(null);
+      router.refresh();
+    } catch {
+      notify.error("Error de conexión al guardar la tasa manual.");
+    } finally {
+      setSavingManualBcv(false);
     }
   }
 
@@ -368,12 +444,18 @@ export function AppShell({
                       />
                       <span>{retryingBcv ? "Actualizando…" : "Reintentar"}</span>
                     </button>
-                    <Link
-                      href={userRole === "admin" ? "/tasas?manual=1" : "/tasas"}
-                      className="ps-pressable inline-flex min-h-9 items-center rounded-full bg-white px-3 text-xs font-semibold text-[var(--ps-text)] shadow-xs hover:bg-[var(--ps-surface-subtle)]"
-                    >
-                      {userRole === "admin" ? "Fijar manual" : "Ver historial"}
-                    </Link>
+                    {userRole === "admin" ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmVariationMessage(null);
+                          setManualBcvOpen(true);
+                        }}
+                        className="ps-pressable inline-flex min-h-9 cursor-pointer items-center rounded-full bg-white px-3 text-xs font-semibold text-[var(--ps-text)] shadow-xs hover:bg-[var(--ps-surface-subtle)]"
+                      >
+                        Fijar manual
+                      </button>
+                    ) : null}
                   </div>
                 </div>
               )}
@@ -469,6 +551,74 @@ export function AppShell({
           </div>
         </div>
       )}
+
+      {userRole === "admin" ? (
+        <Modal
+          open={manualBcvOpen}
+          onClose={() => {
+            if (!savingManualBcv) setManualBcvOpen(false);
+          }}
+          title="Fijar tasa BCV manual"
+          description="Usa esta opción solo si la sincronización automática falla."
+          titleIcon={<CircleDollarSign className="h-5 w-5" aria-hidden="true" />}
+          size="sm"
+          footer={
+            <>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={savingManualBcv}
+                onClick={() => setManualBcvOpen(false)}
+              >
+                Cancelar
+              </Button>
+              {confirmVariationMessage ? (
+                <Button
+                  size="sm"
+                  variant="danger"
+                  disabled={savingManualBcv}
+                  onClick={() => void handleSaveManualBcv(true)}
+                >
+                  {savingManualBcv ? "Guardando…" : "Confirmar variación"}
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="primary"
+                  disabled={savingManualBcv || !manualBcvValue.trim()}
+                  onClick={() => void handleSaveManualBcv(false)}
+                >
+                  {savingManualBcv ? "Guardando…" : "Guardar tasa"}
+                </Button>
+              )}
+            </>
+          }
+        >
+          <div className="space-y-3">
+            <label className="block space-y-1.5">
+              <span className="block text-xs font-semibold text-[var(--ps-text)]">
+                Tasa BCV (Bs por $ · hasta 8 decimales)
+              </span>
+              <input
+                type="text"
+                inputMode="decimal"
+                placeholder="Ej. 52,4500"
+                value={manualBcvValue}
+                onChange={(e) => {
+                  setManualBcvValue(e.target.value);
+                  setConfirmVariationMessage(null);
+                }}
+                className="h-10 w-full rounded-lg border border-[var(--ps-border)] bg-white px-3 text-sm font-semibold tabular-nums text-[var(--ps-text)] focus:border-[var(--ps-teal-700)] focus:outline-none"
+              />
+            </label>
+            {confirmVariationMessage ? (
+              <p role="alert" className="text-xs font-medium text-[var(--ps-warn-text)]">
+                {confirmVariationMessage}
+              </p>
+            ) : null}
+          </div>
+        </Modal>
+      ) : null}
     </div>
   );
 }

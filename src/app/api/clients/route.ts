@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isPrismaUniqueConflict, uniqueConflictResponse } from "@/src/lib/api/http";
 import { prisma } from "@/src/lib/prisma";
 import { requireApiPermission } from "@/src/lib/auth/current-user";
-import { recordAudit } from "@/src/lib/audit/logger";
 import { listClientsPaginated } from "@/src/lib/clients/queries";
 import { validateClientInput } from "@/src/lib/clients/validation";
 
@@ -59,8 +59,9 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const created = await prisma.$transaction(async (tx) => {
-    const client = await tx.client.create({
+  let created;
+  try {
+    created = await prisma.client.create({
       data: {
         name: validated.data.name,
         rif: validated.data.rif,
@@ -81,25 +82,15 @@ export async function POST(request: NextRequest) {
         updatedAt: true,
       },
     });
-
-    await recordAudit({
-      actor: {
-        id: auth.user.id,
-        name: auth.user.name,
-      },
-      action: "CLIENT_CREATED",
-      entity: "Client",
-      entityId: client.id,
-      detail: `Cliente creado: ${client.name} (${client.rif})`,
-      metadata: {
-        rif: client.rif,
-        phone: client.phone,
-      },
-      tx,
-    });
-
-    return client;
-  });
+  } catch (err) {
+    if (isPrismaUniqueConflict(err)) {
+      return uniqueConflictResponse(
+        `Ya existe un cliente registrado con el RIF ${validated.data.rif}.`,
+        "rif"
+      );
+    }
+    throw err;
+  }
 
   return NextResponse.json(
     {

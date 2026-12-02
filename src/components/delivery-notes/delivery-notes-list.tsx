@@ -9,12 +9,14 @@ import {
   IconActionButton,
   Input,
   Pagination,
+  Select,
   Skeleton,
   SkeletonPagination,
 } from "@/src/components/ui";
 import { useUrlSearchFilters } from "@/src/hooks/use-url-filters";
 import { formatDateVe } from "@/src/lib/dates";
 import { formatNumberVe } from "@/src/lib/format";
+import type { BcvIndicatorData } from "@/src/lib/bcv/labels";
 import type {
   DeliveryNoteListItem,
   DeliveryNoteListResponse,
@@ -34,9 +36,15 @@ const STATUS_TABS: Array<{ value: DeliveryNoteStatusFilter; label: string }> = [
 export function DeliveryNotesListSkeleton() {
   return (
     <div className="space-y-5" aria-busy="true" aria-label="Cargando notas de entrega">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div>
         <Skeleton className="h-12 w-56" />
-        <Skeleton className="h-11 w-full sm:max-w-sm" />
+      </div>
+      <div className="rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-3 sm:p-4">
+        <div className="grid gap-3 md:grid-cols-2">
+          <Skeleton rounded="lg" className="h-11 w-full" />
+          <Skeleton rounded="lg" className="h-11 w-full" />
+        </div>
+        <Skeleton className="ml-auto mt-3 h-3 w-24" />
       </div>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
         {Array.from({ length: 6 }, (_, i) => (
@@ -60,18 +68,33 @@ export function DeliveryNotesListSkeleton() {
 
 export interface DeliveryNotesListProps {
   data: DeliveryNoteListResponse;
+  selectedNoteId?: string | null;
+  onSelectNoteId?: (noteId: string | null) => void;
   canCreateNote?: boolean;
   canVoidNote?: boolean;
+  canCreatePayment?: boolean;
+  bcvIndicator?: BcvIndicatorData;
   onCreateNote?: () => void;
 }
 
 export function DeliveryNotesList({
   data,
+  selectedNoteId: controlledSelectedNoteId,
+  onSelectNoteId,
   canCreateNote = true,
   canVoidNote = false,
+  canCreatePayment = false,
+  bcvIndicator,
   onCreateNote,
 }: DeliveryNotesListProps) {
-  const [selectedNoteId, setSelectedNoteId] = React.useState<string | null>(null);
+  const [internalSelectedNoteId, setInternalSelectedNoteId] = React.useState<
+    string | null
+  >(null);
+  const selectedNoteId =
+    controlledSelectedNoteId !== undefined
+      ? controlledSelectedNoteId
+      : internalSelectedNoteId;
+  const setSelectedNoteId = onSelectNoteId ?? setInternalSelectedNoteId;
   const { query, setQuery, isPending, applyFilter } = useUrlSearchFilters(
     data.filters.q
   );
@@ -81,7 +104,7 @@ export function DeliveryNotesList({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-center gap-3">
         <div className="flex items-center gap-3">
           <span className="flex h-12 min-w-12 items-center justify-center rounded-2xl bg-[var(--ps-teal-soft)] px-2 text-lg font-bold tabular-nums text-[var(--ps-teal-700)]">
             {formatNumberVe(data.pagination.total, 0)}
@@ -92,9 +115,15 @@ export function DeliveryNotesList({
               : "notas de entrega encontradas"}
           </p>
         </div>
+      </div>
 
-        <div className="w-full sm:max-w-sm">
+      <section
+        aria-label="Filtros de notas de entrega"
+        className="rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-3 shadow-xs sm:p-4"
+      >
+        <div className="grid gap-3 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <Input
+            label="Buscar nota de entrega"
             aria-label="Buscar notas por número, cliente, RIF o creador"
             placeholder="Número, cliente, RIF o creador…"
             surface="white"
@@ -102,28 +131,25 @@ export function DeliveryNotesList({
             onChange={(e) => setQuery(e.target.value)}
             leftIcon={<Search className="h-4 w-4" />}
           />
+          <Select
+            label="Filtrar por estado"
+            value={activeStatus}
+            onChange={(event) => {
+              const status =
+                STATUS_TABS.find((option) => option.value === event.target.value)
+                  ?.value ?? "all";
+              applyFilter({ status: status === "all" ? null : status });
+            }}
+            options={STATUS_TABS}
+          />
         </div>
-      </div>
-
-      {/* Filtro rápido por estado (6.5) */}
-      <div className="flex flex-wrap items-center gap-2">
-        {STATUS_TABS.map((tab) => {
-          const active = activeStatus === tab.value;
-          return (
-            <Button
-              key={tab.value}
-              type="button"
-              size="sm"
-              variant={active ? "primary" : "secondary"}
-              onClick={() =>
-                applyFilter({ status: tab.value === "all" ? null : tab.value })
-              }
-            >
-              {tab.label}
-            </Button>
-          );
-        })}
-      </div>
+        <div className="mt-3 flex justify-end">
+          <p className="text-xs text-[var(--ps-text-secondary)]">
+            {formatNumberVe(data.pagination.total, 0)}{" "}
+            {data.pagination.total === 1 ? "resultado" : "resultados"}
+          </p>
+        </div>
+      </section>
 
       {isPending ? (
         <DeliveryNotesListSkeleton />
@@ -180,6 +206,8 @@ export function DeliveryNotesList({
           key={selectedNoteId}
           noteId={selectedNoteId}
           canVoid={canVoidNote}
+          canCreatePayment={canCreatePayment}
+          bcvIndicator={bcvIndicator}
           onClose={() => setSelectedNoteId(null)}
         />
       ) : null}
@@ -197,7 +225,7 @@ function DeliveryNoteCard({
   const statusMeta = getDeliveryNoteStatusMeta(note.status);
 
   return (
-    <article className="relative flex flex-col justify-between rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-4 shadow-xs transition hover:-translate-y-0.5 hover:border-[var(--ps-green-border)] hover:shadow-md">
+    <article className="relative flex flex-col justify-between rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-5 shadow-[var(--ps-shadow-1)] transition hover:-translate-y-0.5 hover:border-[var(--ps-green-border)] hover:shadow-[var(--ps-shadow-2)]">
       <button
         type="button"
         aria-label={`Ver detalle de la Nota N° ${note.noteNumber}`}
@@ -205,27 +233,32 @@ function DeliveryNoteCard({
         className="absolute inset-0 z-0 cursor-pointer rounded-[inherit] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ps-teal-700)]"
       />
 
-      <div className="pointer-events-none relative z-10 flex flex-col gap-3">
-        <div className="min-w-0">
-          <div className="flex items-start justify-between gap-2">
-            <h3 className="line-clamp-1 min-w-0 flex-1 text-sm font-semibold text-[var(--ps-text)]">
-              {note.clientName}
-            </h3>
+      <div className="pointer-events-none relative z-10 flex flex-col gap-3.5">
+        <div className="min-w-0 space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="rounded-md bg-[var(--ps-teal-soft)] px-2 py-1 text-sm font-bold tabular-nums text-[var(--ps-teal-700)]">
+              Nota N° {note.noteNumber}
+            </span>
             <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
           </div>
-          <p className="mt-0.5 text-xs font-medium tabular-nums text-[var(--ps-text-secondary)]">
-            <span className="font-semibold text-[var(--ps-teal-700)]">
-              N° {note.noteNumber}
-            </span>{" "}
-            · {note.clientRif ? `RIF · ${note.clientRif}` : "Sin RIF"} ·{" "}
-            {note.itemsCount} {note.itemsCount === 1 ? "línea" : "líneas"}
-          </p>
+          <h3 className="mt-3 line-clamp-2 text-[17px] font-bold leading-5 text-[var(--ps-text)]">
+            {note.clientName}
+          </h3>
+          <div className="flex flex-wrap items-center gap-2 pt-1 text-xs font-medium text-[var(--ps-text-secondary)]">
+            <span className="tabular-nums">
+              {note.clientRif ? `RIF ${note.clientRif}` : "Sin RIF"}
+            </span>
+            <span aria-hidden="true" className="h-1 w-1 rounded-full bg-[var(--ps-border)]" />
+            <span className="tabular-nums">
+              {note.itemsCount} {note.itemsCount === 1 ? "producto" : "productos"}
+            </span>
+          </div>
         </div>
 
-        <div className="space-y-1.5 border-t border-[var(--ps-border)] pt-3">
+        <div className="space-y-2 rounded-[var(--ps-radius-md)] bg-[var(--ps-surface-subtle)] p-3">
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-xs text-[var(--ps-text-secondary)]">
-              Total Divisas ($)
+              Total Dólares ($)
             </span>
             <span className="text-sm font-bold tabular-nums text-[var(--ps-green-800)]">
               ${formatNumberVe(note.totalDivisas)}
@@ -233,15 +266,27 @@ function DeliveryNoteCard({
           </div>
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-xs text-[var(--ps-text-secondary)]">
-              Total Bs. / Saldo ref.
+              Total Bolívares (Bs.)
             </span>
-            <span className="text-xs font-bold tabular-nums text-[var(--ps-teal-700)]">
-              {formatNumberVe(note.totalBs)} Bs. · ${formatNumberVe(note.pendingRefBalance)}
+            <span className="text-sm font-bold tabular-nums text-[var(--ps-teal-700)]">
+              {formatNumberVe(note.totalBs)} Bs.
             </span>
           </div>
+          {note.status !== "PAID" &&
+          note.status !== "VOIDED" &&
+          note.pendingRefBalance > 0 ? (
+            <div className="flex items-baseline justify-between gap-2 border-t border-[var(--ps-border)] pt-2">
+              <span className="text-xs font-medium text-[var(--ps-warn-text)]">
+                Saldo pendiente ($ ref.)
+              </span>
+              <span className="text-xs font-bold tabular-nums text-[var(--ps-warn-text)]">
+                ${formatNumberVe(note.pendingRefBalance)}
+              </span>
+            </div>
+          ) : null}
         </div>
 
-        <div className="flex items-center justify-between gap-2 border-t border-[var(--ps-border)] pt-2.5">
+        <div className="flex items-center justify-between gap-2 pt-0.5">
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--ps-text-secondary)]">
             <span className="flex min-w-0 items-center gap-1">
               <User className="h-3.5 w-3.5 shrink-0 text-[var(--ps-teal-700)]" />
@@ -256,6 +301,7 @@ function DeliveryNoteCard({
           <div className="pointer-events-auto flex shrink-0 items-center gap-1">
             <IconActionButton
               label={`Ver detalle de Nota N° ${note.noteNumber}`}
+              variant="blue"
               tooltipLabel="Ver detalle"
               tooltipPosition="top"
               onClick={onOpen}

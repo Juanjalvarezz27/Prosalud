@@ -11,8 +11,10 @@ import { DeliveryNotesList } from "./delivery-notes-list";
 
 export interface DeliveryNotesPageClientProps {
   initialData: DeliveryNoteListResponse;
+  initialSelectedNoteId?: string | null;
   canCreateNote: boolean;
   canVoidNote: boolean;
+  canCreatePayment?: boolean;
   canCreateClient: boolean;
   bcvIndicator?: BcvIndicatorData;
   userName?: string;
@@ -21,14 +23,19 @@ export interface DeliveryNotesPageClientProps {
 
 export function DeliveryNotesPageClient({
   initialData,
+  initialSelectedNoteId = null,
   canCreateNote,
   canVoidNote,
+  canCreatePayment = false,
   canCreateClient,
   bcvIndicator,
   userName,
   userRole = "admin",
 }: DeliveryNotesPageClientProps) {
   const [createOpen, setCreateOpen] = React.useState(false);
+  const [selectedNoteId, setSelectedNoteId] = React.useState<string | null>(
+    initialSelectedNoteId
+  );
   const canOpenCreateModal = Boolean(canCreateNote && bcvIndicator);
 
   return (
@@ -55,8 +62,12 @@ export function DeliveryNotesPageClient({
       <div className="space-y-6">
         <DeliveryNotesList
           data={initialData}
+          selectedNoteId={selectedNoteId}
+          onSelectNoteId={setSelectedNoteId}
           canCreateNote={canCreateNote}
           canVoidNote={canVoidNote}
+          canCreatePayment={canCreatePayment}
+          bcvIndicator={bcvIndicator}
           onCreateNote={canOpenCreateModal ? () => setCreateOpen(true) : undefined}
         />
       </div>
@@ -71,7 +82,10 @@ export function DeliveryNotesPageClient({
           size="wide"
         >
           <DeliveryNoteBuilder
-            onCreated={() => setCreateOpen(false)}
+            onCreated={(noteId) => {
+              setCreateOpen(false);
+              setSelectedNoteId(noteId);
+            }}
             canCreateClient={canCreateClient}
             bcvIndicator={bcvIndicator}
           />

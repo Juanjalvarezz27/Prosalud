@@ -85,7 +85,7 @@ export function ManualRateModal({
       open={open}
       onClose={onClose}
       title="Fijar tasa BCV manual"
-      description="Registra una tasa con su fecha valor. Quedará auditada con tu usuario (R14)."
+      description="Registra una tasa BCV con su fecha valor."
       size="sm"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -109,7 +109,7 @@ export function ManualRateModal({
           type="date"
           value={effectiveDate}
           onChange={(e) => setEffectiveDate(e.target.value)}
-          hint="Fecha de vigencia en hora de Caracas (R17)."
+          hint="Fecha de vigencia en hora de Caracas."
           required
         />
 

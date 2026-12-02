@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isPlainObject } from "@/src/lib/api/http";
 import { requireApiPermission } from "@/src/lib/auth/current-user";
 import {
   convertQuoteToDeliveryNote,
@@ -35,9 +36,27 @@ export async function POST(request: NextRequest, { params }: ConvertRouteParams)
   }
 
   const { id } = await params;
-  const body = (await request.json().catch(() => ({}))) as ConvertQuotePayload;
+  const rawText = await request.text().catch(() => "");
+  let parsedBody: unknown = {};
+  if (rawText.trim() !== "") {
+    try {
+      parsedBody = JSON.parse(rawText);
+    } catch {
+      return NextResponse.json(
+        { error: "Cuerpo de solicitud inválido." },
+        { status: 400 }
+      );
+    }
+    if (!isPlainObject(parsedBody)) {
+      return NextResponse.json(
+        { error: "Cuerpo de solicitud inválido." },
+        { status: 400 }
+      );
+    }
+  }
+  const body = parsedBody as ConvertQuotePayload;
 
-  const result = await convertQuoteToDeliveryNote(id, body ?? {}, {
+  const result = await convertQuoteToDeliveryNote(id, body, {
     id: auth.user.id,
     name: auth.user.name,
   });

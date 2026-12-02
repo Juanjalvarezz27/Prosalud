@@ -365,7 +365,7 @@ export function ProductImportClient({
         <div className="space-y-1">
           <p className="text-xs text-[var(--ps-text-secondary)]">
             Estructura esperada: N°, Categoría / Marca, Descripción, PVP Divisas
-            ($) y PVP Bs ($). Máximo 5 MB y 5.000 filas (R18).
+            ($) y PVP Bs ($). Máximo 5 MB y 5.000 filas.
           </p>
         </div>
 

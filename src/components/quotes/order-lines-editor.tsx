@@ -136,7 +136,7 @@ export function useOrderLinesDraft({
 
     if (lines.length >= MAX_QUOTE_LINES) {
       notify.warning(
-        `No se pueden superar ${MAX_QUOTE_LINES} líneas (R18).`
+        `No se pueden superar ${MAX_QUOTE_LINES} líneas.`
       );
       return;
     }
@@ -290,17 +290,17 @@ export function OrderLinesEditor({
   const discountModalType = discountModalLine?.discount?.type ?? "PERCENTAGE";
   const portalTarget = typeof document === "undefined" ? null : document.body;
 
-  const discountModal =
-    discountModalLine && portalTarget
-      ? createPortal(
-          <Modal
-            open
-            onClose={() => setDiscountModalProductId(null)}
-            title="Descuento del producto"
-            description={discountModalLine.description}
-            titleIcon={<Percent className="h-5 w-5" aria-hidden="true" />}
-            size="sm"
-            footer={
+  const discountModal = portalTarget
+    ? createPortal(
+        <Modal
+          open={Boolean(discountModalLine)}
+          onClose={() => setDiscountModalProductId(null)}
+          title="Descuento del producto"
+          description={discountModalLine?.description}
+          titleIcon={<Percent className="h-5 w-5" aria-hidden="true" />}
+          size="sm"
+          footer={
+            discountModalLine ? (
               <>
                 {discountModalLine.discount?.value.trim() ? (
                   <Button
@@ -324,8 +324,10 @@ export function OrderLinesEditor({
                   Listo
                 </Button>
               </>
-            }
-          >
+            ) : undefined
+          }
+        >
+          {discountModalLine ? (
             <div className="space-y-4">
               <div>
                 <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-wide text-[var(--ps-text-secondary)]">
@@ -409,10 +411,11 @@ export function OrderLinesEditor({
                 </div>
               ) : null}
             </div>
-          </Modal>,
+          ) : null}
+        </Modal>,
           portalTarget
         )
-      : null;
+    : null;
 
   return (
     <>
@@ -423,11 +426,11 @@ export function OrderLinesEditor({
               {stepTitle}
             </h2>
             <p className="text-xs text-[var(--ps-text-secondary)]">
-              Solo productos con ambos precios completos pueden agregarse (R1).
+              Solo productos con ambos precios completos pueden agregarse.
             </p>
           </div>
           <span className="text-xs font-semibold tabular-nums text-[var(--ps-text-secondary)]">
-            {lines.length} / {MAX_QUOTE_LINES} líneas
+            {lines.length} / {MAX_QUOTE_LINES} productos
           </span>
         </div>
 

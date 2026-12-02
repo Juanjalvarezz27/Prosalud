@@ -99,7 +99,6 @@ export function QuotesList({
   const activeDate = data.filters.date ?? "";
   const hasActiveFilters = Boolean(
     data.filters.q ||
-      activeStatus !== "all" ||
       activeCreatorId ||
       activeDate ||
       data.filters.clientId
@@ -221,7 +220,7 @@ function QuoteCard({
   onOpen: () => void;
 }) {
   return (
-    <article className="relative flex flex-col justify-between rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-4 shadow-xs transition hover:-translate-y-0.5 hover:border-[var(--ps-green-border)] hover:shadow-md">
+    <article className="relative flex flex-col justify-between rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-5 shadow-xs transition hover:-translate-y-0.5 hover:border-[var(--ps-green-border)] hover:shadow-md">
       <button
         type="button"
         aria-label={`Ver detalle de la cotización ${quote.quoteNumber}`}
@@ -229,12 +228,12 @@ function QuoteCard({
         className="absolute inset-0 z-0 cursor-pointer rounded-[inherit] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ps-teal-700)]"
       />
 
-      <div className="pointer-events-none relative z-10 flex flex-col gap-3">
-        <div className="min-w-0">
-          <div className="flex items-start justify-between gap-2">
-            <h3 className="line-clamp-1 min-w-0 flex-1 text-sm font-semibold text-[var(--ps-text)]">
-              {quote.clientName}
-            </h3>
+      <div className="pointer-events-none relative z-10 flex flex-col gap-3.5">
+        <div className="min-w-0 space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold tabular-nums text-[var(--ps-teal-700)]">
+              #{String(quote.sequenceNumber).padStart(4, "0")}
+            </span>
             {quote.isConverted ? (
               <Badge variant="info">
                 Nota #{quote.convertedToNoteNumber ?? "—"}
@@ -245,20 +244,20 @@ function QuoteCard({
               </Badge>
             )}
           </div>
-          <p className="mt-0.5 text-xs font-medium tabular-nums text-[var(--ps-text-secondary)]">
-            <span className="text-[var(--ps-muted-text)]">
-              #{String(quote.sequenceNumber).padStart(4, "0")}
-            </span>{" "}
-            · {quote.clientRif ? `RIF · ${quote.clientRif}` : "Cliente sin RIF registrado"} ·{" "}
-            {quote.itemsCount} {quote.itemsCount === 1 ? "línea" : "líneas"}
+          <h3 className="line-clamp-2 text-base font-semibold leading-snug text-[var(--ps-text)]">
+            {quote.clientName}
+          </h3>
+          <p className="text-xs font-medium tabular-nums text-[var(--ps-text-secondary)]">
+            {quote.clientRif ? `RIF · ${quote.clientRif}` : "Sin RIF"} ·{" "}
+            {quote.itemsCount} {quote.itemsCount === 1 ? "producto" : "productos"}
           </p>
         </div>
 
-        {/* Totales dobles (R3) */}
-        <div className="space-y-1.5 border-t border-[var(--ps-border)] pt-3">
+        {/* Totales dobles en bloque respirado (R3) */}
+        <div className="space-y-2 rounded-[var(--ps-radius-md)] bg-[var(--ps-surface-subtle)] p-3">
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-xs text-[var(--ps-text-secondary)]">
-              Total Divisas ($)
+              Total Dólares ($)
             </span>
             <span className="text-sm font-bold tabular-nums text-[var(--ps-green-800)]">
               ${formatNumberVe(quote.totalDivisas)}
@@ -266,7 +265,7 @@ function QuoteCard({
           </div>
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-xs text-[var(--ps-text-secondary)]">
-              Total Referencial (Bs)
+              Total Bolívares (Bs.)
             </span>
             <span className="text-sm font-bold tabular-nums text-[var(--ps-teal-700)]">
               {formatNumberVe(quote.totalBs)} Bs.
@@ -274,8 +273,8 @@ function QuoteCard({
           </div>
         </div>
 
-        {/* Pie de tarjeta: creador, fecha y acción secundaria independiente (D8) */}
-        <div className="flex items-center justify-between gap-2 border-t border-[var(--ps-border)] pt-2.5">
+        {/* Pie de tarjeta con mayor separación */}
+        <div className="flex items-center justify-between gap-2 pt-0.5">
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--ps-text-secondary)]">
             <span className="flex min-w-0 items-center gap-1">
               <User className="h-3.5 w-3.5 shrink-0 text-[var(--ps-teal-700)]" />

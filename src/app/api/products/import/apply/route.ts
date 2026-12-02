@@ -35,7 +35,6 @@ export async function POST(request: NextRequest) {
   const applied = await applyProductsImportFromBuffer({
     buffer,
     fileName: file.name,
-    actor: auth.user,
   });
 
   if (!applied.ok) {

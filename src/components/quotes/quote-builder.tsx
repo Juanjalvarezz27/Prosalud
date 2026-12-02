@@ -271,15 +271,15 @@ export function QuoteBuilder({
       {/* Hoja inferior flotante de totales dobles y tasa BCV */}
       <aside
         className={cn(
-          "ps-layer-3 rounded-[var(--ps-radius-xl)] border border-[var(--ps-border)] p-4",
+          "rounded-[var(--ps-radius-xl)] border border-[var(--ps-border)] bg-[#edf4f6]/95 p-4 shadow-lg backdrop-blur-xl",
           inModal
             ? "sticky bottom-0 z-20"
             : "fixed inset-x-3 bottom-3 z-30 lg:static lg:inset-auto"
         )}
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="grid grid-cols-2 gap-4 sm:flex sm:items-center sm:gap-6">
-            <div>
+          <div className="grid grid-cols-2 gap-4 sm:flex sm:items-center sm:gap-0 sm:divide-x sm:divide-[var(--ps-border)]">
+            <div className="sm:pr-5">
               <p className="text-[11px] font-medium text-[var(--ps-text-secondary)]">
                 Pagando en efectivo $
               </p>
@@ -287,7 +287,7 @@ export function QuoteBuilder({
                 {formatUsd(draft.totals.totalDivisasCents)}
               </p>
             </div>
-            <div>
+            <div className="sm:px-5">
               <p className="text-[11px] font-medium text-[var(--ps-text-secondary)]">
                 Pagando en Bs ({formatUsd(draft.totals.totalRefCents)} ref.)
               </p>
@@ -295,7 +295,7 @@ export function QuoteBuilder({
                 {formatBs(draft.totals.totalBsCents)}
               </p>
             </div>
-            <div className="col-span-2 sm:col-span-1">
+            <div className="col-span-2 sm:col-span-1 sm:pl-5">
               <p className="text-[11px] font-medium text-[var(--ps-text-secondary)]">
                 Tasa BCV · {bcvIndicator.formattedDate || "Sin fecha"}
               </p>

@@ -1,6 +1,5 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { getAuditActionLabel } from "../src/lib/audit/labels.ts";
 import type { RawExcelProductRow } from "../src/lib/catalog/excel-reader.ts";
 import { planProductImport } from "../src/lib/catalog/import-planner.ts";
 import { buildImportReport } from "../src/lib/catalog/import-report.ts";
@@ -34,6 +33,5 @@ describe("3.8 Importación: aplicación y reporte final", () => {
     assert.equal(report.issues[0].rowNumber, 6);
     assert.equal(report.issues[1].type, "ERROR");
     assert.equal(report.issues[1].rowNumber, 7);
-    assert.equal(getAuditActionLabel("PRODUCT_IMPORT_APPLIED"), "Importación de catálogo");
   });
 });

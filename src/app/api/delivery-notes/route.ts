@@ -1,10 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { readJsonObject } from "@/src/lib/api/http";
 import { requireApiPermission } from "@/src/lib/auth/current-user";
+import { getPermissionDeniedMessage, hasPermission } from "@/src/lib/auth/permissions";
 import { listDeliveryNotes } from "@/src/lib/delivery-notes/queries";
 import {
   createDirectDeliveryNote,
   type DirectDeliveryNotePayload,
 } from "@/src/lib/delivery-notes/service";
+import { hasRequestedDiscounts } from "@/src/lib/quotes/validation";
 
 // Listado paginado en servidor de notas de entrega (6.5 / R12)
 export async function GET(request: NextRequest) {
@@ -24,11 +27,21 @@ export async function POST(request: NextRequest) {
     return auth.errorResponse;
   }
 
-  const body = (await request.json().catch(() => null)) as DirectDeliveryNotePayload | null;
+  const body = (await readJsonObject(request)) as DirectDeliveryNotePayload | null;
   if (!body) {
     return NextResponse.json(
       { error: "Cuerpo de solicitud inválido." },
       { status: 400 }
+    );
+  }
+
+  if (
+    hasRequestedDiscounts(body) &&
+    !hasPermission(auth.user.role, "discounts:apply")
+  ) {
+    return NextResponse.json(
+      { error: getPermissionDeniedMessage("discounts:apply") },
+      { status: 403 }
     );
   }
 

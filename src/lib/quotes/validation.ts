@@ -42,7 +42,7 @@ export function canAddProductToQuote(product: QuotableProductCandidate): {
   ) {
     return {
       ok: false,
-      error: `El producto "${product.description}" no tiene ambos precios completos (R1).`,
+      error: `El producto "${product.description}" no tiene ambos precios completos.`,
     };
   }
 
@@ -53,7 +53,7 @@ export function canAddProductToQuote(product: QuotableProductCandidate): {
     if (priceDivisasCents <= 0n || priceRefCents <= 0n) {
       return {
         ok: false,
-        error: `El producto "${product.description}" debe tener precios mayores a 0,00 (R18).`,
+        error: `El producto "${product.description}" debe tener precios mayores a 0,00.`,
       };
     }
 
@@ -89,7 +89,7 @@ export function validateLineQuantity(rawQuantity: unknown): {
   ) {
     return {
       ok: false,
-      error: `La cantidad debe ser un entero entre ${MIN_LINE_QUANTITY} y 99.999 (R18).`,
+      error: `La cantidad debe ser un entero entre ${MIN_LINE_QUANTITY} y 99.999.`,
     };
   }
 
@@ -116,7 +116,7 @@ export function validateDiscountInput(
       if (scaled <= 0n || scaled > 1_000_000n) {
         return {
           ok: false,
-          error: "El descuento por porcentaje debe ser mayor que 0 y hasta 100% (R18).",
+          error: "El descuento por porcentaje debe ser mayor que 0 y hasta 100%.",
         };
       }
       const normalized = raw.replace(",", ".");
@@ -134,13 +134,13 @@ export function validateDiscountInput(
     if (amountCents <= 0n) {
       return {
         ok: false,
-        error: "El descuento por monto debe ser mayor que 0,00 (R18).",
+        error: "El descuento por monto debe ser mayor que 0,00.",
       };
     }
     if (baseRefCents > 0n && amountCents > baseRefCents) {
       return {
         ok: false,
-        error: "El descuento por monto no puede superar la base a la que se aplica (R18).",
+        error: "El descuento por monto no puede superar la base a la que se aplica.",
       };
     }
     const normalized = raw.replace(",", ".");
@@ -148,7 +148,36 @@ export function validateDiscountInput(
   } catch {
     return {
       ok: false,
-      error: "Ingresa un monto de descuento válido con máximo 2 decimales (R18).",
+      error: "Ingresa un monto de descuento válido con máximo 2 decimales.",
     };
   }
+}
+
+function hasDiscountValue(rawDiscount: unknown): boolean {
+  if (!rawDiscount || typeof rawDiscount !== "object" || Array.isArray(rawDiscount)) {
+    return false;
+  }
+  const d = rawDiscount as { type?: unknown; value?: unknown };
+  const val = typeof d.value === "number" ? String(d.value) : typeof d.value === "string" ? d.value.trim() : "";
+  return Boolean(d.type && val);
+}
+
+// Determina si el payload solicita descuento global o en alguna línea (para validar discounts:apply)
+export function hasRequestedDiscounts(payload: {
+  globalDiscount?: unknown;
+  lines?: unknown;
+}): boolean {
+  if (hasDiscountValue(payload.globalDiscount)) {
+    return true;
+  }
+  if (!Array.isArray(payload.lines)) {
+    return false;
+  }
+  return payload.lines.some(
+    (line) =>
+      line !== null &&
+      typeof line === "object" &&
+      !Array.isArray(line) &&
+      hasDiscountValue((line as { discount?: unknown }).discount)
+  );
 }

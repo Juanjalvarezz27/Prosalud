@@ -1,5 +1,4 @@
 import type { DiscountType } from "../../generated/prisma/client.js";
-import { recordAudit } from "../audit/logger.ts";
 import { getActiveBcvRate } from "../bcv/service.ts";
 import {
   addCaracasDays,
@@ -61,7 +60,7 @@ function normalizeNotesInput(raw?: string | null): ServiceResult<string | null> 
   if (trimmed.length > 500) {
     return {
       ok: false,
-      error: "Las observaciones no pueden superar los 500 caracteres (R18).",
+      error: "Las observaciones no pueden superar los 500 caracteres.",
       status: 400,
     };
   }
@@ -164,37 +163,6 @@ export async function createDirectDeliveryNote(
       select: { id: true, noteNumber: true },
     });
 
-    await recordAudit({
-      tx,
-      actor,
-      action: "DELIVERY_NOTE_CREATED",
-      entity: "DeliveryNote",
-      entityId: note.id,
-      detail: `Emitió Nota de Entrega N° ${note.noteNumber} para ${client.name}.`,
-      metadata: {
-        noteNumber: note.noteNumber,
-        clientName: client.name,
-        totalRef: centsToDecimalString(totals.totalRefCents),
-      },
-    });
-
-    const hasLineDiscounts = totals.lines.some((l) => l.discountRefCents > 0n);
-    if (totals.globalDiscountRefCents > 0n || hasLineDiscounts) {
-      await recordAudit({
-        tx,
-        actor,
-        action: "DISCOUNT_APPLIED",
-        entity: "DeliveryNote",
-        entityId: note.id,
-        detail: `Descuento aplicado en Nota de Entrega N° ${note.noteNumber} (${client.name})`,
-        metadata: {
-          noteNumber: note.noteNumber,
-          globalDiscountRef: centsToDecimalString(totals.globalDiscountRefCents),
-          lineDiscountsCount: totals.lines.filter((l) => l.discountRefCents > 0n).length,
-        },
-      });
-    }
-
     return note;
   });
 
@@ -237,7 +205,7 @@ export async function getQuoteConversionPreview(
   if (quote.convertedAt) {
     return {
       ok: false,
-      error: `Esta cotización ya fue convertida en Nota N° ${quote.convertedToNoteNumber ?? "—"} (R3 / R4).`,
+      error: `Esta cotización ya fue convertida en Nota N° ${quote.convertedToNoteNumber ?? "—"}.`,
       status: 409,
     };
   }
@@ -343,6 +311,9 @@ export async function convertQuoteToDeliveryNote(
 
   try {
     const created = await prisma.$transaction(async (tx) => {
+      // Lock exclusivo sobre la cotización antes de tomar la secuencia global de notas
+      await tx.$queryRaw`SELECT "id" FROM "Quote" WHERE "id" = ${quoteId} FOR UPDATE`;
+
       const quote = await tx.quote.findUnique({
         where: { id: quoteId },
         include: { items: { orderBy: { lineOrder: "asc" } } },
@@ -452,21 +423,6 @@ export async function convertQuoteToDeliveryNote(
         data: { convertedToDeliveryNoteId: note.id },
       });
 
-      await recordAudit({
-        tx,
-        actor,
-        action: "QUOTE_CONVERTED",
-        entity: "DeliveryNote",
-        entityId: note.id,
-        detail: `Convirtió ${quote.quoteNumber} en Nota de Entrega N° ${note.noteNumber}.`,
-        metadata: {
-          quoteId: quote.id,
-          quoteNumber: quote.quoteNumber,
-          noteNumber: note.noteNumber,
-          rateChanged: preview.rateChanged,
-        },
-      });
-
       return note;
     });
 
@@ -485,8 +441,8 @@ export async function convertQuoteToDeliveryNote(
       return {
         ok: false,
         error: existingNote
-          ? `Esta cotización ya fue convertida en Nota N° ${existingNote} (R3 / R4).`
-          : "Esta cotización ya fue convertida en nota de entrega (R3 / R4).",
+          ? `Esta cotización ya fue convertida en Nota N° ${existingNote}.`
+          : "Esta cotización ya fue convertida en nota de entrega.",
         status: 409,
       };
     }
@@ -494,7 +450,7 @@ export async function convertQuoteToDeliveryNote(
   }
 }
 
-// Anula una nota de entrega con motivo obligatorio y auditoría (6.6 / R11 / R12)
+// Anula una nota de entrega con motivo obligatorio (6.6 / R11 / R12)
 export async function voidDeliveryNote(
   noteId: string,
   rawReason: string,
@@ -504,25 +460,24 @@ export async function voidDeliveryNote(
   if (reason.length < 5 || reason.length > 500) {
     return {
       ok: false,
-      error: "Debes indicar un motivo de anulación entre 5 y 500 caracteres (R11 / R18).",
+      error: "Debes indicar un motivo de anulación entre 5 y 500 caracteres.",
       status: 400,
     };
   }
 
   try {
     const voided = await prisma.$transaction(async (tx) => {
-      const note = await tx.deliveryNote.findUnique({
-        where: { id: noteId },
-        select: {
-          id: true,
-          noteNumber: true,
-          status: true,
-          clientNameSnapshot: true,
-        },
-      });
+      // Lock exclusivo para serializar anulaciones con cobros concurrentes
+      const locked = await tx.$queryRaw<
+        Array<{ id: string; noteNumber: string; status: string; pendingRefBalance: string }>
+      >`SELECT "id", "noteNumber", "status", "pendingRefBalance"::text AS "pendingRefBalance" FROM "DeliveryNote" WHERE "id" = ${noteId} FOR UPDATE`;
 
+      const note = locked[0];
       if (!note) throw new Error("NOTE_NOT_FOUND");
       if (note.status === "VOIDED") throw new Error("NOTE_ALREADY_VOIDED");
+      if (note.status === "PAID" || Number(note.pendingRefBalance) <= 0) {
+        throw new Error("NOTE_ALREADY_PAID");
+      }
 
       const updated = await tx.deliveryNote.update({
         where: { id: note.id },
@@ -534,20 +489,6 @@ export async function voidDeliveryNote(
           voidedByNameSnapshot: actor.name,
         },
         select: { id: true, noteNumber: true },
-      });
-
-      await recordAudit({
-        tx,
-        actor,
-        action: "NOTE_VOIDED",
-        entity: "DeliveryNote",
-        entityId: updated.id,
-        detail: `Anuló Nota de Entrega N° ${updated.noteNumber} (${note.clientNameSnapshot}). Motivo: ${reason}`,
-        metadata: {
-          noteNumber: updated.noteNumber,
-          clientName: note.clientNameSnapshot,
-          reason,
-        },
       });
 
       return updated;
@@ -563,6 +504,13 @@ export async function voidDeliveryNote(
       return {
         ok: false,
         error: "Esta nota de entrega ya fue anulada previamente.",
+        status: 409,
+      };
+    }
+    if (msg === "NOTE_ALREADY_PAID") {
+      return {
+        ok: false,
+        error: "No se puede anular una nota de entrega ya pagada en su totalidad.",
         status: 409,
       };
     }

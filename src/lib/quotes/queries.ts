@@ -125,7 +125,7 @@ export function parseQuoteListFilters(searchParams?: RawSearchParams) {
 
   const statusRaw = getParam("status");
   const status: QuoteStatusFilter =
-    statusRaw === "active" || statusRaw === "converted" ? statusRaw : "all";
+    statusRaw === "all" || statusRaw === "converted" ? statusRaw : "active";
 
   const clientId = getParam("clientId")?.trim() || undefined;
   const createdById = getParam("createdById")?.trim() || undefined;

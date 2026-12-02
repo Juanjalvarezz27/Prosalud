@@ -15,7 +15,7 @@ import { formatBs, formatUsd } from "@/src/lib/format";
 import { notify } from "@/src/lib/notify";
 
 export interface DeliveryNoteBuilderProps {
-  onCreated?: () => void;
+  onCreated?: (noteId: string) => void;
   canCreateClient: boolean;
   bcvIndicator: BcvIndicatorData;
 }
@@ -99,10 +99,11 @@ export function DeliveryNoteBuilder({
       }
 
       notify.success(`Nota de entrega N° ${data.deliveryNote.noteNumber} emitida`);
+
       if (onCreated) {
-        onCreated();
+        onCreated(data.deliveryNote.id);
       } else {
-        router.push(`/notas/${data.deliveryNote.id}`);
+        router.push(`/notas?noteId=${data.deliveryNote.id}`);
       }
       router.refresh();
     } catch {
@@ -144,7 +145,7 @@ export function DeliveryNoteBuilder({
       {/* 2. Productos y descuentos */}
       <OrderLinesEditor
         stepTitle="2. Agregar productos"
-        linesHeading="Líneas en la nota"
+        linesHeading="Productos en la nota"
         discountSectionTitle="Descuento global de la nota"
         emptyDescription="Usa el buscador de arriba para agregar productos a la nota de entrega."
         lines={draft.lines}
@@ -186,31 +187,31 @@ export function DeliveryNoteBuilder({
       </section>
 
       {/* Pie sticky con totales dobles */}
-      <aside className="sticky bottom-0 z-20 ps-layer-3 rounded-[var(--ps-radius-xl)] border border-[var(--ps-border)] p-4">
+      <aside className="sticky bottom-0 z-20 rounded-[var(--ps-radius-xl)] border border-[var(--ps-border)] bg-[#edf4f6]/95 p-4 shadow-lg backdrop-blur-xl">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="grid grid-cols-2 gap-4 sm:flex sm:items-center sm:gap-6">
-            <div>
+          <div className="grid grid-cols-2 gap-4 sm:flex sm:items-center sm:gap-0 sm:divide-x sm:divide-[var(--ps-border)]">
+            <div className="sm:pr-5">
               <p className="text-[11px] font-medium text-[var(--ps-text-secondary)]">
-                Total Divisas ($)
+                Total Dólares ($)
               </p>
               <p className="text-lg font-bold tabular-nums text-[var(--ps-green-800)]">
                 {formatUsd(draft.totals.totalDivisasCents)}
               </p>
             </div>
-            <div>
+            <div className="sm:px-5">
               <p className="text-[11px] font-medium text-[var(--ps-text-secondary)]">
-                Total Bs ({formatUsd(draft.totals.totalRefCents)} ref.)
+                Total Bolívares ({formatUsd(draft.totals.totalRefCents)} ref.)
               </p>
               <p className="text-lg font-bold tabular-nums text-[var(--ps-teal-700)]">
                 {formatBs(draft.totals.totalBsCents)}
               </p>
             </div>
-            <div className="col-span-2 sm:col-span-1">
+            <div className="col-span-2 sm:col-span-1 sm:pl-5">
               <p className="text-[11px] font-medium text-[var(--ps-text-secondary)]">
                 Tasa BCV · {bcvIndicator.formattedDate || "Sin fecha"}
               </p>
               <p className="text-xs font-semibold tabular-nums text-[var(--ps-text)]">
-                {bcvIndicator.hasRate ? bcvIndicator.formattedValue : "Pendiente"} · Crédito 10 días
+                {bcvIndicator.hasRate ? bcvIndicator.formattedValue : "Pendiente"} · Plazo 10 días
               </p>
             </div>
           </div>

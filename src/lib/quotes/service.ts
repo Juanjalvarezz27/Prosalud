@@ -1,5 +1,4 @@
 import type { DiscountType } from "../../generated/prisma/client.js";
-import { recordAudit } from "../audit/logger.ts";
 import { getActiveBcvRate } from "../bcv/service.ts";
 import { centsToDecimalString } from "../money.ts";
 import { prisma } from "../prisma.ts";
@@ -92,7 +91,7 @@ export async function prepareValidatedQuote(
   if (!Array.isArray(payload.lines) || payload.lines.length === 0) {
     return {
       ok: false,
-      error: "La cotización debe tener al menos 1 producto (R18).",
+      error: "La cotización debe tener al menos 1 producto.",
       status: 400,
     };
   }
@@ -100,9 +99,25 @@ export async function prepareValidatedQuote(
   if (payload.lines.length > MAX_QUOTE_LINES) {
     return {
       ok: false,
-      error: `La cotización no puede superar ${MAX_QUOTE_LINES} líneas (R18).`,
+      error: `La cotización no puede superar ${MAX_QUOTE_LINES} líneas.`,
       status: 400,
     };
+  }
+
+  for (const rawLine of payload.lines) {
+    if (
+      !rawLine ||
+      typeof rawLine !== "object" ||
+      Array.isArray(rawLine) ||
+      typeof rawLine.productId !== "string" ||
+      rawLine.productId.trim() === ""
+    ) {
+      return {
+        ok: false,
+        error: "Cada línea debe indicar un producto válido.",
+        status: 400,
+      };
+    }
   }
 
   let resolvedClient: {
@@ -145,7 +160,7 @@ export async function prepareValidatedQuote(
     if (quickClientName && (quickClientName.length < 2 || quickClientName.length > 150)) {
       return {
         ok: false,
-        error: "El nombre o referencia rápida debe tener entre 2 y 150 caracteres (R18).",
+        error: "El nombre o referencia rápida debe tener entre 2 y 150 caracteres.",
         status: 400,
       };
     }
@@ -244,7 +259,7 @@ export async function prepareValidatedQuote(
       ok: false,
       error:
         totals.discountError ??
-        "Los descuentos aplicados no son válidos para la cotización (R18).",
+        "Los descuentos aplicados no son válidos para la cotización.",
       status: 400,
     };
   }
@@ -323,23 +338,6 @@ export async function createQuote(
       select: { id: true, quoteNumber: true },
     });
 
-    const hasLineDiscounts = totals.lines.some((l) => l.discountRefCents > 0n);
-    if (totals.globalDiscountRefCents > 0n || hasLineDiscounts) {
-      await recordAudit({
-        actor,
-        action: "DISCOUNT_APPLIED",
-        entity: "Quote",
-        entityId: quote.id,
-        detail: `Descuento aplicado en cotización ${quote.quoteNumber} (${client.name})`,
-        metadata: {
-          quoteNumber: quote.quoteNumber,
-          globalDiscountRef: centsToDecimalString(totals.globalDiscountRefCents),
-          lineDiscountsCount: totals.lines.filter((l) => l.discountRefCents > 0n).length,
-        },
-        tx,
-      });
-    }
-
     return quote;
   });
 
@@ -349,8 +347,7 @@ export async function createQuote(
 // Edita una cotización existente mientras no haya sido convertida ni haya expirado (5.7 / R3)
 export async function updateQuote(
   quoteId: string,
-  payload: QuoteMutationPayload,
-  actor: QuoteActor
+  payload: QuoteMutationPayload
 ): Promise<ServiceResult<{ id: string; quoteNumber: string }>> {
   await purgeExpiredQuotes();
 
@@ -370,7 +367,7 @@ export async function updateQuote(
   if (existing.convertedAt) {
     return {
       ok: false,
-      error: "Las cotizaciones convertidas en nota de entrega son de solo lectura (R3).",
+      error: "Las cotizaciones convertidas en nota de entrega son de solo lectura.",
       status: 409,
     };
   }
@@ -381,55 +378,69 @@ export async function updateQuote(
   const { client, bcvRateValue, bcvRateDate, preparedItems, globalDiscount, totals } =
     prepared.data;
 
-  const updated = await prisma.$transaction(async (tx) => {
-    await tx.quoteItem.deleteMany({ where: { quoteId } });
+  try {
+    const updated = await prisma.$transaction(async (tx) => {
+      // Lock exclusivo para evitar sobrescribir una cotización recién convertida o eliminada
+      const locked = await tx.$queryRaw<
+        Array<{ id: string; convertedAt: Date | null }>
+      >`SELECT "id", "convertedAt" FROM "Quote" WHERE "id" = ${quoteId} FOR UPDATE`;
 
-    const quote = await tx.quote.update({
-      where: { id: quoteId },
-      data: {
-        clientId: client.id,
-        clientNameSnapshot: client.name,
-        clientRifSnapshot: client.rif,
-        clientAddressSnapshot: client.address,
-        clientPhoneSnapshot: client.phone,
-        bcvRateSnapshot: bcvRateValue,
-        bcvRateDateSnapshot: bcvRateDate,
-        discountType: globalDiscount?.type ?? null,
-        discountValue: globalDiscount
-          ? String(globalDiscount.value).replace(",", ".")
-          : null,
-        discountTotalRef: centsToDecimalString(totals.globalDiscountRefCents),
-        subtotalRef: centsToDecimalString(totals.subtotalRefCents),
-        subtotalDivisas: centsToDecimalString(totals.subtotalDivisasCents),
-        totalRef: centsToDecimalString(totals.totalRefCents),
-        totalDivisas: centsToDecimalString(totals.totalDivisasCents),
-        totalBs: centsToDecimalString(totals.totalBsCents),
-        items: {
-          create: preparedItems,
+      if (locked.length === 0) {
+        throw new Error("QUOTE_NOT_FOUND");
+      }
+      if (locked[0].convertedAt) {
+        throw new Error("QUOTE_CONVERTED");
+      }
+
+      await tx.quoteItem.deleteMany({ where: { quoteId } });
+
+      const quote = await tx.quote.update({
+        where: { id: quoteId },
+        data: {
+          clientId: client.id,
+          clientNameSnapshot: client.name,
+          clientRifSnapshot: client.rif,
+          clientAddressSnapshot: client.address,
+          clientPhoneSnapshot: client.phone,
+          bcvRateSnapshot: bcvRateValue,
+          bcvRateDateSnapshot: bcvRateDate,
+          discountType: globalDiscount?.type ?? null,
+          discountValue: globalDiscount
+            ? String(globalDiscount.value).replace(",", ".")
+            : null,
+          discountTotalRef: centsToDecimalString(totals.globalDiscountRefCents),
+          subtotalRef: centsToDecimalString(totals.subtotalRefCents),
+          subtotalDivisas: centsToDecimalString(totals.subtotalDivisasCents),
+          totalRef: centsToDecimalString(totals.totalRefCents),
+          totalDivisas: centsToDecimalString(totals.totalDivisasCents),
+          totalBs: centsToDecimalString(totals.totalBsCents),
+          items: {
+            create: preparedItems,
+          },
         },
-      },
-      select: { id: true, quoteNumber: true },
+        select: { id: true, quoteNumber: true },
+      });
+
+      return quote;
     });
 
-    const hasLineDiscounts = totals.lines.some((l) => l.discountRefCents > 0n);
-    if (totals.globalDiscountRefCents > 0n || hasLineDiscounts) {
-      await recordAudit({
-        actor,
-        action: "DISCOUNT_APPLIED",
-        entity: "Quote",
-        entityId: quote.id,
-        detail: `Descuento actualizado en cotización ${quote.quoteNumber} (${client.name})`,
-        metadata: {
-          quoteNumber: quote.quoteNumber,
-          globalDiscountRef: centsToDecimalString(totals.globalDiscountRefCents),
-          lineDiscountsCount: totals.lines.filter((l) => l.discountRefCents > 0n).length,
-        },
-        tx,
-      });
+    return { ok: true, data: updated };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "";
+    if (msg === "QUOTE_NOT_FOUND") {
+      return {
+        ok: false,
+        error: "La cotización no existe o venció su vigencia de 7 días.",
+        status: 404,
+      };
     }
-
-    return quote;
-  });
-
-  return { ok: true, data: updated };
+    if (msg === "QUOTE_CONVERTED") {
+      return {
+        ok: false,
+        error: "Las cotizaciones convertidas en nota de entrega son de solo lectura.",
+        status: 409,
+      };
+    }
+    throw err;
+  }
 }

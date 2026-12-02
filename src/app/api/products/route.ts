@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isPrismaUniqueConflict, uniqueConflictResponse } from "@/src/lib/api/http";
 import { prisma } from "@/src/lib/prisma";
 import { requireApiPermission } from "@/src/lib/auth/current-user";
-import { recordAudit } from "@/src/lib/audit/logger";
 import { listProductsPaginated } from "@/src/lib/catalog/queries";
 import { validateProductInput } from "@/src/lib/catalog/validation";
 
@@ -81,8 +81,9 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const created = await prisma.$transaction(async (tx) => {
-    const product = await tx.product.create({
+  let created;
+  try {
+    created = await prisma.product.create({
       data: {
         categoryId,
         description: validated.data.description,
@@ -104,18 +105,15 @@ export async function POST(request: NextRequest) {
         updatedAt: true,
       },
     });
-
-    await recordAudit({
-      tx,
-      actor: auth.user,
-      action: "PRODUCT_CREATED",
-      entity: "Product",
-      entityId: product.id,
-      detail: `Creó el producto "${product.description}" en ${category.name}.`,
-    });
-
-    return product;
-  });
+  } catch (err) {
+    if (isPrismaUniqueConflict(err)) {
+      return uniqueConflictResponse(
+        `Ya existe un producto equivalente en ${category.name}.`,
+        "description"
+      );
+    }
+    throw err;
+  }
 
   return NextResponse.json(
     {

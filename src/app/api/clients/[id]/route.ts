@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isPrismaUniqueConflict, uniqueConflictResponse } from "@/src/lib/api/http";
 import { prisma } from "@/src/lib/prisma";
 import { requireApiPermission } from "@/src/lib/auth/current-user";
-import { recordAudit } from "@/src/lib/audit/logger";
 import { getClientById } from "@/src/lib/clients/queries";
 import { validateClientInput } from "@/src/lib/clients/validation";
 
@@ -86,8 +86,9 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     );
   }
 
-  const updated = await prisma.$transaction(async (tx) => {
-    const client = await tx.client.update({
+  let updated;
+  try {
+    updated = await prisma.client.update({
       where: { id },
       data: {
         name: validated.data.name,
@@ -107,23 +108,15 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         updatedAt: true,
       },
     });
-
-    await recordAudit({
-      actor: { id: auth.user.id, name: auth.user.name },
-      action: "CLIENT_UPDATED",
-      entity: "Client",
-      entityId: client.id,
-      detail: `Cliente editado: ${client.name} (${client.rif})`,
-      metadata: {
-        previousRif: existing.rif,
-        rif: client.rif,
-        phone: client.phone,
-      },
-      tx,
-    });
-
-    return client;
-  });
+  } catch (err) {
+    if (isPrismaUniqueConflict(err)) {
+      return uniqueConflictResponse(
+        `Ya existe otro cliente con el RIF ${validated.data.rif}.`,
+        "rif"
+      );
+    }
+    throw err;
+  }
 
   return NextResponse.json({
     client: {

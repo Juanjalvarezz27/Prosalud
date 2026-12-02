@@ -15,17 +15,22 @@ import {
   Wallet,
 } from "lucide-react";
 import {
+  Badge,
   Button,
   Card,
   Skeleton,
 } from "@/src/components/ui";
+import { getDeliveryNoteStatusMeta } from "@/src/components/delivery-notes/delivery-note-detail-view";
 import { formatPhoneDisplay } from "@/src/lib/clients/normalize";
 import type { ClientDetailItem } from "@/src/lib/clients/queries";
-import { formatDateVe } from "@/src/lib/dates";
+import { formatDateTimeVe, formatDateVe } from "@/src/lib/dates";
+import { formatNumberVe } from "@/src/lib/format";
+import type { ClientAccountSummary } from "@/src/lib/payments/queries";
 import { ClientFormModal } from "./client-form-modal";
 
 export interface ClientDetailViewProps {
   client: ClientDetailItem;
+  accountSummary?: ClientAccountSummary;
   canManage: boolean;
   inModal?: boolean;
   onEditFromModal?: (client: ClientDetailItem) => void;
@@ -62,6 +67,7 @@ export function ClientDetailSkeleton() {
 // Ficha del cliente con datos generales y secciones preparadas para crédito e historial (4.5)
 export function ClientDetailView({
   client,
+  accountSummary,
   canManage,
   inModal = false,
   onEditFromModal,
@@ -184,7 +190,15 @@ export function ClientDetailView({
                   Estado de cuenta y crédito
                 </span>
                 <span className="block text-xs text-[var(--ps-text-secondary)]">
-                  Próximamente (Fase 7)
+                  {accountSummary
+                    ? accountSummary.totalPendingRef > 0
+                      ? `Saldo pendiente: $${formatNumberVe(accountSummary.totalPendingRef)} ref.${
+                          accountSummary.overduePendingRef > 0
+                            ? ` · $${formatNumberVe(accountSummary.overduePendingRef)} vencido`
+                            : ""
+                        }`
+                      : "Sin saldo pendiente"
+                    : "Consulta de saldo y pagos"}
                 </span>
               </span>
             </span>
@@ -198,17 +212,64 @@ export function ClientDetailView({
           {accountOpen ? (
             <div
               id="client-account"
-              className="space-y-3 border-t border-[var(--ps-border)] p-4 sm:p-5"
+              className="space-y-4 border-t border-[var(--ps-border)] p-4 sm:p-5"
             >
-              <p className="text-sm text-slate-600 max-w-prose">
-                Aquí se mostrará el saldo pendiente en dólares referenciales,
-                las notas a crédito vigentes y las facturas vencidas de este
-                cliente.
-              </p>
-              <div className="ps-inset rounded-2xl p-4 flex items-center justify-between text-sm">
-                <span className="text-slate-600">Saldo pendiente ref.</span>
-                <span className="font-bold text-slate-900 tabular-nums">$ 0,00</span>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 tabular-nums">
+                <div className="ps-inset rounded-2xl p-3.5">
+                  <span className="block text-xs text-slate-500">Total adeudado ($ ref.)</span>
+                  <span className="mt-0.5 block text-lg font-bold text-slate-900">
+                    ${formatNumberVe(accountSummary?.totalPendingRef ?? 0)}
+                  </span>
+                </div>
+                <div className="ps-inset rounded-2xl p-3.5">
+                  <span className="block text-xs text-slate-500">Monto vencido ($ ref.)</span>
+                  <span className="mt-0.5 block text-lg font-bold text-[var(--ps-danger-text)]">
+                    ${formatNumberVe(accountSummary?.overduePendingRef ?? 0)}
+                  </span>
+                </div>
+                <div className="ps-inset rounded-2xl p-3.5">
+                  <span className="block text-xs text-slate-500">Notas abiertas / pagadas</span>
+                  <span className="mt-0.5 block text-sm font-semibold text-slate-900">
+                    {(accountSummary?.pendingCount ?? 0) + (accountSummary?.overdueCount ?? 0)} abiertas ·{" "}
+                    {accountSummary?.paidCount ?? 0} pagadas
+                  </span>
+                </div>
               </div>
+
+              {accountSummary && accountSummary.payments.length > 0 ? (
+                <div className="space-y-2">
+                  <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Últimos abonos y pagos
+                  </h4>
+                  <div className="space-y-2">
+                    {accountSummary.payments.slice(0, 10).map((pay) => (
+                      <div
+                        key={pay.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--ps-border)] bg-[var(--ps-surface-subtle)] px-3 py-2 text-xs"
+                      >
+                        <div>
+                          <Link
+                            href={`/notas/${pay.deliveryNoteId}`}
+                            className="font-semibold text-[var(--ps-teal-700)] hover:underline"
+                          >
+                            Nota N° {pay.noteNumber}
+                          </Link>{" "}
+                          <span className="text-slate-500">
+                            · {formatDateTimeVe(pay.paidAt)} · {pay.creatorName}
+                          </span>
+                        </div>
+                        <span className="font-bold tabular-nums text-[var(--ps-green-800)]">
+                          -${formatNumberVe(pay.totalRefCanceled)} ref.
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <p className="text-xs text-slate-500">
+                  No hay pagos registrados para este cliente todavía.
+                </p>
+              )}
             </div>
           ) : null}
         </section>
@@ -230,7 +291,9 @@ export function ClientDetailView({
                   Historial de compras y cotizaciones
                 </span>
                 <span className="block text-xs text-[var(--ps-text-secondary)]">
-                  Próximamente (Fases 5–6)
+                  {accountSummary
+                    ? `${accountSummary.notes.length} notas de entrega · ${accountSummary.quotes.length} cotizaciones`
+                    : "Documentos asociados al cliente"}
                 </span>
               </span>
             </span>
@@ -244,16 +307,89 @@ export function ClientDetailView({
           {historyOpen ? (
             <div
               id="client-history"
-              className="space-y-3 border-t border-[var(--ps-border)] p-4 sm:p-5"
+              className="space-y-4 border-t border-[var(--ps-border)] p-4 sm:p-5"
             >
-              <p className="text-sm text-slate-600 max-w-prose">
-                Aquí se listarán las cotizaciones vigentes y las notas de
-                entrega emitidas para este cliente, con acceso directo a su
-                detalle y PDF.
-              </p>
-              <div className="ps-inset rounded-2xl p-4 text-sm text-slate-500">
-                Sin documentos registrados en esta etapa.
-              </div>
+              {accountSummary && accountSummary.notes.length > 0 ? (
+                <div className="space-y-2">
+                  <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Notas de entrega
+                  </h4>
+                  <div className="space-y-2">
+                    {accountSummary.notes.map((note) => {
+                      const meta = getDeliveryNoteStatusMeta(note.status);
+                      return (
+                        <Link
+                          key={note.id}
+                          href={`/notas/${note.id}`}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--ps-border)] bg-[var(--ps-surface-subtle)] px-3 py-2.5 text-xs transition hover:border-[var(--ps-teal-border)]"
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-slate-900 tabular-nums">
+                              Nota N° {note.noteNumber}
+                            </span>
+                            <Badge variant={meta.variant}>{meta.label}</Badge>
+                            <span className="text-slate-500 tabular-nums">
+                              · {formatDateVe(note.issuedAt)} (vence {formatDateVe(note.dueDate)})
+                            </span>
+                          </div>
+                          <div className="tabular-nums text-right">
+                            <span className="font-bold text-slate-900">
+                              ${formatNumberVe(note.totalRef)} ref.
+                            </span>
+                            {note.pendingRefBalance > 0 && note.status !== "VOIDED" ? (
+                              <span className="ml-2 text-[var(--ps-warn-text)] font-semibold">
+                                (Saldo: ${formatNumberVe(note.pendingRefBalance)})
+                              </span>
+                            ) : null}
+                          </div>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
+
+              {accountSummary && accountSummary.quotes.length > 0 ? (
+                <div className="space-y-2">
+                  <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Cotizaciones vigentes
+                  </h4>
+                  <div className="space-y-2">
+                    {accountSummary.quotes.map((q) => (
+                      <Link
+                        key={q.id}
+                        href={`/cotizaciones/${q.id}`}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--ps-border)] bg-[var(--ps-surface-subtle)] px-3 py-2 text-xs transition hover:border-[var(--ps-teal-border)]"
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-slate-900 tabular-nums">
+                            {q.quoteNumber}
+                          </span>
+                          {q.isConverted ? (
+                            <Badge variant="info">
+                              Nota N° {q.convertedToNoteNumber ?? "—"}
+                            </Badge>
+                          ) : null}
+                          <span className="text-slate-500 tabular-nums">
+                            · {formatDateVe(q.createdAt)}
+                          </span>
+                        </div>
+                        <span className="font-bold tabular-nums text-slate-900">
+                          ${formatNumberVe(q.totalRef)} ref.
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
+              {(!accountSummary ||
+                (accountSummary.notes.length === 0 &&
+                  accountSummary.quotes.length === 0)) ? (
+                <div className="ps-inset rounded-2xl p-4 text-sm text-slate-500">
+                  Este cliente aún no tiene notas de entrega ni cotizaciones registradas.
+                </div>
+              ) : null}
             </div>
           ) : null}
         </section>

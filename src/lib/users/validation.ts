@@ -73,11 +73,11 @@ export function validatePasswordInput(
   fieldName = "password"
 ): { ok: true; password: string } | ValidationFailure {
   const password = typeof rawPassword === "string" ? rawPassword : "";
-  if (password.length < MIN_PASSWORD_LENGTH) {
+  if (password.length < 8 || password.length > 128) {
     return {
       ok: false,
       field: fieldName,
-      error: `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`,
+      error: "La contraseña debe tener entre 8 y 128 caracteres.",
     };
   }
   return { ok: true, password };

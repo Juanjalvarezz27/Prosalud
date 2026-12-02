@@ -132,7 +132,6 @@ export function ProductDetailModal({
               product: {
                 ...prev.product,
                 isActive: nextActive,
-                canDelete: false,
               },
             }
           : prev
@@ -258,7 +257,7 @@ export function ProductDetailModal({
         }}
         onConfirm={() => void handleToggleStatus()}
         title={`¿Desactivar ${data?.product.description ?? "producto"}?`}
-        description="El producto dejará de aparecer como activo en el catálogo, pero conservará su historial."
+        description="El producto dejará de aparecer como activo en el catálogo."
         confirmLabel="Desactivar"
         loading={toggling}
         confirmationPhrase="DESACTIVAR"
@@ -273,7 +272,7 @@ export function ProductDetailModal({
         title="Eliminar producto"
         description={
           data
-            ? `¿Eliminar "${data.product.description}"? Solo se pueden eliminar productos sin historial asociado. Esta acción no se puede deshacer.`
+            ? `¿Eliminar "${data.product.description}"? Solo se pueden eliminar productos que no estén en cotizaciones o notas de entrega. Esta acción no se puede deshacer.`
             : ""
         }
         confirmLabel="Eliminar"

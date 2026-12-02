@@ -1,4 +1,3 @@
-import { formatUsd } from "../format.ts";
 import { parseCents } from "../money.ts";
 
 export interface PriceChangeComparison {
@@ -22,12 +21,7 @@ function normalizeDecimalOrNull(value: string | null | undefined): string | null
   return `${cents < 0n ? "-" : ""}${intPart}.${fracPart}`;
 }
 
-function formatPriceForAudit(value: string | null): string {
-  if (!value) return "Sin precio";
-  return formatUsd(parseCents(value));
-}
-
-// Compara precios anteriores y nuevos al centavo para auditar solo cambios reales (R14 / 3.5 / 3.9)
+// Compara precios anteriores y nuevos al centavo para detectar cambios reales (3.5 / 3.9)
 export function compareProductPrices(params: {
   previousDivisas: string | null;
   nextDivisas: string | null;
@@ -51,23 +45,4 @@ export function compareProductPrices(params: {
     previousReferencial,
     nextReferencial,
   };
-}
-
-// Genera detalle legible en español para el registro de auditoría de cambio de precio
-export function buildPriceAuditDetail(
-  description: string,
-  diff: PriceChangeComparison
-): string {
-  const parts: string[] = [];
-  if (diff.divisasChanged) {
-    parts.push(
-      `Divisas ${formatPriceForAudit(diff.previousDivisas)} → ${formatPriceForAudit(diff.nextDivisas)}`
-    );
-  }
-  if (diff.referencialChanged) {
-    parts.push(
-      `Referencial ${formatPriceForAudit(diff.previousReferencial)} → ${formatPriceForAudit(diff.nextReferencial)}`
-    );
-  }
-  return `Actualizó precio de "${description}": ${parts.join(" | ")}.`;
 }

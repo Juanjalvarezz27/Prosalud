@@ -88,10 +88,10 @@ export function validateManualBcvInput(
   }
 
   const num = Number(normalized);
-  if (!Number.isFinite(num) || num <= 0) {
+  if (!Number.isFinite(num) || num <= 0 || num >= 10_000_000_000) {
     return {
       ok: false,
-      error: "La tasa BCV debe ser mayor que cero.",
+      error: "La tasa BCV debe ser mayor que cero y menor a 10.000.000.000.",
       field: "value",
     };
   }

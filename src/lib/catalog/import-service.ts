@@ -1,8 +1,6 @@
 import { prisma } from "@/src/lib/prisma";
-import type { Prisma } from "@/src/generated/prisma/client";
-import { recordAudit, type AuditActor } from "@/src/lib/audit/logger";
-import { buildPriceAuditDetail } from "./price-diff";
-import { readProductsExcelBuffer } from "./excel-reader";
+import { Prisma } from "@/src/generated/prisma/client";
+import { readProductsExcelBuffer, type RawExcelProductRow } from "./excel-reader";
 import {
   paginateImportPlanRows,
   planProductImport,
@@ -11,14 +9,33 @@ import {
   type ImportPreviewFilter,
 } from "./import-planner";
 import { buildImportReport, type ImportApplyReport } from "./import-report";
+import { normalizeCatalogKey } from "./normalize";
 
 export type { ImportApplyReport, ImportPreviewFilter };
 export { buildImportReport, paginateImportPlanRows };
 
+function extractCandidateDescriptions(rawRows: RawExcelProductRow[]): string[] {
+  const seen = new Set<string>();
+  for (const row of rawRows) {
+    const desc = row.rawDescription == null ? "" : String(row.rawDescription);
+    const normalized = normalizeCatalogKey(desc);
+    if (normalized) seen.add(normalized);
+  }
+  return Array.from(seen);
+}
+
 export async function loadExistingProductsSnapshot(
-  tx: Prisma.TransactionClient | typeof prisma = prisma
+  tx: Prisma.TransactionClient | typeof prisma = prisma,
+  normalizedDescriptions?: string[]
 ): Promise<ExistingProductSnapshot[]> {
+  if (normalizedDescriptions && normalizedDescriptions.length === 0) {
+    return [];
+  }
+
   const rows = await tx.product.findMany({
+    where: normalizedDescriptions
+      ? { normalizedDescription: { in: normalizedDescriptions } }
+      : undefined,
     select: {
       id: true,
       description: true,
@@ -63,7 +80,8 @@ export async function previewProductsImportFromBuffer(
     return parsed;
   }
 
-  const existing = await loadExistingProductsSnapshot();
+  const candidateDescriptions = extractCandidateDescriptions(parsed.data.rows);
+  const existing = await loadExistingProductsSnapshot(prisma, candidateDescriptions);
   const plan = planProductImport(parsed.data.rows, existing);
 
   return {
@@ -73,11 +91,10 @@ export async function previewProductsImportFromBuffer(
   };
 }
 
-// Aplica la importación de productos en transacción atómica por lotes con auditoría (3.8 / 3.9)
+// Aplica la importación de productos en transacción atómica por lotes (3.8 / 3.9)
 export async function applyProductsImportFromBuffer(params: {
   buffer: Buffer;
   fileName: string;
-  actor: AuditActor;
 }): Promise<
   | { ok: true; report: ImportApplyReport }
   | { ok: false; error: string; status: number }
@@ -87,18 +104,27 @@ export async function applyProductsImportFromBuffer(params: {
     return parsed;
   }
 
+  const candidateDescriptions = extractCandidateDescriptions(parsed.data.rows);
+
   const result = await prisma.$transaction(
     async (tx) => {
-      const existing = await loadExistingProductsSnapshot(tx);
+      const existing = await loadExistingProductsSnapshot(tx, candidateDescriptions);
       const plan = planProductImport(parsed.data.rows, existing);
 
       const createRows = plan.rows.filter((r) => r.action === "CREATE");
       const updateRows = plan.rows.filter((r) => r.action === "UPDATE");
 
-      // 1. Crear categorías faltantes en lote
-      const existingCats = await tx.category.findMany({
-        select: { id: true, normalizedName: true },
-      });
+      // 1. Consultar y crear solo las categorías involucradas en altas nuevas
+      const neededCatNames = Array.from(
+        new Set(createRows.map((r) => r.normalizedCategoryName))
+      );
+      const existingCats =
+        neededCatNames.length > 0
+          ? await tx.category.findMany({
+              where: { normalizedName: { in: neededCatNames } },
+              select: { id: true, normalizedName: true },
+            })
+          : [];
       const catIdByKey = new Map(
         existingCats.map((c) => [c.normalizedName, c.id])
       );
@@ -149,48 +175,27 @@ export async function applyProductsImportFromBuffer(params: {
         });
       }
 
-      // 3. Actualizar solo productos con cambio de precio y auditar en lote (R14 / 3.9)
-      const auditEntries: Prisma.AuditLogCreateManyInput[] = [];
-      const CHUNK_SIZE = 25;
+      // 3. Actualizar solo productos con cambio de precio mediante lote SQL parametrizado
+      const BATCH_SIZE = 400;
 
-      for (let i = 0; i < updateRows.length; i += CHUNK_SIZE) {
-        const chunk = updateRows.slice(i, i + CHUNK_SIZE);
-        await Promise.all(
-          chunk.map((row) =>
-            tx.product.update({
-              where: { id: row.existingProductId! },
-              data: {
-                priceDivisas: row.priceDivisas,
-                priceReferencial: row.priceReferencial,
-                priceStatus: row.priceStatus,
-              },
-            })
+      for (let i = 0; i < updateRows.length; i += BATCH_SIZE) {
+        const batch = updateRows.slice(i, i + BATCH_SIZE);
+        const valuesSql = Prisma.join(
+          batch.map(
+            (row) =>
+              Prisma.sql`(${row.existingProductId!}, ${row.priceDivisas}, ${row.priceReferencial}, ${row.priceStatus})`
           )
         );
-      }
-
-      for (const row of updateRows) {
-        if (!row.priceDiff) continue;
-        auditEntries.push({
-          action: "PRODUCT_PRICE_UPDATED",
-          entity: "Product",
-          entityId: row.existingProductId,
-          detail: buildPriceAuditDetail(row.description, row.priceDiff),
-          metadata: {
-            source: "EXCEL_IMPORT",
-            fileName: params.fileName,
-            previousDivisas: row.priceDiff.previousDivisas,
-            nextDivisas: row.priceDiff.nextDivisas,
-            previousReferencial: row.priceDiff.previousReferencial,
-            nextReferencial: row.priceDiff.nextReferencial,
-          },
-          actorId: params.actor.id,
-          actorName: params.actor.name,
-        });
-      }
-
-      if (auditEntries.length > 0) {
-        await tx.auditLog.createMany({ data: auditEntries });
+        await tx.$executeRaw`
+          UPDATE "Product" AS p
+          SET
+            "priceDivisas" = v.pd::numeric(14, 2),
+            "priceReferencial" = v.pr::numeric(14, 2),
+            "priceStatus" = v.ps::"ProductPriceStatus",
+            "updatedAt" = NOW()
+          FROM (VALUES ${valuesSql}) AS v(id, pd, pr, ps)
+          WHERE p."id" = v.id
+        `;
       }
 
       const report = buildImportReport({
@@ -198,23 +203,6 @@ export async function applyProductsImportFromBuffer(params: {
         sheetName: parsed.data.sheetName,
         plan,
         categoriesCreated: missingCats.size,
-      });
-
-      await recordAudit({
-        tx,
-        actor: params.actor,
-        action: "PRODUCT_IMPORT_APPLIED",
-        entity: "ProductImport",
-        detail: `Importó "${params.fileName}": ${report.created} creados, ${report.updated} actualizados, ${report.omitted} omitidos, ${report.errors} errores.`,
-        metadata: {
-          fileName: report.fileName,
-          created: report.created,
-          updated: report.updated,
-          unchanged: report.unchanged,
-          duplicates: report.duplicates,
-          errors: report.errors,
-          categoriesCreated: report.categoriesCreated,
-        },
       });
 
       return report;

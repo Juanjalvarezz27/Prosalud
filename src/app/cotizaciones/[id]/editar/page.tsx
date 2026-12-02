@@ -70,7 +70,7 @@ async function AuthorizedEditQuote({ params }: EditarCotizacionPageProps) {
       >
         <EmptyState
           title="Cotización en solo lectura"
-          description={`Ya fue convertida en Nota N° ${prefill.sourceQuote.convertedToNoteNumber ?? "—"} y no puede editarse (R3).`}
+          description={`Ya fue convertida en Nota N° ${prefill.sourceQuote.convertedToNoteNumber ?? "—"} y no puede editarse.`}
           action={
             <Link href={`/cotizaciones/${id}`}>
               <Button variant="primary">Ver detalle</Button>

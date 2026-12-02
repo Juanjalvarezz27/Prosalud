@@ -138,22 +138,13 @@ export function ProductsList({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <span className="flex h-12 min-w-12 items-center justify-center rounded-2xl bg-[var(--ps-teal-soft)] px-3 text-lg font-bold tabular-nums text-[var(--ps-teal-700)]">
-            {formatNumberVe(initialData.pagination.total, 0)}
-          </span>
-          <div>
-            <p className="text-sm font-semibold text-[var(--ps-text)]">
-              {initialData.pagination.total === 1
-                ? "producto encontrado"
-                : "productos encontrados"}
-            </p>
-          </div>
-        </div>
-
-        <div className="w-full sm:max-w-sm">
+      <section
+        aria-label="Filtros del catálogo de productos"
+        className="rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-3 shadow-xs sm:p-4"
+      >
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1.35fr)_minmax(0,0.9fr)_minmax(0,0.85fr)]">
           <Input
+            label="Buscar producto"
             aria-label="Buscar productos por descripción o categoría"
             placeholder="Descripción o categoría…"
             surface="white"
@@ -161,47 +152,48 @@ export function ProductsList({
             onChange={(event) => setQuery(event.target.value)}
             leftIcon={<Search className="h-4 w-4" />}
           />
+          <Select
+            label="Categoría"
+            value={initialData.filters.categoryId}
+            onChange={(event) => applyFilter({ categoryId: event.target.value || null })}
+            options={categoryOptions}
+            searchable
+          />
+          <Select
+            label="Precio"
+            value={initialData.filters.priceStatus}
+            onChange={(event) => applyFilter({ priceStatus: event.target.value || null })}
+            options={PRICE_STATUS_OPTIONS}
+          />
+          <Select
+            label="Estado"
+            value={initialData.filters.status}
+            onChange={(event) =>
+              applyFilter({
+                status:
+                  event.target.value === "active" ? null : event.target.value,
+              })
+            }
+            options={STATUS_OPTIONS}
+          />
         </div>
-      </div>
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        <Select
-          label="Categoría"
-          value={initialData.filters.categoryId}
-          onChange={(event) => applyFilter({ categoryId: event.target.value || null })}
-          options={categoryOptions}
-          searchable
-        />
-        <Select
-          label="Precio"
-          value={initialData.filters.priceStatus}
-          onChange={(event) => applyFilter({ priceStatus: event.target.value || null })}
-          options={PRICE_STATUS_OPTIONS}
-        />
-        <Select
-          label="Estado"
-          value={initialData.filters.status}
-          onChange={(event) =>
-            applyFilter({
-              status:
-                event.target.value === "active" ? null : event.target.value,
-            })
-          }
-          options={STATUS_OPTIONS}
-        />
-      </div>
-
-      {hasFilters ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ps-text-secondary)]">
-          <span>
-            Filtros aplicados · {formatNumberVe(initialData.pagination.total, 0)}{" "}
-            resultado{initialData.pagination.total === 1 ? "" : "s"}
-          </span>
-          <Button variant="ghost" size="sm" onClick={handleResetFilters}>
-            Limpiar filtros
-          </Button>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            {hasFilters ? (
+              <Button variant="ghost" size="sm" onClick={handleResetFilters}>
+                Limpiar filtros
+              </Button>
+            ) : null}
+          </div>
+          <p className="text-xs text-[var(--ps-text-secondary)]">
+            {formatNumberVe(initialData.pagination.total, 0)}{" "}
+            {initialData.pagination.total === 1
+              ? "producto encontrado"
+              : "productos encontrados"}
+          </p>
         </div>
-      ) : null}
+      </section>
 
       {isPending ? (
         <ProductCardsSkeleton />

@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
   const applied = await applyClientsImportFromBuffer({
     buffer,
     fileName: file.name,
-    actor: auth.user,
+    createdById: auth.user.id,
   });
 
   if (!applied.ok) {

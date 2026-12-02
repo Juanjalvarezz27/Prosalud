@@ -1,7 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { hasPermission } from "../src/lib/auth/permissions.ts";
-import { getAuditActionLabel, getAuditActionVariant } from "../src/lib/audit/labels.ts";
 import { validateCategoryInput } from "../src/lib/catalog/validation.ts";
 
 describe("3.4 Gestión de categorías (admin)", () => {
@@ -22,14 +21,5 @@ describe("3.4 Gestión de categorías (admin)", () => {
     }
 
     assert.equal(validateCategoryInput({ name: "X" }).ok, false);
-  });
-
-  it("traduce las acciones de auditoría de categorías al español", () => {
-    assert.equal(getAuditActionLabel("CATEGORY_CREATED"), "Categoría creada");
-    assert.equal(getAuditActionLabel("CATEGORY_UPDATED"), "Categoría editada");
-    assert.equal(getAuditActionLabel("CATEGORY_DEACTIVATED"), "Categoría desactivada");
-    assert.equal(getAuditActionLabel("CATEGORY_REACTIVATED"), "Categoría reactivada");
-    assert.equal(getAuditActionVariant("CATEGORY_DEACTIVATED"), "danger");
-    assert.equal(getAuditActionVariant("CATEGORY_CREATED"), "success");
   });
 });

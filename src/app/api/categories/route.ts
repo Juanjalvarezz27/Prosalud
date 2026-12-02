@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isPrismaUniqueConflict, uniqueConflictResponse } from "@/src/lib/api/http";
 import { prisma } from "@/src/lib/prisma";
 import { requireApiPermission } from "@/src/lib/auth/current-user";
-import { recordAudit } from "@/src/lib/audit/logger";
 import { listCategoriesWithCounts } from "@/src/lib/catalog/queries";
 import { validateCategoryInput } from "@/src/lib/catalog/validation";
 
@@ -50,8 +50,9 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const created = await prisma.$transaction(async (tx) => {
-    const category = await tx.category.create({
+  let created;
+  try {
+    created = await prisma.category.create({
       data: {
         name: validated.data.name,
         normalizedName: validated.data.normalizedName,
@@ -65,18 +66,12 @@ export async function POST(request: NextRequest) {
         updatedAt: true,
       },
     });
-
-    await recordAudit({
-      tx,
-      actor: auth.user,
-      action: "CATEGORY_CREATED",
-      entity: "Category",
-      entityId: category.id,
-      detail: `Creó la categoría "${category.name}".`,
-    });
-
-    return category;
-  });
+  } catch (err) {
+    if (isPrismaUniqueConflict(err)) {
+      return uniqueConflictResponse("Ya existe una categoría equivalente.", "name");
+    }
+    throw err;
+  }
 
   return NextResponse.json(
     {

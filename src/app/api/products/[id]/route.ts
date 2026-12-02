@@ -1,16 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isPrismaUniqueConflict, uniqueConflictResponse } from "@/src/lib/api/http";
 import { prisma } from "@/src/lib/prisma";
 import { requireApiPermission } from "@/src/lib/auth/current-user";
-import { recordAudit } from "@/src/lib/audit/logger";
-import {
-  buildPriceAuditDetail,
-  compareProductPrices,
-} from "@/src/lib/catalog/price-diff";
+import { hasProductDocuments } from "@/src/lib/catalog/deletion";
 import { computeProductPriceSummary } from "@/src/lib/catalog/pricing";
 import { getProductDetailById } from "@/src/lib/catalog/queries";
 import { validateProductInput } from "@/src/lib/catalog/validation";
 import { getBcvIndicatorData } from "@/src/lib/bcv/queries";
-import { hasProductHistory } from "@/src/lib/catalog/deletion";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -64,31 +60,26 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
   const result = await prisma.$transaction(async (tx) => {
     const product = await tx.product.findUnique({
       where: { id },
-      select: { id: true, description: true },
+      select: {
+        id: true,
+        _count: {
+          select: {
+            quoteItems: true,
+            deliveryNoteItems: true,
+          },
+        },
+      },
     });
 
     if (!product) {
       return { status: "not_found" as const };
     }
 
-    const auditEntries = await tx.auditLog.findMany({
-      where: { entity: "Product", entityId: id },
-      select: { action: true },
-    });
-
-    if (hasProductHistory(auditEntries.map((entry) => entry.action))) {
-      return { status: "has_history" as const };
+    if (hasProductDocuments(product._count)) {
+      return { status: "in_use" as const };
     }
 
     await tx.product.delete({ where: { id } });
-    await recordAudit({
-      tx,
-      actor: auth.user,
-      action: "PRODUCT_DELETED",
-      entity: "Product",
-      entityId: id,
-      detail: `Eliminó el producto "${product.description}".`,
-    });
 
     return { status: "deleted" as const };
   });
@@ -100,9 +91,12 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
     );
   }
 
-  if (result.status === "has_history") {
+  if (result.status === "in_use") {
     return NextResponse.json(
-      { error: "No se puede eliminar un producto con historial registrado." },
+      {
+        error:
+          "No se puede eliminar un producto incluido en cotizaciones o notas de entrega.",
+      },
       { status: 409 }
     );
   }
@@ -110,7 +104,7 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
   return NextResponse.json({ success: true });
 }
 
-// Edición o activación/desactivación de producto con auditoría de precios (solo ADMIN, 3.5 / R14)
+// Edición o activación/desactivación de producto (solo ADMIN, 3.5)
 export async function PATCH(request: NextRequest, context: RouteContext) {
   const auth = await requireApiPermission("products:manage");
   if (auth.errorResponse) {
@@ -126,8 +120,6 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       category: { select: { name: true } },
       description: true,
       normalizedDescription: true,
-      priceDivisas: true,
-      priceReferencial: true,
       isActive: true,
     },
   });
@@ -156,33 +148,20 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     }
 
     const nextActive = body.isActive;
-    const updated = await prisma.$transaction(async (tx) => {
-      const product = await tx.product.update({
-        where: { id },
-        data: { isActive: nextActive },
-        select: {
-          id: true,
-          description: true,
-          categoryId: true,
-          category: { select: { name: true } },
-          priceDivisas: true,
-          priceReferencial: true,
-          priceStatus: true,
-          isActive: true,
-          updatedAt: true,
-        },
-      });
-
-      await recordAudit({
-        tx,
-        actor: auth.user,
-        action: nextActive ? "PRODUCT_REACTIVATED" : "PRODUCT_DEACTIVATED",
-        entity: "Product",
-        entityId: product.id,
-        detail: `${nextActive ? "Reactivó" : "Desactivó"} el producto "${product.description}".`,
-      });
-
-      return product;
+    const updated = await prisma.product.update({
+      where: { id },
+      data: { isActive: nextActive },
+      select: {
+        id: true,
+        description: true,
+        categoryId: true,
+        category: { select: { name: true } },
+        priceDivisas: true,
+        priceReferencial: true,
+        priceStatus: true,
+        isActive: true,
+        updatedAt: true,
+      },
     });
 
     return NextResponse.json({
@@ -256,21 +235,9 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     }
   }
 
-  const priceDiff = compareProductPrices({
-    previousDivisas: target.priceDivisas ? target.priceDivisas.toFixed(2) : null,
-    nextDivisas: validated.data.priceDivisas,
-    previousReferencial: target.priceReferencial
-      ? target.priceReferencial.toFixed(2)
-      : null,
-    nextReferencial: validated.data.priceReferencial,
-  });
-
-  const infoChanged =
-    categoryId !== target.categoryId ||
-    validated.data.description !== target.description;
-
-  const updated = await prisma.$transaction(async (tx) => {
-    const product = await tx.product.update({
+  let updated;
+  try {
+    updated = await prisma.product.update({
       where: { id },
       data: {
         categoryId,
@@ -292,37 +259,15 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         updatedAt: true,
       },
     });
-
-    if (priceDiff.anyChanged) {
-      await recordAudit({
-        tx,
-        actor: auth.user,
-        action: "PRODUCT_PRICE_UPDATED",
-        entity: "Product",
-        entityId: product.id,
-        detail: buildPriceAuditDetail(product.description, priceDiff),
-        metadata: {
-          previousDivisas: priceDiff.previousDivisas,
-          nextDivisas: priceDiff.nextDivisas,
-          previousReferencial: priceDiff.previousReferencial,
-          nextReferencial: priceDiff.nextReferencial,
-        },
-      });
+  } catch (err) {
+    if (isPrismaUniqueConflict(err)) {
+      return uniqueConflictResponse(
+        `Ya existe otro producto equivalente en ${category.name}.`,
+        "description"
+      );
     }
-
-    if (infoChanged) {
-      await recordAudit({
-        tx,
-        actor: auth.user,
-        action: "PRODUCT_UPDATED",
-        entity: "Product",
-        entityId: product.id,
-        detail: `Editó el producto "${product.description}" (${category.name}).`,
-      });
-    }
-
-    return product;
-  });
+    throw err;
+  }
 
   return NextResponse.json({
     product: {

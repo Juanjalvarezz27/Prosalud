@@ -67,10 +67,16 @@ async function AuthenticatedHome() {
           </CardHeader>
           <div className="mt-4 flex flex-wrap gap-2">
             <Link
-              href={isAdmin ? "/tasas?manual=1" : "/tasas"}
+              href="/cotizaciones/nueva"
               className="ps-pressable inline-flex min-h-9 items-center justify-center rounded-full border border-[var(--ps-border)] bg-white px-3.5 text-xs font-semibold text-[var(--ps-text)] shadow-xs hover:bg-[var(--ps-surface-subtle)]"
             >
-              {isAdmin ? "Gestionar tasa BCV" : "Ver detalle de tasa"}
+              Nueva cotización
+            </Link>
+            <Link
+              href="/cobranza"
+              className="ps-pressable inline-flex min-h-9 items-center justify-center rounded-full border border-[var(--ps-border)] bg-white px-3.5 text-xs font-semibold text-[var(--ps-text)] shadow-xs hover:bg-[var(--ps-surface-subtle)]"
+            >
+              Ir a cobranza
             </Link>
           </div>
         </Card>

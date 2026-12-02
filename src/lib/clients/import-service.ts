@@ -1,7 +1,6 @@
 import { prisma } from "@/src/lib/prisma";
-import { recordAudit, type AuditActor } from "@/src/lib/audit/logger";
 import { buildPaginatedResult, type PaginatedResult } from "@/src/lib/pagination";
-import { readClientsExcelBuffer } from "./excel-reader";
+import { readClientsExcelBuffer, type RawExcelClientRow } from "./excel-reader";
 import {
   planClientsImport,
   type ClientImportPlan,
@@ -9,6 +8,7 @@ import {
   type ClientImportRowAction,
   type PlannedClientImportRow,
 } from "./import-planner";
+import { validateClientInput } from "./validation";
 
 export interface ClientImportPreviewResult {
   fileName: string;
@@ -33,8 +33,29 @@ export type ClientImportApplyResponse =
   | { ok: true; report: ClientImportApplyReport }
   | { ok: false; error: string; status: number };
 
-async function loadExistingClientsByRif() {
+function extractCandidateRifs(rawRows: RawExcelClientRow[]): string[] {
+  const seen = new Set<string>();
+  for (const row of rawRows) {
+    const validated = validateClientInput({
+      name: row.rawName == null ? "" : String(row.rawName).trim(),
+      rif: row.rawRif == null ? "" : String(row.rawRif).trim(),
+      address: null,
+      phone: null,
+    });
+    if (validated.ok) {
+      seen.add(validated.data.normalizedRif);
+    }
+  }
+  return Array.from(seen);
+}
+
+async function loadExistingClientsByRif(candidateRifs: string[]) {
+  if (candidateRifs.length === 0) {
+    return new Map<string, { name: string; rif: string }>();
+  }
+
   const rows = await prisma.client.findMany({
+    where: { normalizedRif: { in: candidateRifs } },
     select: {
       normalizedRif: true,
       name: true,
@@ -58,7 +79,8 @@ export async function previewClientsImportFromBuffer(
     return parsed;
   }
 
-  const existingMap = await loadExistingClientsByRif();
+  const candidateRifs = extractCandidateRifs(parsed.data.rows);
+  const existingMap = await loadExistingClientsByRif(candidateRifs);
   const plan = planClientsImport(parsed.data.rows, existingMap);
 
   return {
@@ -104,11 +126,11 @@ export function paginateClientImportRows(
   });
 }
 
-// Aplica la importación de clientes válidos en transacción atómica y registra auditoría (4.6)
+// Aplica la importación de clientes válidos en lote (4.6)
 export async function applyClientsImportFromBuffer(params: {
   buffer: Buffer;
   fileName?: string;
-  actor: AuditActor;
+  createdById: string;
 }): Promise<ClientImportApplyResponse> {
   const preview = await previewClientsImportFromBuffer(
     params.buffer,
@@ -133,35 +155,20 @@ export async function applyClientsImportFromBuffer(params: {
     };
   }
 
-  await prisma.$transaction(async (tx) => {
-    await tx.client.createMany({
-      data: toCreate.map((row) => ({
-        name: row.name,
-        rif: row.rif,
-        normalizedRif: row.normalizedRif,
-        address: row.address,
-        phone: row.phone,
-        isActive: true,
-        createdById: params.actor.id,
-      })),
-      skipDuplicates: true,
-    });
-
-    await recordAudit({
-      actor: params.actor,
-      action: "CLIENT_IMPORT_APPLIED",
-      entity: "Client",
-      detail: `Importación de clientes (${fileName}): ${toCreate.length} creados, ${plan.summary.duplicate} duplicados, ${plan.summary.error} errores.`,
-      metadata: {
-        fileName,
-        sheetName,
-        createdCount: toCreate.length,
-        duplicatesSkipped: plan.summary.duplicate,
-        errorsSkipped: plan.summary.error,
-      },
-      tx,
-    });
+  const created = await prisma.client.createMany({
+    data: toCreate.map((row) => ({
+      name: row.name,
+      rif: row.rif,
+      normalizedRif: row.normalizedRif,
+      address: row.address,
+      phone: row.phone,
+      isActive: true,
+      createdById: params.createdById,
+    })),
+    skipDuplicates: true,
   });
+
+  const concurrentDuplicates = Math.max(0, toCreate.length - created.count);
 
   return {
     ok: true,
@@ -169,8 +176,8 @@ export async function applyClientsImportFromBuffer(params: {
       fileName,
       sheetName,
       summary: plan.summary,
-      createdCount: toCreate.length,
-      duplicatesSkipped: plan.summary.duplicate,
+      createdCount: created.count,
+      duplicatesSkipped: plan.summary.duplicate + concurrentDuplicates,
       errorsSkipped: plan.summary.error,
     },
   };

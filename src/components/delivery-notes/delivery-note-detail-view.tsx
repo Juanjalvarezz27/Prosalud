@@ -2,26 +2,36 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Ban,
-  Calendar,
-  FileText,
   MapPin,
   Phone,
-  User,
   Wallet,
 } from "lucide-react";
 import { AppShell } from "@/src/components/layout/app-shell";
 import { Badge, Button, Skeleton, type BadgeVariant } from "@/src/components/ui";
+import type { PaymentMethodType } from "@/src/generated/prisma/client";
 import type { BcvIndicatorData } from "@/src/lib/bcv/labels";
 import { formatPhoneDisplay } from "@/src/lib/clients/normalize";
-import { formatDateTimeVe, formatDateVe } from "@/src/lib/dates";
+import {
+  formatDateTimeVe,
+  formatDateVe,
+  getCaracasDayStartUtc,
+} from "@/src/lib/dates";
 import { formatNumberVe } from "@/src/lib/format";
 import type {
   DeliveryNoteDetail,
   DeliveryNoteEffectiveStatus,
 } from "@/src/lib/delivery-notes/queries";
+import { RegisterPaymentModal } from "./register-payment-modal";
+
+const PAYMENT_METHOD_LABEL: Record<PaymentMethodType, string> = {
+  CASH_USD: "Efectivo $",
+  TRANSFER_BS: "Transferencia Bs.",
+  MOBILE_PAYMENT_BS: "Pago Móvil Bs.",
+};
 
 export function getDeliveryNoteStatusMeta(status: DeliveryNoteEffectiveStatus): {
   label: string;
@@ -60,20 +70,24 @@ export function DeliveryNoteDetailSkeleton() {
 
 export interface DeliveryNoteDetailViewProps {
   note: DeliveryNoteDetail;
+  canCreatePayment?: boolean;
   embedded?: boolean;
   bcvIndicator?: BcvIndicatorData;
   userName?: string;
   userRole?: "admin" | "trabajador";
 }
 
-// Vista de detalle inmutable de nota de entrega con origen, saldo y espacio para pagos (6.5)
+// Vista de detalle inmutable de nota de entrega con origen, saldo e historial de pagos (6.5 / 7.8)
 export function DeliveryNoteDetailView({
   note,
+  canCreatePayment = false,
   embedded = false,
   bcvIndicator,
   userName,
   userRole = "admin",
 }: DeliveryNoteDetailViewProps) {
+  const router = useRouter();
+  const [payOpen, setPayOpen] = React.useState(false);
   const statusMeta = getDeliveryNoteStatusMeta(note.status);
 
   const content = (
@@ -95,25 +109,7 @@ export function DeliveryNoteDetailView({
         </div>
       ) : null}
 
-      {/* Vínculo con cotización de origen (6.3 / R4) */}
-      {note.quoteNumber ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--ps-radius-lg)] border border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)] p-3.5 text-[var(--ps-teal-800)]">
-          <div className="flex items-center gap-2 text-xs">
-            <FileText className="h-4 w-4 shrink-0" />
-            <span>
-              Generada desde la cotización{" "}
-              <strong className="tabular-nums">{note.quoteNumber}</strong>
-            </span>
-          </div>
-          {note.quoteId ? (
-            <Link href={`/cotizaciones/${note.quoteId}`}>
-              <Button size="sm" variant="secondary">
-                Ver cotización
-              </Button>
-            </Link>
-          ) : null}
-        </div>
-      ) : null}
+      {/* Vínculo removido a petición del usuario: en Nota de Entrega no se enlaza de vuelta a la cotización */}
 
       {/* Cliente y estado */}
       <section className="ps-layer-1 rounded-[var(--ps-radius-lg)] p-4 sm:p-5">
@@ -151,13 +147,6 @@ export function DeliveryNoteDetailView({
             <span className="text-[11px] font-medium tabular-nums text-[var(--ps-text-secondary)]">
               Vence el {formatDateVe(note.dueDate)}
             </span>
-            <span className="flex items-center gap-1.5 text-xs text-[var(--ps-text-secondary)]">
-              <User className="h-3.5 w-3.5 text-[var(--ps-teal-700)]" />
-              {note.creatorName}
-              <span>·</span>
-              <Calendar className="h-3.5 w-3.5 text-[var(--ps-teal-700)]" />
-              {formatDateVe(note.issuedAt)}
-            </span>
           </div>
         </div>
       </section>
@@ -169,7 +158,7 @@ export function DeliveryNoteDetailView({
             Productos ({note.items.length})
           </h3>
           <span className="text-xs text-[var(--ps-text-secondary)]">
-            Valores congelados al emitir
+            Precios congelados al emitir
           </span>
         </div>
 
@@ -183,11 +172,20 @@ export function DeliveryNoteDetailView({
                 <p className="text-sm font-semibold text-[var(--ps-text)]">
                   {item.description}
                 </p>
-                <p className="mt-0.5 text-xs tabular-nums text-[var(--ps-text-secondary)]">
-                  Cant: <strong className="text-[var(--ps-text)]">{item.quantity}</strong>{" "}
-                  · Unit. Divisas ${formatNumberVe(item.priceDivisas)} · Unit. Ref. $
-                  {formatNumberVe(item.priceReferencial)}
-                </p>
+                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums">
+                  <span className="rounded-full border border-[var(--ps-border)] bg-white px-2 py-0.5 text-[11px] font-medium text-[var(--ps-text-secondary)]">
+                    {item.quantity} {item.quantity === 1 ? "unidad" : "unidades"}
+                  </span>
+                  <span className="text-[11px] text-[var(--ps-text-secondary)]">
+                    Unitario
+                  </span>
+                  <span className="font-medium text-[var(--ps-green-800)]">
+                    ${formatNumberVe(item.priceDivisas)} divisas
+                  </span>
+                  <span className="font-medium text-[var(--ps-teal-700)]">
+                    ${formatNumberVe(item.priceReferencial)} ref.
+                  </span>
+                </div>
                 {item.discountLineRef > 0 ? (
                   <div className="mt-1">
                     <Badge variant="warning">
@@ -197,16 +195,25 @@ export function DeliveryNoteDetailView({
                 ) : null}
               </div>
 
-              <div className="text-left sm:text-right text-xs tabular-nums space-y-0.5">
-                <p className="font-bold text-[var(--ps-green-800)]">
-                  Divisas: ${formatNumberVe(item.totalDivisas)}
-                </p>
-                <p className="font-bold text-[var(--ps-teal-700)]">
-                  Ref: ${formatNumberVe(item.totalRef)}
-                </p>
-                <p className="text-[11px] font-medium text-[var(--ps-text-secondary)]">
-                  Saldo ref.: ${formatNumberVe(item.pendingRefBalance)}
-                </p>
+              <div className="w-full tabular-nums sm:w-auto sm:min-w-64">
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="rounded-[var(--ps-radius-sm)] border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)]/70 px-3 py-2 text-center">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ps-green-800)]">
+                      Divisas
+                    </p>
+                    <p className="mt-0.5 text-sm font-bold text-[var(--ps-green-800)]">
+                      ${formatNumberVe(item.totalDivisas)}
+                    </p>
+                  </div>
+                  <div className="rounded-[var(--ps-radius-sm)] border border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)]/70 px-3 py-2 text-center">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ps-teal-700)]">
+                      Referencial
+                    </p>
+                    <p className="mt-0.5 text-sm font-bold text-[var(--ps-teal-700)]">
+                      ${formatNumberVe(item.totalRef)}
+                    </p>
+                  </div>
+                </div>
               </div>
             </div>
           ))}
@@ -214,44 +221,47 @@ export function DeliveryNoteDetailView({
       </section>
 
       {/* Totales dobles congelados, tasa BCV y saldo pendiente */}
-      <section className="ps-layer-2 rounded-[var(--ps-radius-xl)] border border-[var(--ps-border)] p-4 sm:p-5">
+      <section className="ps-layer-2 rounded-[var(--ps-radius-xl)] border border-[var(--ps-border)] p-4 sm:p-5 space-y-3">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
           <div>
-            <p className="text-xs text-[var(--ps-text-secondary)]">
+            <p className="text-center text-xs text-[var(--ps-text-secondary)]">
               Total Divisas ($)
             </p>
-            <p className="mt-0.5 text-xl font-bold tabular-nums text-[var(--ps-green-800)]">
+            <p className="mt-0.5 text-center text-2xl font-bold tabular-nums text-[var(--ps-green-800)]">
               ${formatNumberVe(note.totalDivisas)}
             </p>
           </div>
 
           <div>
-            <p className="text-xs text-[var(--ps-text-secondary)]">
+            <p className="text-center text-xs text-[var(--ps-text-secondary)]">
               Total Bs (${formatNumberVe(note.totalRef)} ref.)
             </p>
-            <p className="mt-0.5 text-xl font-bold tabular-nums text-[var(--ps-teal-700)]">
+            <p className="mt-0.5 text-center text-2xl font-bold tabular-nums text-[var(--ps-teal-700)]">
               {formatNumberVe(note.totalBs)} Bs.
             </p>
           </div>
 
           <div>
-            <p className="text-xs text-[var(--ps-text-secondary)]">
+            <p className="text-center text-xs text-[var(--ps-text-secondary)]">
               Saldo pendiente ($ ref.)
             </p>
-            <p className="mt-0.5 text-xl font-bold tabular-nums text-[var(--ps-text)]">
+            <p className="mt-0.5 text-center text-2xl font-bold tabular-nums text-[var(--ps-text)]">
               ${formatNumberVe(note.pendingRefBalance)}
             </p>
           </div>
 
           <div>
-            <p className="text-xs text-[var(--ps-text-secondary)]">
-              Tasa BCV emisión ({note.bcvRateDate})
+            <p className="flex flex-wrap items-baseline justify-center gap-x-1.5 text-center text-xs font-medium text-[var(--ps-text-secondary)]">
+              <span>Tasa BCV emisión</span>
+              <span className="text-[11px] font-normal tabular-nums">
+                · {formatDateVe(getCaracasDayStartUtc(note.bcvRateDate))}
+              </span>
             </p>
-            <p className="mt-0.5 text-base font-semibold tabular-nums text-[var(--ps-text)]">
-              {formatNumberVe(note.bcvRate, 4)} Bs/$
+            <p className="mt-0.5 text-center text-2xl font-bold tabular-nums text-[var(--ps-text)]">
+              {formatNumberVe(note.bcvRate, 2)} Bs/$
             </p>
             {note.discountTotalRef > 0 ? (
-              <p className="mt-1 text-xs font-medium text-[var(--ps-warn-text)]">
+              <p className="mt-1 text-center text-xs font-medium text-[var(--ps-warn-text)]">
                 Descuento global: -${formatNumberVe(note.discountTotalRef)} ref.
               </p>
             ) : null}
@@ -270,19 +280,69 @@ export function DeliveryNoteDetailView({
         </section>
       ) : null}
 
-      {/* Espacio reservado para registro e historial de pagos (Fase 7) */}
-      <section className="rounded-[var(--ps-radius-lg)] border border-dashed border-[var(--ps-border)] bg-[var(--ps-surface-subtle)] p-4">
-        <div className="flex items-center gap-2.5 text-xs text-[var(--ps-text-secondary)]">
-          <Wallet className="h-4 w-4 shrink-0 text-[var(--ps-teal-700)]" />
-          <span>
-            El registro de abonos por línea, métodos combinados e historial de pagos se habilitará en la Fase 7.
-          </span>
+      {/* Historial de pagos registrados (7.8) */}
+      <section className="ps-layer-1 rounded-[var(--ps-radius-lg)] p-4 sm:p-5 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="flex items-center gap-2 text-base font-semibold text-[var(--ps-text)]">
+            <Wallet className="h-4 w-4 text-[var(--ps-teal-700)]" />
+            <span>Pagos y abonos ({note.payments.length})</span>
+          </h3>
+          {note.pendingRefBalance > 0 && note.status !== "VOIDED" ? (
+            <span className="text-xs font-medium tabular-nums text-[var(--ps-text-secondary)]">
+              Por cobrar: ${formatNumberVe(note.pendingRefBalance)} ref.
+            </span>
+          ) : null}
         </div>
+
+        {note.payments.length === 0 ? (
+          <p className="rounded-[var(--ps-radius-md)] bg-[var(--ps-surface-subtle)] px-3.5 py-3 text-xs text-[var(--ps-text-secondary)]">
+            Aún no se han registrado pagos o abonos para esta nota de entrega.
+          </p>
+        ) : (
+          <div className="space-y-2.5">
+            {note.payments.map((payment) => (
+              <div
+                key={payment.id}
+                className="rounded-[var(--ps-radius-md)] border border-[var(--ps-border)] bg-[var(--ps-surface-subtle)] p-3 space-y-2"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs text-[var(--ps-text-secondary)]">
+                    <span className="font-semibold text-[var(--ps-text)]">
+                      {formatDateTimeVe(payment.paidAt)}
+                    </span>{" "}
+                    · Por {payment.creatorName} · Tasa {formatNumberVe(payment.bcvRate, 4)} Bs/$
+                  </div>
+                  <Badge variant="success">
+                    -${formatNumberVe(payment.totalRefCanceled)} ref.
+                  </Badge>
+                </div>
+
+                <div className="flex flex-wrap gap-2 text-xs tabular-nums">
+                  {payment.methods.map((m) => (
+                    <span
+                      key={m.id}
+                      className="rounded-md border border-[var(--ps-border)] bg-white px-2.5 py-1 text-[var(--ps-text)]"
+                    >
+                      <strong>{PAYMENT_METHOD_LABEL[m.method]}:</strong>{" "}
+                      {m.method === "CASH_USD"
+                        ? `$${formatNumberVe(m.amount)}`
+                        : `${formatNumberVe(m.amount)} Bs.`}
+                      {m.reference ? ` · Ref: ${m.reference}` : ""}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );
 
   if (embedded) return content;
+
+  const canPayNow =
+    canCreatePayment && note.status !== "VOIDED" && note.pendingRefBalance > 0;
 
   return (
     <AppShell
@@ -292,15 +352,37 @@ export function DeliveryNoteDetailView({
       userName={userName}
       userRole={userRole}
       headerActions={
-        <Link href="/notas">
-          <Button size="sm" variant="secondary" className="gap-1.5">
-            <ArrowLeft className="h-4 w-4" />
-            <span>Volver al listado</span>
-          </Button>
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/notas">
+            <Button size="sm" variant="secondary" className="gap-1.5">
+              <ArrowLeft className="h-4 w-4" />
+              <span>Volver al listado</span>
+            </Button>
+          </Link>
+          {canPayNow ? (
+            <Button
+              size="sm"
+              variant="primary"
+              className="gap-1.5"
+              onClick={() => setPayOpen(true)}
+            >
+              <Wallet className="h-4 w-4" />
+              <span>Registrar pago</span>
+            </Button>
+          ) : null}
+        </div>
       }
     >
       {content}
+      {canPayNow ? (
+        <RegisterPaymentModal
+          note={note}
+          open={payOpen}
+          bcvIndicator={bcvIndicator}
+          onClose={() => setPayOpen(false)}
+          onPaid={() => router.refresh()}
+        />
+      ) : null}
     </AppShell>
   );
 }

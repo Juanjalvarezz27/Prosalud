@@ -1,23 +1,40 @@
 import { NextResponse } from "next/server";
+import { readJsonObject } from "@/src/lib/api/http";
 import { prisma } from "@/src/lib/prisma";
-import { MIN_PASSWORD_LENGTH, verifyPassword } from "@/src/lib/auth/password";
+import {
+  clearLoginFailures,
+  checkLoginRateLimit,
+  extractClientIp,
+  recordLoginFailure,
+} from "@/src/lib/auth/login-rate-limit";
+import {
+  MAX_PASSWORD_LENGTH,
+  MIN_PASSWORD_LENGTH,
+  verifyPassword,
+} from "@/src/lib/auth/password";
 import { setSessionCookie } from "@/src/lib/auth/cookies";
 import { sanitizeNextPath, signSessionToken } from "@/src/lib/auth/session";
 import { isValidEmail } from "@/src/lib/users/validation";
 
+// Hash dummy válido de 64 bytes hex para igualar tiempos de scrypt cuando el correo no existe
+const DUMMY_SCRYPT_HASH =
+  "00000000000000000000000000000000:" + "00".repeat(64);
+
 export async function POST(request: Request) {
   try {
-    const body = (await request.json().catch(() => null)) as {
-      email?: unknown;
-      password?: unknown;
-      next?: unknown;
-    } | null;
+    const body = await readJsonObject(request);
+    if (!body) {
+      return NextResponse.json(
+        { error: "Cuerpo de solicitud inválido." },
+        { status: 400 }
+      );
+    }
 
     const email =
-      typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
-    const password = typeof body?.password === "string" ? body.password : "";
+      typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    const password = typeof body.password === "string" ? body.password : "";
     const nextPath = sanitizeNextPath(
-      typeof body?.next === "string" ? body.next : null
+      typeof body.next === "string" ? body.next : null
     );
 
     if (!isValidEmail(email)) {
@@ -30,13 +47,31 @@ export async function POST(request: Request) {
       );
     }
 
-    if (password.length < MIN_PASSWORD_LENGTH) {
+    if (
+      password.length < MIN_PASSWORD_LENGTH ||
+      password.length > MAX_PASSWORD_LENGTH
+    ) {
       return NextResponse.json(
         {
-          error: `Contraseña inválida. Debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`,
+          error: `Contraseña inválida. Debe tener entre ${MIN_PASSWORD_LENGTH} y ${MAX_PASSWORD_LENGTH} caracteres.`,
           field: "password",
         },
         { status: 400 }
+      );
+    }
+
+    const clientIp = extractClientIp(request);
+    const limit = checkLoginRateLimit(clientIp, email);
+    if (!limit.allowed) {
+      return NextResponse.json(
+        {
+          error:
+            "Demasiados intentos fallidos. Espera unos minutos antes de volver a intentar.",
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(limit.retryAfterSeconds) },
+        }
       );
     }
 
@@ -53,7 +88,13 @@ export async function POST(request: Request) {
       },
     });
 
-    if (!user || !verifyPassword(password, user.passwordHash)) {
+    const passwordValid = verifyPassword(
+      password,
+      user?.passwordHash ?? DUMMY_SCRYPT_HASH
+    );
+
+    if (!user || !passwordValid) {
+      recordLoginFailure(clientIp, email);
       return NextResponse.json(
         { error: "Credenciales inválidas. Verifica tu correo y contraseña." },
         { status: 401 }
@@ -68,6 +109,8 @@ export async function POST(request: Request) {
         { status: 403 }
       );
     }
+
+    clearLoginFailures(clientIp, email);
 
     const token = signSessionToken({
       userId: user.id,

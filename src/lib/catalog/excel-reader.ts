@@ -122,7 +122,7 @@ export function validateExcelFileMeta(file: {
   if (file.size > MAX_EXCEL_FILE_BYTES) {
     return {
       ok: false,
-      error: "El archivo supera el límite máximo de 5 MB permitido (R18).",
+      error: "El archivo supera el límite máximo de 5 MB permitido.",
       status: 413,
     };
   }
@@ -203,7 +203,7 @@ export async function readProductsExcelBuffer(
     if (rows.length > MAX_EXCEL_ROWS) {
       return {
         ok: false,
-        error: `El archivo supera el límite máximo de ${MAX_EXCEL_ROWS} filas permitido (R18).`,
+        error: `El archivo supera el límite máximo de ${MAX_EXCEL_ROWS} filas permitido.`,
         status: 400,
       };
     }

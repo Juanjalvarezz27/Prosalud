@@ -196,7 +196,7 @@ export function calculateQuoteTotals(
     !firstError
   ) {
     firstError =
-      "El total de la cotización debe ser mayor que 0,00, salvo cuando un descuento válido cubre la totalidad del subtotal (R18).";
+      "El total de la cotización debe ser mayor que 0,00, salvo cuando un descuento válido cubre la totalidad del subtotal.";
   }
 
   let rateScaled: ScaledRate | null = null;
