@@ -10,3 +10,4 @@ export * from "./skeleton";
 export * from "./toaster";
 export * from "./pagination";
 export * from "./icon-action-button";
+export * from "./dual-balance";

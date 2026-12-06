@@ -9,6 +9,7 @@ import {
   calculatePaymentAllocation,
   type PayableNoteLine,
 } from "../src/lib/payments/calculator.ts";
+import { sumPendingDivisasNumber } from "../src/lib/delivery-notes/balances.ts";
 
 function buildR15Lines(): PayableNoteLine[] {
   return [
@@ -189,5 +190,15 @@ describe("7.1 Motor de cálculo de pagos R5, R6, R7, R15 y R16", () => {
       },
     });
     assert.equal(overBs.ok, false);
+  });
+
+  it("suma el saldo pendiente en divisas línea por línea con su factor propio (5.6)", () => {
+    // Tras R15 Caso C: L1 = 0, L2 = $10,00 ref (sobre 35/28 = factor 0.80 -> $8,00), L3 = $25,00 ref (sobre 25/20 -> $20,00)
+    const pendingDivisas = sumPendingDivisasNumber([
+      { totalRef: "40.00", totalDivisas: "30.00", pendingRefBalance: "0.00" },
+      { totalRef: "35.00", totalDivisas: "28.00", pendingRefBalance: "10.00" },
+      { totalRef: "25.00", totalDivisas: "20.00", pendingRefBalance: "25.00" },
+    ]);
+    assert.equal(pendingDivisas, 28);
   });
 });

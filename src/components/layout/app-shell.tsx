@@ -83,61 +83,116 @@ export function AppShell({
   const router = useRouter();
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [loggingOut, setLoggingOut] = React.useState(false);
-  const [clientIndicator, setClientIndicator] =
-    React.useState<BcvIndicatorData | null>(null);
+  const ssrBcvKey = `${bcvIndicator?.hasRate ?? ""}|${bcvIndicator?.value ?? ""}|${bcvIndicator?.effectiveDate ?? ""}|${bcvIndicator?.isOutdated ?? ""}`;
+  const [clientOverride, setClientOverride] = React.useState<{
+    ssrKey: string;
+    indicator: BcvIndicatorData;
+  } | null>(null);
   const [retryingBcv, setRetryingBcv] = React.useState(false);
   const [manualBcvOpen, setManualBcvOpen] = React.useState(false);
   const [manualBcvValue, setManualBcvValue] = React.useState("");
   const [savingManualBcv, setSavingManualBcv] = React.useState(false);
   const [confirmVariationMessage, setConfirmVariationMessage] = React.useState<string | null>(null);
-  const autoBcvSyncRef = React.useRef(false);
+  const lastAutoSyncCheckRef = React.useRef<number>(0);
   const mainRef = React.useRef<HTMLElement | null>(null);
 
-  const indicator = clientIndicator ?? bcvIndicator ?? null;
+  const indicator =
+    clientOverride && clientOverride.ssrKey === ssrBcvKey
+      ? clientOverride.indicator
+      : (bcvIndicator ?? clientOverride?.indicator ?? null);
 
+  const setClientIndicator = React.useCallback(
+    (next: BcvIndicatorData) => {
+      setClientOverride({ ssrKey: ssrBcvKey, indicator: next });
+    },
+    [ssrBcvKey]
+  );
+
+  const indicatorRef = React.useRef(indicator);
   React.useEffect(() => {
-    if (!indicator || (!indicator.isOutdated && indicator.hasRate)) return;
-    if (autoBcvSyncRef.current) return;
-    autoBcvSyncRef.current = true;
+    indicatorRef.current = indicator;
+  }, [indicator]);
 
-    let cancelled = false;
-    fetch("/api/bcv/active", { method: "POST" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { indicator?: BcvIndicatorData } | null) => {
-        if (!cancelled && data?.indicator) {
-          setClientIndicator(data.indicator);
-          if (!data.indicator.isOutdated && data.indicator.hasRate) {
-            router.refresh();
-          }
+  const indicatorNeedsSync = !indicator || !indicator.hasRate || indicator.isOutdated;
+
+  // Refresco automático de tasa BCV al montar (si falta o está desactualizada), al volver a la app o cada 15 min
+  React.useEffect(() => {
+    const controller = new AbortController();
+    const MIN_CLIENT_CHECK_INTERVAL_MS = 2 * 60 * 1000;
+    const PERIODIC_CHECK_MS = 15 * 60 * 1000;
+
+    async function syncBcvAutomatically(forceImmediate = false) {
+      if (controller.signal.aborted) return;
+      const now = Date.now();
+      if (!forceImmediate && now - lastAutoSyncCheckRef.current < MIN_CLIENT_CHECK_INTERVAL_MS) {
+        return;
+      }
+
+      try {
+        const res = await fetch("/api/bcv/active", {
+          method: "GET",
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (!res.ok || controller.signal.aborted) return;
+
+        lastAutoSyncCheckRef.current = Date.now();
+        const data = (await res.json().catch(() => null)) as {
+          indicator?: BcvIndicatorData;
+        } | null;
+
+        if (!data?.indicator || controller.signal.aborted) return;
+
+        const next = data.indicator;
+        const prev = indicatorRef.current;
+        setClientIndicator(next);
+
+        const changed =
+          !prev ||
+          next.value !== prev.value ||
+          next.effectiveDate !== prev.effectiveDate ||
+          next.isOutdated !== prev.isOutdated ||
+          next.hasRate !== prev.hasRate;
+
+        if (changed) {
+          router.refresh();
         }
-      })
-      .catch(() => undefined);
+      } catch {
+        // Falla silenciosa en segundo plano: se sigue operando con la última tasa válida
+      }
+    }
+
+    if (indicatorNeedsSync) {
+      void syncBcvAutomatically(true);
+    }
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === "visible") {
+        void syncBcvAutomatically(false);
+      }
+    };
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void syncBcvAutomatically(false);
+      }
+    }, PERIODIC_CHECK_MS);
+
+    window.addEventListener("focus", handleVisibilityOrFocus);
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
 
     return () => {
-      cancelled = true;
+      controller.abort();
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", handleVisibilityOrFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
     };
-  }, [indicator, router]);
+  }, [indicatorNeedsSync, router, setClientIndicator]);
 
   // El scroll vive dentro de <main>, así que cada cambio de ruta debe volver arriba
   React.useEffect(() => {
     mainRef.current?.scrollTo({ top: 0 });
   }, [pathname]);
-
-  React.useEffect(() => {
-    if (bcvIndicator) return;
-    let cancelled = false;
-    fetch("/api/bcv/active")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { indicator?: BcvIndicatorData } | null) => {
-        if (!cancelled && data?.indicator) {
-          setClientIndicator(data.indicator);
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [bcvIndicator]);
 
   async function handleRetryBcv() {
     if (retryingBcv) return;

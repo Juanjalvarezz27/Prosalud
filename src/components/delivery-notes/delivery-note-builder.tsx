@@ -9,10 +9,17 @@ import {
 } from "@/src/components/quotes/order-lines-editor";
 import { QuoteClientSelector } from "@/src/components/quotes/quote-client-selector";
 import { Badge, Button } from "@/src/components/ui";
+import { computeDeliveryNoteLineAllocations } from "@/src/lib/delivery-notes/balances";
 import type { BcvIndicatorData } from "@/src/lib/bcv/labels";
 import type { ClientListItem } from "@/src/lib/clients/queries";
 import { formatBs, formatUsd } from "@/src/lib/format";
+import { parseRate } from "@/src/lib/money";
 import { notify } from "@/src/lib/notify";
+import {
+  evaluateInitialPayment,
+  InitialPaymentSection,
+  useInitialPaymentState,
+} from "./initial-payment-section";
 
 export interface DeliveryNoteBuilderProps {
   onCreated?: (noteId: string) => void;
@@ -37,12 +44,40 @@ export function DeliveryNoteBuilder({
     bcvRateValue: bcvIndicator.value ?? "",
     documentLabel: "la nota",
   });
+  const paymentState = useInitialPaymentState();
+
+  const rateScaled = React.useMemo(() => {
+    if (!bcvIndicator.hasRate || !bcvIndicator.value) return null;
+    try {
+      const r = parseRate(bcvIndicator.value);
+      return r > 0n ? r : null;
+    } catch {
+      return null;
+    }
+  }, [bcvIndicator]);
+
+  const paymentEvaluation = React.useMemo(() => {
+    const allocations = computeDeliveryNoteLineAllocations(draft.totals);
+    const lines = draft.lines.map((line, idx) => ({
+      description: line.description,
+      totalRefCents: allocations[idx]?.netRefCents ?? 0n,
+      totalDivisasCents: allocations[idx]?.netDivisasCents ?? 0n,
+    }));
+    return evaluateInitialPayment({
+      state: paymentState,
+      lines,
+      totalRefCents: draft.totals.totalRefCents,
+      totalDivisasCents: draft.totals.totalDivisasCents,
+      rateScaled,
+    });
+  }, [draft.lines, draft.totals, paymentState, rateScaled]);
 
   const canEmit =
     Boolean(selectedClient) &&
     draft.lines.length > 0 &&
     draft.totals.isValidTotal &&
     bcvIndicator.hasRate &&
+    paymentEvaluation.isValid &&
     !submitting;
 
   async function handleEmitNote() {
@@ -65,6 +100,10 @@ export function DeliveryNoteBuilder({
       notify.error("No hay tasa BCV registrada para calcular el total en Bs.");
       return;
     }
+    if (!paymentEvaluation.isValid) {
+      notify.error(paymentEvaluation.error ?? "Revisa los datos del pago inicial.");
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -85,6 +124,7 @@ export function DeliveryNoteBuilder({
               }
             : null,
           notes: notes.trim() || null,
+          initialPayment: paymentEvaluation.payload,
         }),
       });
 
@@ -186,6 +226,15 @@ export function DeliveryNoteBuilder({
         />
       </section>
 
+      {/* 4. Condición y pago al emitir (7.6) */}
+      <InitialPaymentSection
+        state={paymentState}
+        evaluation={paymentEvaluation}
+        totalDivisasCents={draft.totals.totalDivisasCents}
+        totalBsCents={draft.totals.totalBsCents}
+        disabled={submitting}
+      />
+
       {/* Pie sticky con totales dobles */}
       <aside className="sticky bottom-0 z-20 rounded-[var(--ps-radius-xl)] border border-[var(--ps-border)] bg-[#edf4f6]/95 p-4 shadow-lg backdrop-blur-xl">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -211,7 +260,10 @@ export function DeliveryNoteBuilder({
                 Tasa BCV · {bcvIndicator.formattedDate || "Sin fecha"}
               </p>
               <p className="text-xs font-semibold tabular-nums text-[var(--ps-text)]">
-                {bcvIndicator.hasRate ? bcvIndicator.formattedValue : "Pendiente"} · Plazo 10 días
+                {bcvIndicator.hasRate ? bcvIndicator.formattedValue : "Pendiente"} ·{" "}
+                {paymentEvaluation.resultingTerm === "CONTADO"
+                  ? "Contado"
+                  : "Crédito 10 días"}
               </p>
             </div>
           </div>

@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   CalendarDays,
@@ -12,11 +11,15 @@ import {
   UserCheck,
   Wallet,
 } from "lucide-react";
+import { ClientDetailModal } from "@/src/components/clients/client-detail-modal";
+import { ClientFormModal } from "@/src/components/clients/client-form-modal";
 import { AppShell } from "@/src/components/layout/app-shell";
 import { ClientCollectionModal } from "@/src/components/receivables/client-collection-modal";
 import {
   Badge,
   Button,
+  DualBalanceChoice,
+  DualBalanceKpi,
   EmptyState,
   Input,
   Pagination,
@@ -26,9 +29,9 @@ import {
 } from "@/src/components/ui";
 import { useUrlSearchFilters } from "@/src/hooks/use-url-filters";
 import type { BcvIndicatorData } from "@/src/lib/bcv/labels";
+import type { ClientDetailItem } from "@/src/lib/clients/queries";
 import { formatDateVe } from "@/src/lib/dates";
-import { formatBs, formatNumberVe } from "@/src/lib/format";
-import { convertRefCentsToBsCents, parseCents, parseRate } from "@/src/lib/money";
+import { formatNumberVe } from "@/src/lib/format";
 import type {
   ClientReceivablesResponse,
   ReceivableFilterBucket,
@@ -120,6 +123,9 @@ export function ReceivablesClient({
 }: ReceivablesClientProps) {
   const router = useRouter();
   const [selectedClientKey, setSelectedClientKey] = React.useState<string | null>(null);
+  const [detailClientId, setDetailClientId] = React.useState<string | null>(null);
+  const [returnToCollectionKey, setReturnToCollectionKey] = React.useState<string | null>(null);
+  const [editingClient, setEditingClient] = React.useState<ClientDetailItem | null>(null);
   const { query, setQuery, isPending, applyFilter } = useUrlSearchFilters(
     initialData.filters.q
   );
@@ -129,15 +135,7 @@ export function ReceivablesClient({
   const hasOverdue = summary.overdueCount > 0;
   const hasDueSoon = summary.dueSoonCount > 0;
 
-  const rateScaled = React.useMemo(() => {
-    if (!bcvIndicator?.hasRate || !bcvIndicator.value) return null;
-    try {
-      const r = parseRate(bcvIndicator.value);
-      return r > 0n ? r : null;
-    } catch {
-      return null;
-    }
-  }, [bcvIndicator]);
+  const activeRateValue = bcvIndicator?.hasRate ? bcvIndicator.value : null;
 
   const selectedGroup = React.useMemo(
     () => initialData.items.find((g) => g.key === selectedClientKey) ?? null,
@@ -154,15 +152,17 @@ export function ReceivablesClient({
     >
       <div className="space-y-5">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-4 shadow-xs">
+          <div className="flex flex-col justify-between rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-4 shadow-xs">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-medium text-[var(--ps-text-secondary)]">
-                  Total por cobrar ($ ref.)
+                  Total por cobrar
                 </p>
-                <p className="mt-2 text-2xl font-bold tabular-nums text-[var(--ps-teal-700)]">
-                  ${formatNumberVe(summary.totalReceivableRef)}
-                </p>
+                <DualBalanceKpi
+                  divisas={summary.totalReceivableDivisas}
+                  refAmount={summary.totalReceivableRef}
+                  bcvRate={activeRateValue}
+                />
               </div>
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)] text-[var(--ps-teal-800)]">
                 <Wallet className="h-5 w-5" aria-hidden="true" />
@@ -179,21 +179,18 @@ export function ReceivablesClient({
             </div>
           </div>
 
-          <div className="rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-4 shadow-xs">
+          <div className="flex flex-col justify-between rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-4 shadow-xs">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-medium text-[var(--ps-text-secondary)]">
-                  Saldo vencido ($ ref.)
+                  Saldo vencido
                 </p>
-                <p
-                  className={`mt-2 text-2xl font-bold tabular-nums ${
-                    hasOverdue
-                      ? "text-[var(--ps-danger-text)]"
-                      : "text-[var(--ps-green-800)]"
-                  }`}
-                >
-                  ${formatNumberVe(summary.totalOverdueRef)}
-                </p>
+                <DualBalanceKpi
+                  divisas={summary.totalOverdueDivisas}
+                  refAmount={summary.totalOverdueRef}
+                  bcvRate={activeRateValue}
+                  tone={hasOverdue ? "danger" : "default"}
+                />
               </div>
               <span
                 className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border ${
@@ -222,7 +219,7 @@ export function ReceivablesClient({
             </div>
           </div>
 
-          <div className="rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-4 shadow-xs">
+          <div className="flex flex-col justify-between rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-4 shadow-xs">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-medium text-[var(--ps-text-secondary)]">
@@ -334,14 +331,6 @@ export function ReceivablesClient({
               const isOverdue = group.minDaysRemaining < 0;
               const isDueSoon = !isOverdue && group.minDaysRemaining <= 3;
               const dueLabel = getDueLabel(group.minDaysRemaining);
-              const totalRefCents = parseCents(group.totalPendingRef.toFixed(2));
-              const totalBsCents = rateScaled
-                ? convertRefCentsToBsCents(totalRefCents, rateScaled)
-                : null;
-              const notesPreview = group.notes
-                .slice(0, 3)
-                .map((n) => `N° ${n.noteNumber}`)
-                .join(", ");
 
               return (
                 <article
@@ -365,12 +354,16 @@ export function ReceivablesClient({
                     </span>
                     <div className="flex min-h-[2.625rem] min-w-0 flex-1 items-center">
                       {group.clientId ? (
-                        <Link
-                          href={`/clientes/${group.clientId}`}
-                          className="block text-[15px] font-bold leading-snug text-[var(--ps-text)] transition-colors hover:text-[var(--ps-teal-700)] hover:underline"
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReturnToCollectionKey(null);
+                            setDetailClientId(group.clientId);
+                          }}
+                          className="block cursor-pointer text-left text-[15px] font-bold leading-snug text-[var(--ps-text)] transition-colors hover:text-[var(--ps-teal-700)] hover:underline"
                         >
                           {group.clientName}
-                        </Link>
+                        </button>
                       ) : (
                         <p className="text-[15px] font-bold leading-snug text-[var(--ps-text)]">
                           {group.clientName}
@@ -395,88 +388,36 @@ export function ReceivablesClient({
                     </Badge>
                   </div>
 
-                  <div className="mt-4 grid grid-cols-2 gap-2">
-                    <div className="rounded-[var(--ps-radius-md)] bg-[var(--ps-surface-subtle)] p-3">
-                      <p className="text-[11px] font-medium text-[var(--ps-text-secondary)]">
-                        Notas abiertas
-                      </p>
-                      <p className="mt-1.5 flex items-center gap-1.5 text-sm font-bold tabular-nums text-[var(--ps-text)]">
-                        <FileText
-                          className="h-3.5 w-3.5 shrink-0 text-[var(--ps-teal-700)]"
-                          aria-hidden="true"
-                        />
-                        {group.openNotesCount}{" "}
-                        {group.openNotesCount === 1 ? "nota" : "notas"}
-                      </p>
-                      <p className="mt-1 truncate text-[11px] text-[var(--ps-text-secondary)]">
-                        {notesPreview}
-                        {group.openNotesCount > 3 ? "…" : ""}
-                      </p>
-                    </div>
-
-                    <div
-                      className={`rounded-[var(--ps-radius-md)] border p-3 ${
+                  <div className="mt-3.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-[var(--ps-radius-md)] border border-[var(--ps-border)]/80 bg-[var(--ps-surface-subtle)]/65 px-3 py-2 text-xs">
+                    <span className="inline-flex items-center gap-1.5 font-semibold tabular-nums text-[var(--ps-text)]">
+                      <FileText
+                        className="h-3.5 w-3.5 shrink-0 text-[var(--ps-teal-700)]"
+                        aria-hidden="true"
+                      />
+                      {group.openNotesCount}{" "}
+                      {group.openNotesCount === 1 ? "nota abierta" : "notas abiertas"}
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1.5 font-medium tabular-nums ${
                         isOverdue
-                          ? "border-[var(--ps-danger-border)] bg-[var(--ps-danger-bg)]"
+                          ? "text-[var(--ps-danger-text)]"
                           : isDueSoon
-                            ? "border-[var(--ps-warn-border)] bg-[var(--ps-warn-bg)]"
-                            : "border-[var(--ps-border)] bg-white"
+                            ? "text-[var(--ps-warn-text)]"
+                            : "text-[var(--ps-text-secondary)]"
                       }`}
                     >
-                      <p className="text-[11px] font-medium text-[var(--ps-text-secondary)]">
-                        Próximo vencimiento
-                      </p>
-                      <p
-                        className={`mt-1.5 flex items-center gap-1.5 text-xs font-semibold tabular-nums ${
-                          isOverdue
-                            ? "text-[var(--ps-danger-text)]"
-                            : isDueSoon
-                              ? "text-[var(--ps-warn-text)]"
-                              : "text-[var(--ps-text)]"
-                        }`}
-                      >
-                        <CalendarDays className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        {formatDateVe(group.earliestDueDate)}
-                      </p>
-                      <p
-                        className={`mt-1 text-[11px] font-medium ${
-                          isOverdue
-                            ? "text-[var(--ps-danger-text)]"
-                            : isDueSoon
-                              ? "text-[var(--ps-warn-text)]"
-                              : "text-[var(--ps-text-secondary)]"
-                        }`}
-                      >
-                        {dueLabel}
-                      </p>
-                    </div>
+                      <CalendarDays className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      {formatDateVe(group.earliestDueDate)} · {dueLabel}
+                    </span>
                   </div>
 
-                  <div className="mt-auto space-y-3 pt-4">
-                    <div className="grid grid-cols-2 gap-2 tabular-nums">
-                      <div className="rounded-[var(--ps-radius-md)] border border-[var(--ps-green-border)]/70 bg-[var(--ps-green-soft)]/45 p-3">
-                        <p className="text-[11px] font-medium text-[var(--ps-green-800)]">
-                          En divisas ($)
-                        </p>
-                        <p className="mt-1 text-lg font-bold leading-tight text-[var(--ps-green-800)]">
-                          ${formatNumberVe(group.totalPendingDivisas)}
-                        </p>
-                      </div>
-
-                      <div className="rounded-[var(--ps-radius-md)] border border-[var(--ps-teal-border)]/70 bg-[var(--ps-teal-soft)]/45 p-3">
-                        <p className="text-[11px] font-medium text-[var(--ps-teal-800)]">
-                          Referencial · BCV
-                        </p>
-                        <p className="mt-1 text-base font-bold leading-tight text-[var(--ps-teal-800)]">
-                          {totalBsCents !== null
-                            ? formatBs(totalBsCents)
-                            : `$${formatNumberVe(group.totalPendingRef)} ref.`}
-                        </p>
-                        <p className="mt-0.5 text-[11px] font-medium text-[var(--ps-text-secondary)]">
-                          ${formatNumberVe(group.totalPendingRef)} ref.
-                        </p>
-                      </div>
-                    </div>
+                  <div className="mt-auto space-y-3 pt-3.5">
+                    <DualBalanceChoice
+                      compact
+                      divisas={group.totalPendingDivisas}
+                      refAmount={group.totalPendingRef}
+                      bcvRate={activeRateValue}
+                    />
 
                     <Button
                       type="button"
@@ -513,10 +454,50 @@ export function ReceivablesClient({
           group={selectedGroup}
           canCreatePayment={canCreatePayment}
           bcvIndicator={bcvIndicator}
+          onOpenClientDetail={(clientId) => {
+            setReturnToCollectionKey(selectedGroup.key);
+            setSelectedClientKey(null);
+            setDetailClientId(clientId);
+          }}
           onClose={() => setSelectedClientKey(null)}
           onPaid={() => router.refresh()}
         />
       ) : null}
+
+      <ClientDetailModal
+        clientId={detailClientId}
+        canManage={userRole === "admin"}
+        bcvRate={activeRateValue}
+        backLabel={returnToCollectionKey ? "Volver a cobrar" : undefined}
+        onBack={
+          returnToCollectionKey
+            ? () => {
+                const key = returnToCollectionKey;
+                setDetailClientId(null);
+                setReturnToCollectionKey(null);
+                setSelectedClientKey(key);
+              }
+            : undefined
+        }
+        onClose={() => {
+          setDetailClientId(null);
+          setReturnToCollectionKey(null);
+        }}
+        onEdit={(client) => {
+          setDetailClientId(null);
+          setEditingClient(client);
+        }}
+      />
+
+      <ClientFormModal
+        open={Boolean(editingClient)}
+        client={editingClient}
+        onClose={() => setEditingClient(null)}
+        onSaved={() => {
+          setEditingClient(null);
+          router.refresh();
+        }}
+      />
     </AppShell>
   );
 }

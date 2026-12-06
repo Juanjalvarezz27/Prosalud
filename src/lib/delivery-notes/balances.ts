@@ -1,4 +1,8 @@
-import type { Cents } from "../money.ts";
+import {
+  calculateCashUsdNeededForRemainingRef,
+  parseCents,
+  type Cents,
+} from "../money.ts";
 import type { CalculatedQuoteTotals } from "../quotes/totals.ts";
 
 export interface DeliveryNoteLineAllocation {
@@ -78,4 +82,30 @@ export function computeDeliveryNoteLineAllocations(
       pendingRefCents: netRefCents,
     };
   });
+}
+
+export interface PendingBalanceItemInput {
+  totalRef: string | number | { toString(): string };
+  totalDivisas: string | number | { toString(): string };
+  pendingRefBalance: string | number | { toString(): string };
+}
+
+// Suma exacta línea por línea del saldo equivalente en efectivo $ (sin factor promedio, 5.6 / R16)
+export function sumPendingDivisasCents(items: PendingBalanceItemInput[]): Cents {
+  return items.reduce((acc, item) => {
+    const pendingRefCents = parseCents(item.pendingRefBalance.toString());
+    if (pendingRefCents <= 0n) return acc;
+    return (
+      acc +
+      calculateCashUsdNeededForRemainingRef({
+        lineRemainingRefCents: pendingRefCents,
+        lineTotalRefCents: parseCents(item.totalRef.toString()),
+        lineTotalDivisasCents: parseCents(item.totalDivisas.toString()),
+      })
+    );
+  }, 0n);
+}
+
+export function sumPendingDivisasNumber(items: PendingBalanceItemInput[]): number {
+  return Number(sumPendingDivisasCents(items)) / 100;
 }

@@ -5,6 +5,7 @@ import { Calendar, Eye, FileText, Plus, Search, User } from "lucide-react";
 import {
   Badge,
   Button,
+  DualBalanceInline,
   EmptyState,
   IconActionButton,
   Input,
@@ -193,6 +194,7 @@ export function DeliveryNotesList({
             <DeliveryNoteCard
               key={note.id}
               note={note}
+              bcvRate={bcvIndicator?.hasRate ? bcvIndicator.value : null}
               onOpen={() => setSelectedNoteId(note.id)}
             />
           ))}
@@ -217,9 +219,11 @@ export function DeliveryNotesList({
 
 function DeliveryNoteCard({
   note,
+  bcvRate,
   onOpen,
 }: {
   note: DeliveryNoteListItem;
+  bcvRate?: string | null;
   onOpen: () => void;
 }) {
   const statusMeta = getDeliveryNoteStatusMeta(note.status);
@@ -239,7 +243,15 @@ function DeliveryNoteCard({
             <span className="rounded-md bg-[var(--ps-teal-soft)] px-2 py-1 text-sm font-bold tabular-nums text-[var(--ps-teal-700)]">
               Nota N° {note.noteNumber}
             </span>
-            <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
+            <div className="flex items-center gap-1.5">
+              <Badge
+                variant={note.paymentTerm === "CONTADO" ? "success" : "neutral"}
+                hideDefaultIcon
+              >
+                {note.paymentTerm === "CONTADO" ? "Contado" : "Crédito"}
+              </Badge>
+              <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
+            </div>
           </div>
           <h3 className="mt-3 line-clamp-2 text-[17px] font-bold leading-5 text-[var(--ps-text)]">
             {note.clientName}
@@ -275,13 +287,16 @@ function DeliveryNoteCard({
           {note.status !== "PAID" &&
           note.status !== "VOIDED" &&
           note.pendingRefBalance > 0 ? (
-            <div className="flex items-baseline justify-between gap-2 border-t border-[var(--ps-border)] pt-2">
-              <span className="text-xs font-medium text-[var(--ps-warn-text)]">
-                Saldo pendiente ($ ref.)
+            <div className="space-y-1 border-t border-[var(--ps-border)] pt-2">
+              <span className="block text-[11px] font-medium text-[var(--ps-warn-text)]">
+                Saldo pendiente (uno u otro)
               </span>
-              <span className="text-xs font-bold tabular-nums text-[var(--ps-warn-text)]">
-                ${formatNumberVe(note.pendingRefBalance)}
-              </span>
+              <DualBalanceInline
+                className="text-xs"
+                divisas={note.pendingDivisas}
+                refAmount={note.pendingRefBalance}
+                bcvRate={bcvRate}
+              />
             </div>
           ) : null}
         </div>

@@ -11,6 +11,12 @@ import {
   parseCents,
   parseRate,
 } from "../money.ts";
+import {
+  applyValidatedPaymentInTx,
+  resolveInitialPaymentPayload,
+  validateRegisterPaymentPayload,
+  type InitialPaymentPayload,
+} from "../payments/service.ts";
 import { prisma } from "../prisma.ts";
 import { purgeExpiredQuotes } from "../quotes/queries.ts";
 import {
@@ -27,12 +33,23 @@ export interface DirectDeliveryNotePayload {
   lines: QuoteMutationPayload["lines"];
   globalDiscount?: QuoteMutationPayload["globalDiscount"];
   notes?: string | null;
+  initialPayment?: InitialPaymentPayload | null;
 }
 
 export interface ConvertQuotePayload {
   clientId?: string | null;
   confirmRateChange?: boolean;
   notes?: string | null;
+  initialPayment?: InitialPaymentPayload | null;
+}
+
+export interface DeliveryNoteEmissionResult {
+  id: string;
+  noteNumber: string;
+  status: "PENDING" | "PAID";
+  pendingRefBalance: string;
+  paymentTerm: "CONTADO" | "CREDITO";
+  dueDate: string;
 }
 
 export interface QuoteConversionPreview {
@@ -51,6 +68,11 @@ export interface QuoteConversionPreview {
   newTotalBs: string;
   totalRef: string;
   totalDivisas: string;
+  lines: Array<{
+    description: string;
+    totalRef: string;
+    totalDivisas: string;
+  }>;
 }
 
 function normalizeNotesInput(raw?: string | null): ServiceResult<string | null> {
@@ -76,11 +98,12 @@ function computeDueDateIso(now: Date = new Date()): string {
   return formatCalendarDateIso(addCaracasDays(getCaracasCalendarDate(now), 10));
 }
 
-// Emite una nota de entrega directa con cliente formal obligatorio (6.2 / R4 / R8 / R10)
+// Emite una nota de entrega directa con cliente formal obligatorio y pago opcional al emitir (6.2 / 7.6 / R4 / R8 / R10)
 export async function createDirectDeliveryNote(
   payload: DirectDeliveryNotePayload,
-  actor: QuoteActor
-): Promise<ServiceResult<{ id: string; noteNumber: string }>> {
+  actor: QuoteActor,
+  options?: { issuedAt?: Date }
+): Promise<ServiceResult<DeliveryNoteEmissionResult>> {
   const clientId = typeof payload.clientId === "string" ? payload.clientId.trim() : "";
   if (!clientId) {
     return {
@@ -110,63 +133,127 @@ export async function createDirectDeliveryNote(
     };
   }
 
+  const initialPayment = payload.initialPayment ?? null;
+  if (initialPayment) {
+    const dummyIds = preparedItems.map((_, idx) => `idx_${idx}`);
+    const resolvedPreview = resolveInitialPaymentPayload(initialPayment, dummyIds);
+    if (!resolvedPreview.ok) {
+      return { ok: false, error: resolvedPreview.error, status: 400 };
+    }
+    const validatedPreview = validateRegisterPaymentPayload(resolvedPreview.data);
+    if (!validatedPreview.ok) {
+      return { ok: false, error: validatedPreview.error, status: 400 };
+    }
+  }
+
   const allocations = computeDeliveryNoteLineAllocations(totals);
-  const dueDate = computeDueDateIso();
+  const emissionNow = options?.issuedAt ?? new Date();
+  const dueDate = computeDueDateIso(emissionNow);
 
-  const created = await prisma.$transaction(async (tx) => {
-    const seq = await getNextDeliveryNoteSequence(tx);
+  try {
+    const created = await prisma.$transaction(async (tx) => {
+      const seq = await getNextDeliveryNoteSequence(tx);
 
-    const note = await tx.deliveryNote.create({
-      data: {
-        sequenceNumber: seq.sequenceNumber,
-        noteNumber: seq.noteNumber,
-        clientId: client.id,
-        clientNameSnapshot: client.name,
-        clientRifSnapshot: client.rif,
-        clientAddressSnapshot: client.address,
-        clientPhoneSnapshot: client.phone,
-        bcvRateSnapshot: bcvRateValue,
-        bcvRateDateSnapshot: bcvRateDate,
-        discountType: globalDiscount?.type ?? null,
-        discountValue: globalDiscount
-          ? String(globalDiscount.value).replace(",", ".")
-          : null,
-        discountTotalRef: centsToDecimalString(totals.globalDiscountRefCents),
-        subtotalRef: centsToDecimalString(totals.subtotalRefCents),
-        subtotalDivisas: centsToDecimalString(totals.subtotalDivisasCents),
-        totalRef: centsToDecimalString(totals.totalRefCents),
-        totalDivisas: centsToDecimalString(totals.totalDivisasCents),
-        totalBs: centsToDecimalString(totals.totalBsCents),
-        pendingRefBalance: centsToDecimalString(totals.totalRefCents),
-        status: "PENDING",
-        dueDate,
-        notes: notesCheck.data,
-        createdById: actor.id,
-        creatorNameSnapshot: actor.name,
-        items: {
-          create: preparedItems.map((item, idx) => ({
-            lineOrder: item.lineOrder,
-            productId: item.productId,
-            descriptionSnapshot: item.descriptionSnapshot,
-            quantity: item.quantity,
-            priceDivisasSnapshot: item.priceDivisasSnapshot,
-            priceRefSnapshot: item.priceRefSnapshot,
-            discountType: item.discountType,
-            discountValue: item.discountValue,
-            discountLineRef: item.discountLineRef,
-            totalRef: centsToDecimalString(allocations[idx].netRefCents),
-            totalDivisas: centsToDecimalString(allocations[idx].netDivisasCents),
-            pendingRefBalance: centsToDecimalString(allocations[idx].pendingRefCents),
-          })),
+      const note = await tx.deliveryNote.create({
+        data: {
+          sequenceNumber: seq.sequenceNumber,
+          noteNumber: seq.noteNumber,
+          clientId: client.id,
+          clientNameSnapshot: client.name,
+          clientRifSnapshot: client.rif,
+          clientAddressSnapshot: client.address,
+          clientPhoneSnapshot: client.phone,
+          bcvRateSnapshot: bcvRateValue,
+          bcvRateDateSnapshot: bcvRateDate,
+          discountType: globalDiscount?.type ?? null,
+          discountValue: globalDiscount
+            ? String(globalDiscount.value).replace(",", ".")
+            : null,
+          discountTotalRef: centsToDecimalString(totals.globalDiscountRefCents),
+          subtotalRef: centsToDecimalString(totals.subtotalRefCents),
+          subtotalDivisas: centsToDecimalString(totals.subtotalDivisasCents),
+          totalRef: centsToDecimalString(totals.totalRefCents),
+          totalDivisas: centsToDecimalString(totals.totalDivisasCents),
+          totalBs: centsToDecimalString(totals.totalBsCents),
+          pendingRefBalance: centsToDecimalString(totals.totalRefCents),
+          status: "PENDING",
+          dueDate,
+          issuedAt: emissionNow,
+          notes: notesCheck.data,
+          createdById: actor.id,
+          creatorNameSnapshot: actor.name,
+          items: {
+            create: preparedItems.map((item, idx) => ({
+              lineOrder: item.lineOrder,
+              productId: item.productId,
+              descriptionSnapshot: item.descriptionSnapshot,
+              quantity: item.quantity,
+              priceDivisasSnapshot: item.priceDivisasSnapshot,
+              priceRefSnapshot: item.priceRefSnapshot,
+              discountType: item.discountType,
+              discountValue: item.discountValue,
+              discountLineRef: item.discountLineRef,
+              totalRef: centsToDecimalString(allocations[idx].netRefCents),
+              totalDivisas: centsToDecimalString(allocations[idx].netDivisasCents),
+              pendingRefBalance: centsToDecimalString(allocations[idx].pendingRefCents),
+            })),
+          },
         },
-      },
-      select: { id: true, noteNumber: true },
+        select: {
+          id: true,
+          noteNumber: true,
+          pendingRefBalance: true,
+          items: { orderBy: { lineOrder: "asc" }, select: { id: true } },
+        },
+      });
+
+      if (initialPayment) {
+        const orderedIds = note.items.map((item) => item.id);
+        const resolved = resolveInitialPaymentPayload(initialPayment, orderedIds);
+        if (!resolved.ok) throw new Error(`CALC_ERROR:${resolved.error}`);
+        const validated = validateRegisterPaymentPayload(resolved.data);
+        if (!validated.ok) throw new Error(`CALC_ERROR:${validated.error}`);
+
+        const paymentRes = await applyValidatedPaymentInTx({
+          tx,
+          noteId: note.id,
+          validated: validated.data,
+          bcvRateValue,
+          bcvRateDate,
+          actor,
+          paidAt: emissionNow,
+        });
+
+        return {
+          id: note.id,
+          noteNumber: note.noteNumber,
+          status: paymentRes.status,
+          pendingRefBalance: paymentRes.newPendingRefBalance,
+          paymentTerm: (paymentRes.status === "PAID" ? "CONTADO" : "CREDITO") as
+            | "CONTADO"
+            | "CREDITO",
+          dueDate,
+        };
+      }
+
+      return {
+        id: note.id,
+        noteNumber: note.noteNumber,
+        status: "PENDING" as const,
+        pendingRefBalance: note.pendingRefBalance.toString(),
+        paymentTerm: "CREDITO" as const,
+        dueDate,
+      };
     });
 
-    return note;
-  });
-
-  return { ok: true, data: created };
+    return { ok: true, data: created };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "";
+    if (msg.startsWith("CALC_ERROR:")) {
+      return { ok: false, error: msg.slice("CALC_ERROR:".length), status: 400 };
+    }
+    throw err;
+  }
 }
 
 // Calcula vista previa de conversión con detección de cambio de tasa BCV (6.4 / S3)
@@ -186,11 +273,27 @@ export async function getQuoteConversionPreview(
       clientRifSnapshot: true,
       bcvRateSnapshot: true,
       bcvRateDateSnapshot: true,
+      subtotalRef: true,
+      subtotalDivisas: true,
+      discountTotalRef: true,
       totalRef: true,
       totalDivisas: true,
       totalBs: true,
       convertedAt: true,
       convertedToNoteNumber: true,
+      items: {
+        orderBy: { lineOrder: "asc" },
+        select: {
+          productId: true,
+          descriptionSnapshot: true,
+          quantity: true,
+          priceDivisasSnapshot: true,
+          priceRefSnapshot: true,
+          discountLineRef: true,
+          totalRef: true,
+          totalDivisas: true,
+        },
+      },
     },
   });
 
@@ -230,6 +333,31 @@ export async function getQuoteConversionPreview(
       : 0n;
 
   const clientActive = Boolean(quote.clientId && quote.client?.isActive);
+  const allocations = computeDeliveryNoteLineAllocations({
+    lines: quote.items.map((item, idx) => ({
+      productId: item.productId ?? `line_${idx}`,
+      quantity: item.quantity,
+      unitDivisasCents: parseCents(item.priceDivisasSnapshot.toString()),
+      unitRefCents: parseCents(item.priceRefSnapshot.toString()),
+      baseDivisasCents: 0n,
+      baseRefCents: 0n,
+      discountDivisasCents: 0n,
+      discountRefCents: parseCents(item.discountLineRef.toString()),
+      totalDivisasCents: parseCents(item.totalDivisas.toString()),
+      totalRefCents: parseCents(item.totalRef.toString()),
+    })),
+    subtotalDivisasCents: parseCents(quote.subtotalDivisas.toString()),
+    subtotalRefCents: parseCents(quote.subtotalRef.toString()),
+    globalDiscountDivisasCents:
+      parseCents(quote.subtotalDivisas.toString()) -
+      parseCents(quote.totalDivisas.toString()),
+    globalDiscountRefCents: parseCents(quote.discountTotalRef.toString()),
+    totalDivisasCents: parseCents(quote.totalDivisas.toString()),
+    totalRefCents: totalRefCents,
+    totalBsCents: newTotalBsCents,
+    rateScaled: parseRate(currentRateStr),
+    isValidTotal: true,
+  });
 
   return {
     ok: true,
@@ -249,16 +377,22 @@ export async function getQuoteConversionPreview(
       newTotalBs: centsToDecimalString(newTotalBsCents),
       totalRef: quote.totalRef.toString(),
       totalDivisas: quote.totalDivisas.toString(),
+      lines: quote.items.map((item, idx) => ({
+        description: item.descriptionSnapshot,
+        totalRef: centsToDecimalString(allocations[idx].netRefCents),
+        totalDivisas: centsToDecimalString(allocations[idx].netDivisasCents),
+      })),
     },
   };
 }
 
-// Convierte una cotización vigente en nota de entrega conservando precios cotizados (6.3 / 6.4 / R4)
+// Convierte una cotización vigente en nota de entrega conservando precios cotizados y pago opcional al emitir (6.3 / 6.4 / 7.6 / R4)
 export async function convertQuoteToDeliveryNote(
   quoteId: string,
   payload: ConvertQuotePayload,
-  actor: QuoteActor
-): Promise<ServiceResult<{ id: string; noteNumber: string }>> {
+  actor: QuoteActor,
+  options?: { issuedAt?: Date }
+): Promise<ServiceResult<DeliveryNoteEmissionResult>> {
   const previewResult = await getQuoteConversionPreview(quoteId);
   if (!previewResult.ok) return previewResult;
 
@@ -274,6 +408,21 @@ export async function convertQuoteToDeliveryNote(
 
   const notesCheck = normalizeNotesInput(payload.notes);
   if (!notesCheck.ok) return notesCheck;
+
+  const initialPayment = payload.initialPayment ?? null;
+  if (initialPayment) {
+    const resolvedPreview = resolveInitialPaymentPayload(
+      initialPayment,
+      Array.from({ length: 100 }, (_, idx) => `idx_${idx}`)
+    );
+    if (!resolvedPreview.ok) {
+      return { ok: false, error: resolvedPreview.error, status: 400 };
+    }
+    const validatedPreview = validateRegisterPaymentPayload(resolvedPreview.data);
+    if (!validatedPreview.ok) {
+      return { ok: false, error: validatedPreview.error, status: 400 };
+    }
+  }
 
   const requestedClientId =
     typeof payload.clientId === "string" ? payload.clientId.trim() : "";
@@ -307,7 +456,8 @@ export async function convertQuoteToDeliveryNote(
     };
   }
 
-  const dueDate = computeDueDateIso();
+  const emissionNow = options?.issuedAt ?? new Date();
+  const dueDate = computeDueDateIso(emissionNow);
 
   try {
     const created = await prisma.$transaction(async (tx) => {
@@ -359,7 +509,7 @@ export async function convertQuoteToDeliveryNote(
       const lock = await tx.quote.updateMany({
         where: { id: quote.id, convertedAt: null },
         data: {
-          convertedAt: new Date(),
+          convertedAt: emissionNow,
           convertedToNoteNumber: seq.noteNumber,
         },
       });
@@ -395,6 +545,7 @@ export async function convertQuoteToDeliveryNote(
           pendingRefBalance: quote.totalRef.toString(),
           status: "PENDING",
           dueDate,
+          issuedAt: emissionNow,
           notes: notesCheck.data,
           createdById: actor.id,
           creatorNameSnapshot: actor.name,
@@ -415,7 +566,12 @@ export async function convertQuoteToDeliveryNote(
             })),
           },
         },
-        select: { id: true, noteNumber: true },
+        select: {
+          id: true,
+          noteNumber: true,
+          pendingRefBalance: true,
+          items: { orderBy: { lineOrder: "asc" }, select: { id: true } },
+        },
       });
 
       await tx.quote.update({
@@ -423,7 +579,43 @@ export async function convertQuoteToDeliveryNote(
         data: { convertedToDeliveryNoteId: note.id },
       });
 
-      return note;
+      if (initialPayment) {
+        const orderedIds = note.items.map((item) => item.id);
+        const resolved = resolveInitialPaymentPayload(initialPayment, orderedIds);
+        if (!resolved.ok) throw new Error(`CALC_ERROR:${resolved.error}`);
+        const validated = validateRegisterPaymentPayload(resolved.data);
+        if (!validated.ok) throw new Error(`CALC_ERROR:${validated.error}`);
+
+        const paymentRes = await applyValidatedPaymentInTx({
+          tx,
+          noteId: note.id,
+          validated: validated.data,
+          bcvRateValue: preview.currentBcvRate,
+          bcvRateDate: preview.currentBcvRateDate,
+          actor,
+          paidAt: emissionNow,
+        });
+
+        return {
+          id: note.id,
+          noteNumber: note.noteNumber,
+          status: paymentRes.status,
+          pendingRefBalance: paymentRes.newPendingRefBalance,
+          paymentTerm: (paymentRes.status === "PAID" ? "CONTADO" : "CREDITO") as
+            | "CONTADO"
+            | "CREDITO",
+          dueDate,
+        };
+      }
+
+      return {
+        id: note.id,
+        noteNumber: note.noteNumber,
+        status: "PENDING" as const,
+        pendingRefBalance: note.pendingRefBalance.toString(),
+        paymentTerm: "CREDITO" as const,
+        dueDate,
+      };
     });
 
     return { ok: true, data: created };
@@ -444,6 +636,13 @@ export async function convertQuoteToDeliveryNote(
           ? `Esta cotización ya fue convertida en Nota N° ${existingNote}.`
           : "Esta cotización ya fue convertida en nota de entrega.",
         status: 409,
+      };
+    }
+    if (msg.startsWith("CALC_ERROR:")) {
+      return {
+        ok: false,
+        error: msg.slice("CALC_ERROR:".length),
+        status: 400,
       };
     }
     return { ok: false, error: "Error al convertir cotización.", status: 500 };

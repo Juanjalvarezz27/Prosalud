@@ -13,14 +13,22 @@ export async function GET(_request: NextRequest, { params }: DeliveryNoteRoutePa
     return auth.errorResponse;
   }
 
-  const { id } = await params;
-  const deliveryNote = await getDeliveryNoteDetail(id);
-  if (!deliveryNote) {
+  try {
+    const { id } = await params;
+    const deliveryNote = await getDeliveryNoteDetail(id);
+    if (!deliveryNote) {
+      return NextResponse.json(
+        { error: "La nota de entrega no existe." },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json({ deliveryNote });
+  } catch (err) {
+    console.error("[api/delivery-notes/[id]] Error en GET:", err);
     return NextResponse.json(
-      { error: "La nota de entrega no existe." },
-      { status: 404 }
+      { error: "No se pudo consultar la nota de entrega en este momento." },
+      { status: 500 }
     );
   }
-
-  return NextResponse.json({ deliveryNote });
 }

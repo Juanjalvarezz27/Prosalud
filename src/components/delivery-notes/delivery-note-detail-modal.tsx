@@ -166,7 +166,11 @@ export function DeliveryNoteDetailModal({
         ) : state.status === "error" ? (
           <EmptyState title="Nota no disponible" description={state.message} />
         ) : (
-          <DeliveryNoteDetailView note={state.note} embedded />
+          <DeliveryNoteDetailView
+            note={state.note}
+            bcvIndicator={bcvIndicator}
+            embedded
+          />
         )}
       </Modal>
 

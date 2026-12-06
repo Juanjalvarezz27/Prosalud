@@ -205,6 +205,16 @@ export async function syncAutomaticBcvRate(
       include: { createdBy: { select: { name: true } } },
     });
 
+    // Respetar una tasa MANUAL fijada por el administrador para esta misma fecha valor
+    if (latestForDate?.source === "MANUAL") {
+      return {
+        status: "unchanged" as const,
+        rate: mapRow(latestForDate),
+        fallbackUsed,
+        primaryError,
+      };
+    }
+
     if (latestForDate && Number(latestForDate.value.toString()) === Number(normalizedValue)) {
       return {
         status: "unchanged" as const,
@@ -238,17 +248,79 @@ export async function syncPrimaryBcvRate(now: Date = new Date()) {
   return syncAutomaticBcvRate(now);
 }
 
-const AUTO_SYNC_COOLDOWN_MS = 15 * 60 * 1000;
+export const AUTO_SYNC_FRESH_RECHECK_MS = 15 * 60 * 1000;
+export const AUTO_SYNC_OUTDATED_RETRY_MS = 2 * 60 * 1000;
+export const AUTO_SYNC_ERROR_RETRY_MS = 30 * 1000;
 const MANUAL_RETRY_COOLDOWN_MS = 15 * 1000;
-let lastAttemptByTargetDate: { targetDate: string; timestamp: number } | null = null;
+
+export interface AutoSyncAttemptState {
+  targetDate: string;
+  timestamp: number;
+  ok: boolean;
+}
+
+let lastAutoSyncAttempt: AutoSyncAttemptState | null = null;
 let lastManualRetryAt = 0;
 let inFlightSync: Promise<Awaited<ReturnType<typeof syncAutomaticBcvRate>>> | null = null;
 
+// Decide si corresponde consultar las fuentes externas de tasa BCV automáticamente (2.4 / D1)
+export function shouldAttemptAutoBcvSync(params: {
+  isOutdatedOrMissing: boolean;
+  targetDate: string;
+  nowMs: number;
+  lastAttempt: AutoSyncAttemptState | null;
+  latestRateCreatedAtMs?: number | null;
+}): boolean {
+  const {
+    isOutdatedOrMissing,
+    targetDate,
+    nowMs,
+    lastAttempt,
+    latestRateCreatedAtMs,
+  } = params;
+
+  if (lastAttempt && lastAttempt.targetDate === targetDate) {
+    const elapsed = nowMs - lastAttempt.timestamp;
+    if (!lastAttempt.ok) {
+      return elapsed >= AUTO_SYNC_ERROR_RETRY_MS;
+    }
+    const minInterval = isOutdatedOrMissing
+      ? AUTO_SYNC_OUTDATED_RETRY_MS
+      : AUTO_SYNC_FRESH_RECHECK_MS;
+    return elapsed >= minInterval;
+  }
+
+  // En arranque en frío de una instancia, evita reconsultar si ya se guardó tasa vigente hace < 15 min
+  if (!isOutdatedOrMissing && typeof latestRateCreatedAtMs === "number") {
+    return nowMs - latestRateCreatedAtMs >= AUTO_SYNC_FRESH_RECHECK_MS;
+  }
+
+  return true;
+}
+
 function runCoalescedBcvSync(now: Date) {
   if (!inFlightSync) {
-    inFlightSync = syncAutomaticBcvRate(now).finally(() => {
-      inFlightSync = null;
-    });
+    const targetDate = getTargetBcvEffectiveDate(now);
+    inFlightSync = syncAutomaticBcvRate(now)
+      .then((res) => {
+        lastAutoSyncAttempt = {
+          targetDate,
+          timestamp: Date.now(),
+          ok: true,
+        };
+        return res;
+      })
+      .catch((err) => {
+        lastAutoSyncAttempt = {
+          targetDate,
+          timestamp: Date.now(),
+          ok: false,
+        };
+        throw err;
+      })
+      .finally(() => {
+        inFlightSync = null;
+      });
   }
   return inFlightSync;
 }
@@ -272,7 +344,7 @@ export async function triggerManualBcvSync(now: Date = new Date()) {
   return runCoalescedBcvSync(now);
 }
 
-// Captura bajo demanda al entrar al sistema (D1): evita llamadas repetidas y nunca bloquea si fallan las APIs
+// Captura bajo demanda al entrar o navegar en el sistema (D1): actualiza sola y nunca bloquea si fallan las APIs
 export async function ensureFreshBcvRate(
   now: Date = new Date()
 ): Promise<{
@@ -280,23 +352,24 @@ export async function ensureFreshBcvRate(
   syncError: string | null;
 }> {
   const current = await getActiveBcvRate(now);
-  if (current && !current.isOutdated) {
-    return { active: current, syncError: null };
-  }
-
   const targetDate = getTargetBcvEffectiveDate(now);
   const nowMs = Date.now();
-  const inCooldown =
-    lastAttemptByTargetDate?.targetDate === targetDate &&
-    nowMs - lastAttemptByTargetDate.timestamp < AUTO_SYNC_COOLDOWN_MS;
+  const isOutdatedOrMissing = !current || current.isOutdated;
 
-  if (inCooldown) {
+  const shouldSync = shouldAttemptAutoBcvSync({
+    isOutdatedOrMissing,
+    targetDate,
+    nowMs,
+    lastAttempt: lastAutoSyncAttempt,
+    latestRateCreatedAtMs: current?.rate.createdAt.getTime() ?? null,
+  });
+
+  if (!shouldSync) {
     return { active: current, syncError: null };
   }
 
   let syncError: string | null = null;
   try {
-    lastAttemptByTargetDate = { targetDate, timestamp: nowMs };
     await runCoalescedBcvSync(now);
   } catch (err) {
     console.error("[bcv/sync] Error al sincronizar tasa automática:", err);

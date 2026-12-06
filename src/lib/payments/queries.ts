@@ -10,6 +10,7 @@ import {
   deriveDeliveryNoteStatus,
   type DeliveryNoteEffectiveStatus,
 } from "../delivery-notes/queries.ts";
+import { sumPendingDivisasCents, sumPendingDivisasNumber } from "../delivery-notes/balances.ts";
 import {
   calculateCashUsdNeededForRemainingRef,
   parseCents,
@@ -43,7 +44,9 @@ export interface ReceivableItem {
 
 export interface ReceivablesSummary {
   totalReceivableRef: number;
+  totalReceivableDivisas: number;
   totalOverdueRef: number;
+  totalOverdueDivisas: number;
   openCount: number;
   overdueCount: number;
   dueSoonCount: number;
@@ -84,7 +87,9 @@ export interface ClientReceivablesResponse extends PaginatedResult<ClientReceiva
 
 export interface ClientAccountSummary {
   totalPendingRef: number;
+  totalPendingDivisas: number;
   overduePendingRef: number;
+  overduePendingDivisas: number;
   pendingCount: number;
   overdueCount: number;
   paidCount: number;
@@ -93,7 +98,9 @@ export interface ClientAccountSummary {
     noteNumber: string;
     status: DeliveryNoteEffectiveStatus;
     totalRef: number;
+    totalDivisas: number;
     pendingRefBalance: number;
+    pendingDivisas: number;
     dueDate: string;
     issuedAt: string;
   }>;
@@ -117,10 +124,43 @@ export interface ClientAccountSummary {
     id: string;
     quoteNumber: string;
     totalRef: number;
+    totalDivisas: number;
     createdAt: string;
     isConverted: boolean;
     convertedToNoteNumber: string | null;
   }>;
+}
+
+// Calcula exactamente por línea el saldo total y vencido en efectivo $ de las notas abiertas (5.6 / R16)
+async function getOpenReceivablesDivisasTotals(todayIso: string): Promise<{
+  totalReceivableDivisas: number;
+  totalOverdueDivisas: number;
+}> {
+  const openItems = await prisma.deliveryNoteItem.findMany({
+    where: {
+      pendingRefBalance: { gt: 0 },
+      deliveryNote: {
+        status: { not: "VOIDED" },
+        pendingRefBalance: { gt: 0 },
+      },
+    },
+    select: {
+      totalRef: true,
+      totalDivisas: true,
+      pendingRefBalance: true,
+      deliveryNote: { select: { dueDate: true } },
+    },
+  });
+
+  const totalCents = sumPendingDivisasCents(openItems);
+  const overdueCents = sumPendingDivisasCents(
+    openItems.filter((item) => item.deliveryNote.dueDate < todayIso)
+  );
+
+  return {
+    totalReceivableDivisas: Number(totalCents) / 100,
+    totalOverdueDivisas: Number(overdueCents) / 100,
+  };
 }
 
 // Panel paginado de cuentas por cobrar excluyendo notas anuladas (7.9 / R11)
@@ -190,13 +230,23 @@ export async function listReceivables(
     orderBy = [{ issuedAt: pagination.order }];
   }
 
-  const [total, rows, openAgg, overdueAgg, dueSoonCount] = await Promise.all([
+  const [total, rows, openAgg, overdueAgg, dueSoonCount, divisasTotals] = await Promise.all([
     prisma.deliveryNote.count({ where }),
     prisma.deliveryNote.findMany({
       where,
       skip,
       take,
       orderBy,
+      include: {
+        items: {
+          where: { pendingRefBalance: { gt: 0 } },
+          select: {
+            totalRef: true,
+            totalDivisas: true,
+            pendingRefBalance: true,
+          },
+        },
+      },
     }),
     prisma.deliveryNote.aggregate({
       where: baseOpenWhere,
@@ -211,6 +261,7 @@ export async function listReceivables(
     prisma.deliveryNote.count({
       where: { ...baseOpenWhere, dueDate: { gte: todayIso, lte: in3DaysIso } },
     }),
+    getOpenReceivablesDivisasTotals(todayIso),
   ]);
 
   const items: ReceivableItem[] = rows.map((row) => {
@@ -223,6 +274,7 @@ export async function listReceivables(
       clientRif: row.clientRifSnapshot,
       totalRef: Number(row.totalRef),
       pendingRefBalance: pendingRef,
+      pendingDivisas: sumPendingDivisasNumber(row.items),
       issuedAt: row.issuedAt.toISOString(),
       dueDate: row.dueDate,
       daysRemaining: getCreditDaysRemaining(row.issuedAt, now),
@@ -240,7 +292,9 @@ export async function listReceivables(
     }),
     summary: {
       totalReceivableRef: Number(openAgg._sum.pendingRefBalance ?? 0),
+      totalReceivableDivisas: divisasTotals.totalReceivableDivisas,
       totalOverdueRef: Number(overdueAgg._sum.pendingRefBalance ?? 0),
+      totalOverdueDivisas: divisasTotals.totalOverdueDivisas,
       openCount: openAgg._count.id,
       overdueCount: overdueAgg._count.id,
       dueSoonCount,
@@ -318,7 +372,7 @@ export async function listClientReceivables(
     totalGroups: number;
   }
 
-  const [groupRows, openAgg, overdueAgg, dueSoonCount] = await Promise.all([
+  const [groupRows, openAgg, overdueAgg, dueSoonCount, divisasTotals] = await Promise.all([
     prisma.$queryRaw<ClientGroupRow[]>(Prisma.sql`
       SELECT
         COALESCE("clientId", 'name:' || LOWER(TRIM("clientNameSnapshot"))) AS "groupKey",
@@ -351,6 +405,7 @@ export async function listClientReceivables(
     prisma.deliveryNote.count({
       where: { ...baseOpenWhere, dueDate: { gte: todayIso, lte: in3DaysIso } },
     }),
+    getOpenReceivablesDivisasTotals(todayIso),
   ]);
 
   let totalGroups = groupRows[0]?.totalGroups ?? 0;
@@ -509,7 +564,9 @@ export async function listClientReceivables(
     }),
     summary: {
       totalReceivableRef: Number(openAgg._sum.pendingRefBalance ?? 0),
+      totalReceivableDivisas: divisasTotals.totalReceivableDivisas,
       totalOverdueRef: Number(overdueAgg._sum.pendingRefBalance ?? 0),
+      totalOverdueDivisas: divisasTotals.totalOverdueDivisas,
       openCount: openAgg._count.id,
       overdueCount: overdueAgg._count.id,
       dueSoonCount,
@@ -536,9 +593,18 @@ export async function getClientAccountSummary(
         noteNumber: true,
         status: true,
         totalRef: true,
+        totalDivisas: true,
         pendingRefBalance: true,
         dueDate: true,
         issuedAt: true,
+        items: {
+          where: { pendingRefBalance: { gt: 0 } },
+          select: {
+            totalRef: true,
+            totalDivisas: true,
+            pendingRefBalance: true,
+          },
+        },
       },
     }),
     prisma.payment.findMany({
@@ -563,6 +629,7 @@ export async function getClientAccountSummary(
         id: true,
         quoteNumber: true,
         totalRef: true,
+        totalDivisas: true,
         createdAt: true,
         convertedAt: true,
         convertedToNoteNumber: true,
@@ -571,7 +638,9 @@ export async function getClientAccountSummary(
   ]);
 
   let totalPendingRef = 0;
+  let totalPendingDivisas = 0;
   let overduePendingRef = 0;
+  let overduePendingDivisas = 0;
   let pendingCount = 0;
   let overdueCount = 0;
   let paidCount = 0;
@@ -579,13 +648,20 @@ export async function getClientAccountSummary(
   const notes = notesRows.map((row) => {
     const pendingRef = Number(row.pendingRefBalance);
     const status = deriveDeliveryNoteStatus(row.status, pendingRef, row.issuedAt, now);
+    const pendingDivisas =
+      status === "VOIDED" || pendingRef <= 0
+        ? 0
+        : sumPendingDivisasNumber(row.items);
 
     if (status === "PENDING") {
       totalPendingRef += pendingRef;
+      totalPendingDivisas += pendingDivisas;
       pendingCount += 1;
     } else if (status === "OVERDUE") {
       totalPendingRef += pendingRef;
+      totalPendingDivisas += pendingDivisas;
       overduePendingRef += pendingRef;
+      overduePendingDivisas += pendingDivisas;
       overdueCount += 1;
     } else if (status === "PAID") {
       paidCount += 1;
@@ -596,7 +672,9 @@ export async function getClientAccountSummary(
       noteNumber: row.noteNumber,
       status,
       totalRef: Number(row.totalRef),
+      totalDivisas: Number(row.totalDivisas),
       pendingRefBalance: pendingRef,
+      pendingDivisas,
       dueDate: row.dueDate,
       issuedAt: row.issuedAt.toISOString(),
     };
@@ -623,6 +701,7 @@ export async function getClientAccountSummary(
     id: q.id,
     quoteNumber: q.quoteNumber,
     totalRef: Number(q.totalRef),
+    totalDivisas: Number(q.totalDivisas),
     createdAt: q.createdAt.toISOString(),
     isConverted: Boolean(q.convertedAt),
     convertedToNoteNumber: q.convertedToNoteNumber,
@@ -630,7 +709,9 @@ export async function getClientAccountSummary(
 
   return {
     totalPendingRef: Number(totalPendingRef.toFixed(2)),
+    totalPendingDivisas: Number(totalPendingDivisas.toFixed(2)),
     overduePendingRef: Number(overduePendingRef.toFixed(2)),
+    overduePendingDivisas: Number(overduePendingDivisas.toFixed(2)),
     pendingCount,
     overdueCount,
     paidCount,

@@ -18,6 +18,8 @@ import {
   Badge,
   Button,
   Card,
+  DualBalanceChoice,
+  DualBalanceInline,
   Skeleton,
 } from "@/src/components/ui";
 import { getDeliveryNoteStatusMeta } from "@/src/components/delivery-notes/delivery-note-detail-view";
@@ -31,6 +33,7 @@ import { ClientFormModal } from "./client-form-modal";
 export interface ClientDetailViewProps {
   client: ClientDetailItem;
   accountSummary?: ClientAccountSummary;
+  bcvRate?: number | string | null;
   canManage: boolean;
   inModal?: boolean;
   onEditFromModal?: (client: ClientDetailItem) => void;
@@ -68,6 +71,7 @@ export function ClientDetailSkeleton() {
 export function ClientDetailView({
   client,
   accountSummary,
+  bcvRate,
   canManage,
   inModal = false,
   onEditFromModal,
@@ -192,9 +196,9 @@ export function ClientDetailView({
                 <span className="block text-xs text-[var(--ps-text-secondary)]">
                   {accountSummary
                     ? accountSummary.totalPendingRef > 0
-                      ? `Saldo pendiente: $${formatNumberVe(accountSummary.totalPendingRef)} ref.${
-                          accountSummary.overduePendingRef > 0
-                            ? ` · $${formatNumberVe(accountSummary.overduePendingRef)} vencido`
+                      ? `$${formatNumberVe(accountSummary.totalPendingDivisas)} efec. $ o $${formatNumberVe(accountSummary.totalPendingRef)} ref.${
+                          accountSummary.overdueCount > 0
+                            ? ` · ${accountSummary.overdueCount} ${accountSummary.overdueCount === 1 ? "vencida" : "vencidas"}`
                             : ""
                         }`
                       : "Sin saldo pendiente"
@@ -214,27 +218,61 @@ export function ClientDetailView({
               id="client-account"
               className="space-y-4 border-t border-[var(--ps-border)] p-4 sm:p-5"
             >
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 tabular-nums">
-                <div className="ps-inset rounded-2xl p-3.5">
-                  <span className="block text-xs text-slate-500">Total adeudado ($ ref.)</span>
-                  <span className="mt-0.5 block text-lg font-bold text-slate-900">
-                    ${formatNumberVe(accountSummary?.totalPendingRef ?? 0)}
+              {accountSummary && accountSummary.totalPendingRef > 0 ? (
+                <div className="grid grid-cols-1 gap-3 lg:grid-cols-3 tabular-nums">
+                  <div className="ps-inset rounded-2xl p-3.5">
+                    <span className="block text-xs font-semibold text-slate-700">
+                      Total adeudado
+                    </span>
+                    <DualBalanceChoice
+                      className="mt-2"
+                      compact
+                      divisas={accountSummary.totalPendingDivisas}
+                      refAmount={accountSummary.totalPendingRef}
+                      bcvRate={bcvRate}
+                    />
+                  </div>
+
+                  {accountSummary.overduePendingRef > 0 ? (
+                    <div className="ps-inset rounded-2xl p-3.5">
+                      <span className="block text-xs font-semibold text-[var(--ps-danger-text)]">
+                        Monto vencido ({accountSummary.overdueCount})
+                      </span>
+                      <DualBalanceChoice
+                        className="mt-2"
+                        compact
+                        divisas={accountSummary.overduePendingDivisas}
+                        refAmount={accountSummary.overduePendingRef}
+                        bcvRate={bcvRate}
+                      />
+                    </div>
+                  ) : (
+                    <div className="ps-inset flex flex-col justify-center rounded-2xl p-3.5">
+                      <span className="block text-xs text-slate-500">Estado de vencimiento</span>
+                      <span className="mt-1 block text-sm font-semibold text-[var(--ps-green-800)]">
+                        Al día · Sin notas vencidas
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="ps-inset flex flex-col justify-center rounded-2xl p-3.5">
+                    <span className="block text-xs text-slate-500">Notas abiertas / pagadas</span>
+                    <span className="mt-1 block text-base font-semibold text-slate-900">
+                      {accountSummary.pendingCount + accountSummary.overdueCount} abiertas ·{" "}
+                      {accountSummary.paidCount} pagadas
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <div className="ps-inset flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-3 text-xs">
+                  <span className="font-semibold text-[var(--ps-green-800)]">
+                    Al día · Sin saldo pendiente
+                  </span>
+                  <span className="tabular-nums text-slate-600">
+                    {accountSummary?.paidCount ?? 0} {(accountSummary?.paidCount ?? 0) === 1 ? "nota pagada" : "notas pagadas"}
                   </span>
                 </div>
-                <div className="ps-inset rounded-2xl p-3.5">
-                  <span className="block text-xs text-slate-500">Monto vencido ($ ref.)</span>
-                  <span className="mt-0.5 block text-lg font-bold text-[var(--ps-danger-text)]">
-                    ${formatNumberVe(accountSummary?.overduePendingRef ?? 0)}
-                  </span>
-                </div>
-                <div className="ps-inset rounded-2xl p-3.5">
-                  <span className="block text-xs text-slate-500">Notas abiertas / pagadas</span>
-                  <span className="mt-0.5 block text-sm font-semibold text-slate-900">
-                    {(accountSummary?.pendingCount ?? 0) + (accountSummary?.overdueCount ?? 0)} abiertas ·{" "}
-                    {accountSummary?.paidCount ?? 0} pagadas
-                  </span>
-                </div>
-              </div>
+              )}
 
               {accountSummary && accountSummary.payments.length > 0 ? (
                 <div className="space-y-2">
@@ -292,7 +330,7 @@ export function ClientDetailView({
                 </span>
                 <span className="block text-xs text-[var(--ps-text-secondary)]">
                   {accountSummary
-                    ? `${accountSummary.notes.length} notas de entrega · ${accountSummary.quotes.length} cotizaciones`
+                    ? `${accountSummary.notes.length} ${accountSummary.notes.length === 1 ? "nota de entrega" : "notas de entrega"} · ${accountSummary.quotes.length} ${accountSummary.quotes.length === 1 ? "cotización" : "cotizaciones"}`
                     : "Documentos asociados al cliente"}
                 </span>
               </span>
@@ -317,30 +355,48 @@ export function ClientDetailView({
                   <div className="space-y-2">
                     {accountSummary.notes.map((note) => {
                       const meta = getDeliveryNoteStatusMeta(note.status);
+                      const isOpen = note.pendingRefBalance > 0 && note.status !== "VOIDED";
+                      const hasPartialPayment = isOpen && note.pendingRefBalance < note.totalRef;
+
                       return (
                         <Link
                           key={note.id}
                           href={`/notas/${note.id}`}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--ps-border)] bg-[var(--ps-surface-subtle)] px-3 py-2.5 text-xs transition hover:border-[var(--ps-teal-border)]"
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--ps-border)] bg-[var(--ps-surface-subtle)] px-3.5 py-2.5 text-xs transition hover:border-[var(--ps-teal-border)]"
                         >
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span className="font-semibold text-slate-900 tabular-nums">
                               Nota N° {note.noteNumber}
                             </span>
                             <Badge variant={meta.variant}>{meta.label}</Badge>
                             <span className="text-slate-500 tabular-nums">
-                              · {formatDateVe(note.issuedAt)} (vence {formatDateVe(note.dueDate)})
+                              · {formatDateVe(note.issuedAt)}
+                              {isOpen ? ` (vence ${formatDateVe(note.dueDate)})` : ""}
                             </span>
                           </div>
-                          <div className="tabular-nums text-right">
-                            <span className="font-bold text-slate-900">
-                              ${formatNumberVe(note.totalRef)} ref.
-                            </span>
-                            {note.pendingRefBalance > 0 && note.status !== "VOIDED" ? (
-                              <span className="ml-2 text-[var(--ps-warn-text)] font-semibold">
-                                (Saldo: ${formatNumberVe(note.pendingRefBalance)})
-                              </span>
-                            ) : null}
+                          <div className="flex flex-col items-end gap-0.5 tabular-nums text-right">
+                            {isOpen ? (
+                              <>
+                                <span className="font-medium text-[var(--ps-text)]">
+                                  {hasPartialPayment ? "Saldo: " : "Por cobrar: "}
+                                  <DualBalanceInline
+                                    divisas={note.pendingDivisas}
+                                    refAmount={note.pendingRefBalance}
+                                    bcvRate={bcvRate}
+                                  />
+                                </span>
+                                {hasPartialPayment ? (
+                                  <span className="text-[11px] text-slate-500">
+                                    de ${formatNumberVe(note.totalRef)} ref.
+                                  </span>
+                                ) : null}
+                              </>
+                            ) : (
+                              <DualBalanceInline
+                                divisas={note.totalDivisas}
+                                refAmount={note.totalRef}
+                              />
+                            )}
                           </div>
                         </Link>
                       );
@@ -374,9 +430,11 @@ export function ClientDetailView({
                             · {formatDateVe(q.createdAt)}
                           </span>
                         </div>
-                        <span className="font-bold tabular-nums text-slate-900">
-                          ${formatNumberVe(q.totalRef)} ref.
-                        </span>
+                        <DualBalanceInline
+                          divisas={q.totalDivisas}
+                          refAmount={q.totalRef}
+                          bcvRate={bcvRate}
+                        />
                       </Link>
                     ))}
                   </div>

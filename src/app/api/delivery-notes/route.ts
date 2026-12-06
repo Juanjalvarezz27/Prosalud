@@ -45,6 +45,16 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  if (
+    body.initialPayment &&
+    !hasPermission(auth.user.role, "payments:create")
+  ) {
+    return NextResponse.json(
+      { error: getPermissionDeniedMessage("payments:create") },
+      { status: 403 }
+    );
+  }
+
   const result = await createDirectDeliveryNote(body, {
     id: auth.user.id,
     name: auth.user.name,

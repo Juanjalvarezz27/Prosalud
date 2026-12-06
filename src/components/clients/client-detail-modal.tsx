@@ -1,68 +1,129 @@
 "use client";
 
 import * as React from "react";
-import { UserRound } from "lucide-react";
-import { Modal, Skeleton } from "@/src/components/ui";
+import { ArrowLeft, UserRound } from "lucide-react";
+import { Button, Modal, Skeleton } from "@/src/components/ui";
 import type { ClientDetailItem } from "@/src/lib/clients/queries";
+import type { ClientAccountSummary } from "@/src/lib/payments/queries";
 import { ClientDetailView } from "./client-detail-view";
 
 interface ClientDetailModalProps {
   clientId: string | null;
   canManage: boolean;
+  bcvRate?: number | string | null;
+  backLabel?: string;
+  onBack?: () => void;
   onClose: () => void;
   onEdit: (client: ClientDetailItem) => void;
 }
 
+type ClientFetchState =
+  | {
+      requestKey: string;
+      status: "ready";
+      client: ClientDetailItem;
+      accountSummary?: ClientAccountSummary;
+    }
+  | { requestKey: string; status: "error"; error: string };
+
 export function ClientDetailModal({
   clientId,
   canManage,
+  bcvRate,
+  backLabel,
+  onBack,
   onClose,
   onEdit,
 }: ClientDetailModalProps) {
-  const [client, setClient] = React.useState<ClientDetailItem | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
   const [reloadToken, setReloadToken] = React.useState(0);
+  const [fetchState, setFetchState] = React.useState<ClientFetchState | null>(null);
+  const currentKey = clientId ? `${clientId}:${reloadToken}` : "";
 
   React.useEffect(() => {
     if (!clientId) return;
-    let cancelled = false;
+    const controller = new AbortController();
+    const key = `${clientId}:${reloadToken}`;
 
-    fetch(`/api/clients/${clientId}`)
+    fetch(`/api/clients/${clientId}`, {
+      cache: "no-store",
+      signal: controller.signal,
+    })
       .then(async (res) => {
-        const data = (await res.json().catch(() => null)) as
-          | { client?: ClientDetailItem; error?: string }
-          | null;
-        if (cancelled) return;
+        const data = (await res.json().catch(() => null)) as {
+          client?: ClientDetailItem;
+          accountSummary?: ClientAccountSummary;
+          error?: string;
+        } | null;
+        if (controller.signal.aborted) return;
         if (!res.ok || !data?.client) {
-          setError(data?.error ?? "No se pudo cargar el detalle del cliente.");
+          setFetchState({
+            requestKey: key,
+            status: "error",
+            error: data?.error ?? "No se pudo cargar el detalle del cliente.",
+          });
           return;
         }
-        setClient(data.client);
+        setFetchState({
+          requestKey: key,
+          status: "ready",
+          client: data.client,
+          accountSummary: data.accountSummary,
+        });
       })
       .catch(() => {
-        if (!cancelled) {
-          setError("Error de conexión al cargar el detalle del cliente.");
+        if (!controller.signal.aborted) {
+          setFetchState({
+            requestKey: key,
+            status: "error",
+            error: "Error de conexión al cargar el detalle del cliente.",
+          });
         }
       });
 
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [clientId, reloadToken]);
+
+  const activeReady =
+    fetchState && fetchState.requestKey === currentKey && fetchState.status === "ready"
+      ? fetchState
+      : null;
+  const activeError =
+    fetchState && fetchState.requestKey === currentKey && fetchState.status === "error"
+      ? fetchState.error
+      : null;
 
   return (
     <Modal
       open={Boolean(clientId)}
       onClose={onClose}
-      title={client?.name ?? "Detalle de cliente"}
-      description={client ? `Ficha del cliente · ${client.rif}` : "Cargando ficha"}
+      title={activeReady?.client.name ?? "Ficha del cliente"}
+      description={
+        activeReady
+          ? `Ficha del cliente · ${activeReady.client.rif}`
+          : "Cargando ficha del cliente"
+      }
       titleIcon={<UserRound className="h-5 w-5" aria-hidden="true" />}
       size="2xl"
+      footer={
+        onBack ? (
+          <div className="flex w-full flex-wrap items-center justify-between gap-2">
+            <Button type="button" size="sm" variant="outline" onClick={onBack}>
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <span>{backLabel ?? "Volver"}</span>
+            </Button>
+            <Button type="button" size="sm" variant="outline" onClick={onClose}>
+              Cerrar
+            </Button>
+          </div>
+        ) : undefined
+      }
     >
-      {error ? (
+      {activeError ? (
         <div className="space-y-3">
           <p className="text-sm font-medium text-[var(--ps-danger-text)]">
-            {error}
+            {activeError}
           </p>
           <button
             type="button"
@@ -72,9 +133,11 @@ export function ClientDetailModal({
             Reintentar
           </button>
         </div>
-      ) : client && client.id === clientId ? (
+      ) : activeReady ? (
         <ClientDetailView
-          client={client}
+          client={activeReady.client}
+          accountSummary={activeReady.accountSummary}
+          bcvRate={bcvRate}
           canManage={canManage}
           inModal
           onEditFromModal={onEdit}

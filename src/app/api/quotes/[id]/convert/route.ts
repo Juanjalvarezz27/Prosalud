@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isPlainObject } from "@/src/lib/api/http";
 import { requireApiPermission } from "@/src/lib/auth/current-user";
+import { getPermissionDeniedMessage, hasPermission } from "@/src/lib/auth/permissions";
 import {
   convertQuoteToDeliveryNote,
   getQuoteConversionPreview,
@@ -55,6 +56,16 @@ export async function POST(request: NextRequest, { params }: ConvertRouteParams)
     }
   }
   const body = parsedBody as ConvertQuotePayload;
+
+  if (
+    body.initialPayment &&
+    !hasPermission(auth.user.role, "payments:create")
+  ) {
+    return NextResponse.json(
+      { error: getPermissionDeniedMessage("payments:create") },
+      { status: 403 }
+    );
+  }
 
   const result = await convertQuoteToDeliveryNote(id, body, {
     id: auth.user.id,

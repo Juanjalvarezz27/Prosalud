@@ -45,10 +45,10 @@ Registro vivo de decisiones técnicas, supuestos (`S1`–`S17`) y avance por fas
 
 ## 3. Estado actual de avance
 
-- **Fase actual:** Fase 5 completada (`5.1`–`5.9`); siguiente: **Fase 6 — Notas de entrega (`6.1`)**.
+- **Fase actual:** Fase 7 completada (`7.1`–`7.10`); siguiente: **Fase 8 — Documentos PDF y envío por WhatsApp (`8.1`)**.
 - **Avance verificado:**
-  - Proyecto Next.js (`16.4.6`), TypeScript y Tailwind v4 base arrancan (`next dev`) y compilan (`next build`) sin errores.
-  - Módulo completo de Cotizaciones: numeración concurrente segura (`COT-XXXX`), listado paginado con filtros y vigencia, creación/edición/duplicación con snapshots inmutables, descuentos `R9`/`S5`, flujo móvil `Anexo B.3` y expiración automática `Anexo A.3.4`.
+  - Proyecto Next.js (`16.4.6`), TypeScript y Tailwind v4 base arrancan (`next dev`) y compilan (`next build`) sin errores, y las 120 pruebas automatizadas (36 suites) pasan contra PostgreSQL en Neon.
+  - Módulos completos de Cotizaciones (`5.1`–`5.9`), Notas de entrega (`6.1`–`6.6`) y Pagos, crédito y cuentas por cobrar (`7.1`–`7.10`): pago por productos y por monto (`R15`/`R16`), medios combinados, pago al emitir (Contado / Crédito 10 días), saldos duales sin ambigüedad (`En efectivo $` | `o en Bs.`), cobranza agrupada por cliente con ficha modal integrada y tasa BCV con actualización automática.
 - **Insumos del cliente disponibles en el repositorio:**
   - Logos en `public/logo.png` y `public/Logoredondo.png`.
   - Catálogo en `docs/Lista_de_Precios_Agosto_2026.xlsx`.
@@ -61,7 +61,7 @@ Registro vivo de decisiones técnicas, supuestos (`S1`–`S17`) y avance por fas
   - [x] Fase 4 — Clientes (`4.1`–`4.6`)
   - [x] Fase 5 — Cotizaciones (`5.1`–`5.9`)
   - [x] Fase 6 — Notas de entrega (`6.1`–`6.6`)
-  - [ ] Fase 7 — Pagos, crédito y cuentas por cobrar (`7.1`–`7.10`)
+  - [x] Fase 7 — Pagos, crédito y cuentas por cobrar (`7.1`–`7.10`)
   - [ ] Fase 8 — Documentos PDF y envío por WhatsApp (`8.1`–`8.7`)
   - [ ] Fase 9 — Estadísticas y alertas de cobro (`9.1`–`9.6`)
   - [ ] Fase 10 — Experiencia móvil, PWA y pulido (`10.1`–`10.8`)

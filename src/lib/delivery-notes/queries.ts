@@ -1,6 +1,7 @@
 import type { DeliveryNoteStatus, Prisma } from "../../generated/prisma/client.js";
 import type { PaymentHistoryItem } from "../payments/service.ts";
 import { prisma } from "../prisma.ts";
+import { sumPendingDivisasNumber } from "./balances.ts";
 import {
   buildPaginatedResult,
   getPrismaPagination,
@@ -17,6 +18,7 @@ import {
 } from "../dates.ts";
 
 export type DeliveryNoteEffectiveStatus = DeliveryNoteStatus;
+export type DeliveryNotePaymentTerm = "CONTADO" | "CREDITO";
 export type DeliveryNoteStatusFilter =
   | "all"
   | "pending"
@@ -37,6 +39,8 @@ export interface DeliveryNoteListItem {
   totalDivisas: number;
   totalBs: number;
   pendingRefBalance: number;
+  pendingDivisas: number;
+  paymentTerm: DeliveryNotePaymentTerm;
   bcvRate: number;
   bcvRateDate: string;
   itemsCount: number;
@@ -101,6 +105,24 @@ export function deriveDeliveryNoteStatus(
   if (pendingRefBalance <= 0) return "PAID";
   if (isCreditOverdue(issuedAt, now)) return "OVERDUE";
   return "PENDING";
+}
+
+// Determina si fue emitida de contado (saldada completa al emitir) o a crédito (7.6 / S4)
+export function deriveDeliveryNotePaymentTerm(params: {
+  totalRef: number;
+  issuedAt: Date;
+  payments: Array<{ paidAt: Date; totalRefCanceled: { toString(): string } | number }>;
+}): DeliveryNotePaymentTerm {
+  const issuedMs = params.issuedAt.getTime();
+  const paidAtEmission = params.payments.reduce((acc, p) => {
+    if (Math.abs(p.paidAt.getTime() - issuedMs) <= 10_000) {
+      return acc + Number(p.totalRefCanceled);
+    }
+    return acc;
+  }, 0);
+  return paidAtEmission + 0.001 >= params.totalRef && params.totalRef > 0
+    ? "CONTADO"
+    : "CREDITO";
 }
 
 export function parseDeliveryNoteListFilters(
@@ -225,12 +247,31 @@ export async function listDeliveryNotes(
       orderBy,
       include: {
         _count: { select: { items: true } },
+        items: {
+          where: { pendingRefBalance: { gt: 0 } },
+          select: {
+            totalRef: true,
+            totalDivisas: true,
+            pendingRefBalance: true,
+          },
+        },
+        payments: {
+          select: {
+            paidAt: true,
+            totalRefCanceled: true,
+          },
+        },
       },
     }),
   ]);
 
   const items: DeliveryNoteListItem[] = rows.map((row) => {
     const pendingRef = Number(row.pendingRefBalance);
+    const totalRef = Number(row.totalRef);
+    const pendingDivisas =
+      row.status === "VOIDED" || pendingRef <= 0
+        ? 0
+        : sumPendingDivisasNumber(row.items);
     return {
       id: row.id,
       noteNumber: row.noteNumber,
@@ -240,10 +281,16 @@ export async function listDeliveryNotes(
       clientId: row.clientId,
       clientName: row.clientNameSnapshot,
       clientRif: row.clientRifSnapshot,
-      totalRef: Number(row.totalRef),
+      totalRef,
       totalDivisas: Number(row.totalDivisas),
       totalBs: Number(row.totalBs),
       pendingRefBalance: pendingRef,
+      pendingDivisas,
+      paymentTerm: deriveDeliveryNotePaymentTerm({
+        totalRef,
+        issuedAt: row.issuedAt,
+        payments: row.payments,
+      }),
       bcvRate: Number(row.bcvRateSnapshot),
       bcvRateDate: row.bcvRateDateSnapshot,
       itemsCount: row._count.items,
@@ -288,6 +335,11 @@ export async function getDeliveryNoteDetail(
   if (!row) return null;
 
   const pendingRef = Number(row.pendingRefBalance);
+  const totalRef = Number(row.totalRef);
+  const pendingDivisas =
+    row.status === "VOIDED" || pendingRef <= 0
+      ? 0
+      : sumPendingDivisasNumber(row.items);
 
   return {
     id: row.id,
@@ -305,10 +357,16 @@ export async function getDeliveryNoteDetail(
     discountType: row.discountType,
     discountValue: row.discountValue ? row.discountValue.toString() : null,
     discountTotalRef: Number(row.discountTotalRef),
-    totalRef: Number(row.totalRef),
+    totalRef,
     totalDivisas: Number(row.totalDivisas),
     totalBs: Number(row.totalBs),
     pendingRefBalance: pendingRef,
+    pendingDivisas,
+    paymentTerm: deriveDeliveryNotePaymentTerm({
+      totalRef,
+      issuedAt: row.issuedAt,
+      payments: row.payments,
+    }),
     bcvRate: Number(row.bcvRateSnapshot),
     bcvRateDate: row.bcvRateDateSnapshot,
     itemsCount: row.items.length,

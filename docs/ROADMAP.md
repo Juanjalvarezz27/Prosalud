@@ -706,15 +706,15 @@ Total: **12 fases y 92 subfases**.
 - **Listo cuando:** se cumplen los criterios de cierre.
 
 **Criterios de cierre de la Fase 7**
-- [ ] R15 (casos A a E) se reproduce exactamente al centavo en pruebas automatizadas.
-- [ ] Un pago combinado se registra y reparte bien.
-- [ ] Un abono usa la tasa del día del abono.
-- [ ] El saldo queda en 0,00 exacto y la nota pasa a pagada sola.
-- [ ] No se puede pagar más que el saldo.
-- [ ] Una nota con saldo y vencimiento pasado aparece como vencida.
-- [ ] Estado de cuenta y cuentas por cobrar muestran datos correctos y paginados.
-- [ ] El trabajador registra pagos pero no anula notas.
-- [ ] Pagos simultáneos sobre la misma nota no generan saldos incorrectos.
+- [x] R15 (casos A a E) se reproduce exactamente al centavo en pruebas automatizadas.
+- [x] Un pago combinado se registra y reparte bien.
+- [x] Un abono usa la tasa del día del abono.
+- [x] El saldo queda en 0,00 exacto y la nota pasa a pagada sola.
+- [x] No se puede pagar más que el saldo.
+- [x] Una nota con saldo y vencimiento pasado aparece como vencida.
+- [x] Estado de cuenta y cuentas por cobrar muestran datos correctos y paginados.
+- [x] El trabajador registra pagos pero no anula notas.
+- [x] Pagos simultáneos sobre la misma nota no generan saldos incorrectos.
 
 ---
 

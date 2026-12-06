@@ -11,7 +11,14 @@ import {
   Wallet,
 } from "lucide-react";
 import { AppShell } from "@/src/components/layout/app-shell";
-import { Badge, Button, Skeleton, type BadgeVariant } from "@/src/components/ui";
+import {
+  Badge,
+  Button,
+  DualBalanceChoice,
+  DualBalanceInline,
+  Skeleton,
+  type BadgeVariant,
+} from "@/src/components/ui";
 import type { PaymentMethodType } from "@/src/generated/prisma/client";
 import type { BcvIndicatorData } from "@/src/lib/bcv/labels";
 import { formatPhoneDisplay } from "@/src/lib/clients/normalize";
@@ -143,9 +150,16 @@ export function DeliveryNoteDetailView({
           </div>
 
           <div className="flex flex-col items-end gap-1.5">
-            <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
+            <div className="flex flex-wrap items-center justify-end gap-1.5">
+              <Badge variant={note.paymentTerm === "CONTADO" ? "success" : "info"} hideDefaultIcon>
+                {note.paymentTerm === "CONTADO" ? "Contado" : "Crédito"}
+              </Badge>
+              <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
+            </div>
             <span className="text-[11px] font-medium tabular-nums text-[var(--ps-text-secondary)]">
-              Vence el {formatDateVe(note.dueDate)}
+              {note.paymentTerm === "CONTADO"
+                ? "Pagada al emitir"
+                : `Vence el ${formatDateVe(note.dueDate)}`}
             </span>
           </div>
         </div>
@@ -221,8 +235,8 @@ export function DeliveryNoteDetailView({
       </section>
 
       {/* Totales dobles congelados, tasa BCV y saldo pendiente */}
-      <section className="ps-layer-2 rounded-[var(--ps-radius-xl)] border border-[var(--ps-border)] p-4 sm:p-5 space-y-3">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
+      <section className="ps-layer-2 rounded-[var(--ps-radius-xl)] border border-[var(--ps-border)] p-4 sm:p-5 space-y-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div>
             <p className="text-center text-xs text-[var(--ps-text-secondary)]">
               Total Divisas ($)
@@ -238,15 +252,6 @@ export function DeliveryNoteDetailView({
             </p>
             <p className="mt-0.5 text-center text-2xl font-bold tabular-nums text-[var(--ps-teal-700)]">
               {formatNumberVe(note.totalBs)} Bs.
-            </p>
-          </div>
-
-          <div>
-            <p className="text-center text-xs text-[var(--ps-text-secondary)]">
-              Saldo pendiente ($ ref.)
-            </p>
-            <p className="mt-0.5 text-center text-2xl font-bold tabular-nums text-[var(--ps-text)]">
-              ${formatNumberVe(note.pendingRefBalance)}
             </p>
           </div>
 
@@ -267,6 +272,20 @@ export function DeliveryNoteDetailView({
             ) : null}
           </div>
         </div>
+
+        {note.status !== "VOIDED" && note.pendingRefBalance > 0 ? (
+          <div className="border-t border-[var(--ps-border)] pt-3.5">
+            <span className="mb-2 block text-xs font-semibold text-[var(--ps-text)]">
+              Saldo pendiente por cobrar
+            </span>
+            <DualBalanceChoice
+              compact
+              divisas={note.pendingDivisas}
+              refAmount={note.pendingRefBalance}
+              bcvRate={bcvIndicator?.hasRate ? bcvIndicator.value : null}
+            />
+          </div>
+        ) : null}
       </section>
 
       {note.notes ? (
@@ -288,8 +307,13 @@ export function DeliveryNoteDetailView({
             <span>Pagos y abonos ({note.payments.length})</span>
           </h3>
           {note.pendingRefBalance > 0 && note.status !== "VOIDED" ? (
-            <span className="text-xs font-medium tabular-nums text-[var(--ps-text-secondary)]">
-              Por cobrar: ${formatNumberVe(note.pendingRefBalance)} ref.
+            <span className="text-xs font-medium text-[var(--ps-text-secondary)]">
+              Por cobrar:{" "}
+              <DualBalanceInline
+                divisas={note.pendingDivisas}
+                refAmount={note.pendingRefBalance}
+                bcvRate={bcvIndicator?.hasRate ? bcvIndicator.value : null}
+              />
             </span>
           ) : null}
         </div>

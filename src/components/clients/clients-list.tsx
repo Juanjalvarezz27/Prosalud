@@ -29,6 +29,7 @@ export interface ClientsListProps {
   initialData: ClientListResponse;
   canCreate: boolean;
   canManage: boolean;
+  bcvRate?: number | string | null;
 }
 
 function getClientInitials(name: string) {
@@ -82,6 +83,7 @@ export function ClientsList({
   initialData,
   canCreate,
   canManage,
+  bcvRate,
 }: ClientsListProps) {
   const { query, setQuery, isPending, refresh } =
     useUrlSearchFilters(initialData.filters.q);
@@ -232,6 +234,7 @@ export function ClientsList({
       <ClientDetailModal
         clientId={detailClientId}
         canManage={canManage}
+        bcvRate={bcvRate}
         onClose={() => setDetailClientId(null)}
         onEdit={(client) => {
           setDetailClientId(null);

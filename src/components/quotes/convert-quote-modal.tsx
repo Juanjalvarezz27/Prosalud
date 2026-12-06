@@ -9,9 +9,15 @@ import {
   UserCheck,
 } from "lucide-react";
 import { Button, Modal, Skeleton } from "@/src/components/ui";
+import {
+  evaluateInitialPayment,
+  InitialPaymentSection,
+  useInitialPaymentState,
+} from "@/src/components/delivery-notes/initial-payment-section";
 import type { ClientListItem } from "@/src/lib/clients/queries";
 import type { QuoteConversionPreview } from "@/src/lib/delivery-notes/service";
 import { formatNumberVe } from "@/src/lib/format";
+import { parseCents, parseRate } from "@/src/lib/money";
 import { notify } from "@/src/lib/notify";
 import { QuoteClientSelector } from "./quote-client-selector";
 
@@ -23,6 +29,10 @@ export interface ConvertQuotePanelProps {
   onConverted?: (noteId: string) => void;
 }
 
+type PreviewFetchState =
+  | { requestKey: string; status: "ready"; preview: QuoteConversionPreview }
+  | { requestKey: string; status: "error"; error: string };
+
 // Panel de formalización de cotización en Nota de Entrega (ancho desktop, 2 columnas, sin modal sobre modal)
 export function ConvertQuotePanel({
   quoteId,
@@ -32,25 +42,21 @@ export function ConvertQuotePanel({
   onConverted,
 }: ConvertQuotePanelProps) {
   const router = useRouter();
-  const [loading, setLoading] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-  const [preview, setPreview] = React.useState<QuoteConversionPreview | null>(null);
+  const [fetchState, setFetchState] = React.useState<PreviewFetchState | null>(null);
   const [selectedClient, setSelectedClient] = React.useState<ClientListItem | null>(
     null
   );
   const [changingClient, setChangingClient] = React.useState(false);
   const [notes, setNotes] = React.useState("");
+  const paymentState = useInitialPaymentState();
+
+  const requestKey = active ? quoteId : "";
 
   React.useEffect(() => {
     if (!active) return;
     const controller = new AbortController();
-    setLoading(true);
-    setError(null);
-    setPreview(null);
-    setSelectedClient(null);
-    setChangingClient(false);
-    setNotes("");
+    const key = quoteId;
 
     async function loadPreview() {
       try {
@@ -62,22 +68,28 @@ export function ConvertQuotePanel({
           error?: string;
         } | null;
 
+        if (controller.signal.aborted) return;
+
         if (!res.ok || !data?.preview) {
-          setError(data?.error ?? "No se pudo preparar la conversión.");
+          setFetchState({
+            requestKey: key,
+            status: "error",
+            error: data?.error ?? "No se pudo preparar la conversión.",
+          });
           return;
         }
 
-        setPreview(data.preview);
-        if (!data.preview.clientId || !data.preview.clientActive) {
-          setChangingClient(true);
-        }
+        setFetchState({ requestKey: key, status: "ready", preview: data.preview });
+        setSelectedClient(null);
+        setChangingClient(!data.preview.clientId || !data.preview.clientActive);
+        setNotes("");
       } catch {
         if (!controller.signal.aborted) {
-          setError("Error de conexión al verificar la tasa BCV.");
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
+          setFetchState({
+            requestKey: key,
+            status: "error",
+            error: "Error de conexión al verificar la tasa BCV.",
+          });
         }
       }
     }
@@ -85,6 +97,44 @@ export function ConvertQuotePanel({
     void loadPreview();
     return () => controller.abort();
   }, [active, quoteId]);
+
+  const loading = Boolean(
+    active && (!fetchState || fetchState.requestKey !== requestKey)
+  );
+  const error =
+    fetchState && fetchState.requestKey === requestKey && fetchState.status === "error"
+      ? fetchState.error
+      : null;
+  const preview =
+    fetchState && fetchState.requestKey === requestKey && fetchState.status === "ready"
+      ? fetchState.preview
+      : null;
+
+  const paymentEvaluation = React.useMemo(() => {
+    if (!preview) {
+      return {
+        isValid: true,
+        error: null,
+        payload: null,
+        resultingTerm: "CREDITO" as const,
+        remainingRefCents: 0n,
+        remainingDivisasCents: 0n,
+        canceledRefCents: 0n,
+      };
+    }
+    const rateScaled = parseRate(preview.currentBcvRate);
+    return evaluateInitialPayment({
+      state: paymentState,
+      lines: preview.lines.map((line) => ({
+        description: line.description,
+        totalRefCents: parseCents(line.totalRef),
+        totalDivisasCents: parseCents(line.totalDivisas),
+      })),
+      totalRefCents: parseCents(preview.totalRef),
+      totalDivisasCents: parseCents(preview.totalDivisas),
+      rateScaled: rateScaled > 0n ? rateScaled : null,
+    });
+  }, [paymentState, preview]);
 
   const effectiveClientId =
     selectedClient?.id ??
@@ -97,6 +147,10 @@ export function ConvertQuotePanel({
       notify.warning("Selecciona o registra un cliente formal para emitir la nota.");
       return;
     }
+    if (!paymentEvaluation.isValid) {
+      notify.error(paymentEvaluation.error ?? "Revisa los datos del pago inicial.");
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -107,6 +161,7 @@ export function ConvertQuotePanel({
           clientId: effectiveClientId,
           confirmRateChange: true,
           notes: notes.trim() || null,
+          initialPayment: paymentEvaluation.payload,
         }),
       });
       const data = (await res.json().catch(() => null)) as {
@@ -286,6 +341,15 @@ export function ConvertQuotePanel({
         />
       </label>
 
+      {/* 4. Condición y pago al emitir (7.6) */}
+      <InitialPaymentSection
+        state={paymentState}
+        evaluation={paymentEvaluation}
+        totalDivisasCents={parseCents(preview.totalDivisas)}
+        totalBsCents={parseCents(preview.newTotalBs)}
+        disabled={submitting}
+      />
+
       {/* Barra de acción */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ps-border)] pt-4">
         {onCancel ? (
@@ -307,7 +371,7 @@ export function ConvertQuotePanel({
           type="button"
           size="md"
           variant="primary"
-          disabled={submitting || !hasFormalClient}
+          disabled={submitting || !hasFormalClient || !paymentEvaluation.isValid}
           onClick={() => void handleConfirm()}
           className="gap-1.5"
         >

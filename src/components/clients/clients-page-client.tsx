@@ -79,6 +79,7 @@ export function ClientsPageClient({
         initialData={initialData}
         canCreate={canCreate}
         canManage={canManage}
+        bcvRate={bcvIndicator?.hasRate ? bcvIndicator.value : null}
       />
 
       {canCreate ? (

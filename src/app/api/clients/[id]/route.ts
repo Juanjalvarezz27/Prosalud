@@ -4,6 +4,7 @@ import { prisma } from "@/src/lib/prisma";
 import { requireApiPermission } from "@/src/lib/auth/current-user";
 import { getClientById } from "@/src/lib/clients/queries";
 import { validateClientInput } from "@/src/lib/clients/validation";
+import { getClientAccountSummary } from "@/src/lib/payments/queries";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -22,7 +23,9 @@ export async function GET(_request: NextRequest, context: RouteContext) {
     return NextResponse.json({ error: "Cliente no encontrado." }, { status: 404 });
   }
 
-  return NextResponse.json({ client });
+  const accountSummary = await getClientAccountSummary(id);
+
+  return NextResponse.json({ client, accountSummary });
 }
 
 // Edición de clientes (solo ADMIN según R12 / S7 - 4.4)

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -244,12 +245,12 @@ export function ClientImportClient({
   return (
     <div className="space-y-4">
       {!inModal ? (
-        <a
+        <Link
           href="/clientes"
           className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors"
         >
           ← Volver al directorio de clientes
-        </a>
+        </Link>
       ) : null}
 
       <Card layer={1} padding="lg" className="space-y-4">

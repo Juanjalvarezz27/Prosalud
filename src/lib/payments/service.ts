@@ -1,4 +1,4 @@
-import type { PaymentMethodType, PaymentMode } from "../../generated/prisma/client.js";
+import type { PaymentMethodType, PaymentMode, Prisma } from "../../generated/prisma/client.js";
 import { getActiveBcvRate } from "../bcv/service.ts";
 import { centsToDecimalString, parseCents, parseRate } from "../money.ts";
 import { prisma } from "../prisma.ts";
@@ -10,11 +10,30 @@ import {
 import {
   validatePaymentMethods,
   type RawPaymentMethodEntry,
+  type ValidatedPaymentMethodEntry,
 } from "./validation.ts";
 
 export interface RegisterPaymentPayload {
   mode: PaymentMode;
   methods: RawPaymentMethodEntry[];
+  cashUsdLineIds?: string[];
+  bsLineIds?: string[];
+  selectedCashLineIds?: string[];
+}
+
+export interface InitialPaymentPayload {
+  mode: PaymentMode;
+  methods: RawPaymentMethodEntry[];
+  cashUsdLineIndexes?: number[];
+  bsLineIndexes?: number[];
+  selectedCashLineIndexes?: number[];
+}
+
+export interface ValidatedPaymentRequest {
+  mode: PaymentMode;
+  methods: ValidatedPaymentMethodEntry[];
+  cashUsdCents: bigint;
+  bsCents: bigint;
   cashUsdLineIds?: string[];
   bsLineIds?: string[];
   selectedCashLineIds?: string[];
@@ -70,6 +89,264 @@ function parseOptionalLineIdArray(
   return { ok: true, ids };
 }
 
+// Valida estructura de solicitud de pago y medios de pago R18 antes de abrir transacción
+export function validateRegisterPaymentPayload(
+  payload: RegisterPaymentPayload
+): { ok: true; data: ValidatedPaymentRequest } | { ok: false; error: string } {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return { ok: false, error: "Cuerpo de solicitud inválido." };
+  }
+  if (payload.mode !== "BY_PRODUCTS" && payload.mode !== "BY_AMOUNT") {
+    return { ok: false, error: "Modo de pago inválido." };
+  }
+
+  const cashLineIdsCheck = parseOptionalLineIdArray(
+    payload.cashUsdLineIds,
+    "de productos en divisas"
+  );
+  if (!cashLineIdsCheck.ok) {
+    return { ok: false, error: cashLineIdsCheck.error };
+  }
+  const bsLineIdsCheck = parseOptionalLineIdArray(
+    payload.bsLineIds,
+    "de productos en Bs."
+  );
+  if (!bsLineIdsCheck.ok) {
+    return { ok: false, error: bsLineIdsCheck.error };
+  }
+  const selectedCashCheck = parseOptionalLineIdArray(
+    payload.selectedCashLineIds,
+    "de selección de efectivo"
+  );
+  if (!selectedCashCheck.ok) {
+    return { ok: false, error: selectedCashCheck.error };
+  }
+
+  const methodsCheck = validatePaymentMethods(payload.methods);
+  if (!methodsCheck.ok) {
+    return { ok: false, error: methodsCheck.error };
+  }
+
+  return {
+    ok: true,
+    data: {
+      mode: payload.mode,
+      methods: methodsCheck.methods,
+      cashUsdCents: methodsCheck.cashUsdCents,
+      bsCents: methodsCheck.bsCents,
+      cashUsdLineIds: cashLineIdsCheck.ids,
+      bsLineIds: bsLineIdsCheck.ids,
+      selectedCashLineIds: selectedCashCheck.ids,
+    },
+  };
+}
+
+// Convierte índices de línea en IDs reales cuando el pago se emite junto con la nota (7.6)
+export function resolveInitialPaymentPayload(
+  payload: InitialPaymentPayload,
+  orderedItemIds: string[]
+): { ok: true; data: RegisterPaymentPayload } | { ok: false; error: string } {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return { ok: false, error: "Formato de pago inicial inválido." };
+  }
+
+  const mapIndexes = (
+    indexes: number[] | undefined,
+    label: string
+  ): { ok: true; ids: string[] | undefined } | { ok: false; error: string } => {
+    if (indexes === undefined || indexes === null) {
+      return { ok: true, ids: undefined };
+    }
+    if (!Array.isArray(indexes)) {
+      return { ok: false, error: `El listado ${label} tiene un formato inválido.` };
+    }
+    const ids: string[] = [];
+    for (const rawIdx of indexes) {
+      if (
+        typeof rawIdx !== "number" ||
+        !Number.isInteger(rawIdx) ||
+        rawIdx < 0 ||
+        rawIdx >= orderedItemIds.length
+      ) {
+        return { ok: false, error: `Índice de línea inválido en ${label}.` };
+      }
+      ids.push(orderedItemIds[rawIdx]);
+    }
+    return { ok: true, ids };
+  };
+
+  const cashIds = mapIndexes(payload.cashUsdLineIndexes, "de productos en divisas");
+  if (!cashIds.ok) return cashIds;
+  const bsIds = mapIndexes(payload.bsLineIndexes, "de productos en Bs.");
+  if (!bsIds.ok) return bsIds;
+  const selectedCashIds = mapIndexes(
+    payload.selectedCashLineIndexes,
+    "de selección de efectivo"
+  );
+  if (!selectedCashIds.ok) return selectedCashIds;
+
+  return {
+    ok: true,
+    data: {
+      mode: payload.mode,
+      methods: payload.methods,
+      cashUsdLineIds: cashIds.ids,
+      bsLineIds: bsIds.ids,
+      selectedCashLineIds: selectedCashIds.ids,
+    },
+  };
+}
+
+// Aplica un pago validado dentro de una transacción Prisma existente (usado en abonos y pago al emitir)
+export async function applyValidatedPaymentInTx(params: {
+  tx: Prisma.TransactionClient;
+  noteId: string;
+  validated: ValidatedPaymentRequest;
+  bcvRateValue: string;
+  bcvRateDate: string;
+  actor: QuoteActor;
+  paidAt?: Date;
+}): Promise<{
+  paymentId: string;
+  newPendingRefBalance: string;
+  status: "PENDING" | "PAID";
+}> {
+  const { tx, noteId, validated, bcvRateValue, bcvRateDate, actor, paidAt } = params;
+  const rateScaled = parseRate(bcvRateValue);
+
+  const locked = await tx.$queryRawUnsafe<Array<{ id: string }>>(
+    `SELECT "id" FROM "DeliveryNote" WHERE "id" = $1 FOR UPDATE`,
+    noteId
+  );
+  if (locked.length === 0) {
+    throw new Error("NOTE_NOT_FOUND");
+  }
+
+  const note = await tx.deliveryNote.findUnique({
+    where: { id: noteId },
+    include: {
+      items: { orderBy: { lineOrder: "asc" } },
+    },
+  });
+  if (!note) throw new Error("NOTE_NOT_FOUND");
+  if (note.status === "VOIDED") throw new Error("NOTE_VOIDED");
+
+  const currentPending = parseCents(note.pendingRefBalance.toString());
+  if (currentPending <= 0n) throw new Error("NOTE_ALREADY_PAID");
+
+  const calcInput: PaymentAllocationInput =
+    validated.mode === "BY_PRODUCTS"
+      ? {
+          mode: "BY_PRODUCTS",
+          cashUsdLineIds: validated.cashUsdLineIds ?? [],
+          bsLineIds: validated.bsLineIds,
+          bsCents:
+            !validated.bsLineIds || validated.bsLineIds.length === 0
+              ? validated.bsCents
+              : undefined,
+        }
+      : {
+          mode: "BY_AMOUNT",
+          cashUsdCents: validated.cashUsdCents,
+          bsCents: validated.bsCents,
+          selectedCashLineIds: validated.selectedCashLineIds,
+        };
+
+  const calc = calculatePaymentAllocation({
+    lines: note.items.map((item) => ({
+      id: item.id,
+      lineOrder: item.lineOrder,
+      description: item.descriptionSnapshot,
+      totalRefCents: parseCents(item.totalRef.toString()),
+      totalDivisasCents: parseCents(item.totalDivisas.toString()),
+      pendingRefCents: parseCents(item.pendingRefBalance.toString()),
+    })),
+    bcvRate: rateScaled,
+    input: calcInput,
+  });
+
+  if (!calc.ok) {
+    throw new Error(`CALC_ERROR:${calc.error}`);
+  }
+
+  if (validated.mode === "BY_PRODUCTS") {
+    if (validated.cashUsdCents !== calc.totalCashUsdCents) {
+      throw new Error(
+        `CALC_ERROR:El monto en efectivo $ (${centsToDecimalString(validated.cashUsdCents)}) debe coincidir con el total de las líneas marcadas en divisas ($${centsToDecimalString(calc.totalCashUsdCents)}).`
+      );
+    }
+    if (
+      validated.bsLineIds &&
+      validated.bsLineIds.length > 0 &&
+      validated.bsCents !== calc.totalBsCents
+    ) {
+      throw new Error(
+        `CALC_ERROR:El monto en Bs. (${centsToDecimalString(validated.bsCents)}) debe coincidir con las líneas marcadas en Bs. (${centsToDecimalString(calc.totalBsCents)} Bs.).`
+      );
+    }
+  }
+
+  const payment = await tx.payment.create({
+    data: {
+      deliveryNoteId: note.id,
+      mode: validated.mode,
+      bcvRateSnapshot: bcvRateValue,
+      bcvRateDateSnapshot: bcvRateDate,
+      totalCashUsd: centsToDecimalString(calc.totalCashUsdCents),
+      totalBs: centsToDecimalString(calc.totalBsCents),
+      totalRefCanceled: centsToDecimalString(calc.totalRefCanceledCents),
+      ...(paidAt ? { paidAt } : {}),
+      createdById: actor.id,
+      creatorNameSnapshot: actor.name,
+      methods: {
+        create: validated.methods.map((m) => ({
+          method: m.method,
+          amount: centsToDecimalString(m.amountCents),
+          reference: m.reference,
+        })),
+      },
+      allocations: {
+        create: calc.lineApplications.map((app) => ({
+          deliveryNoteItemId: app.deliveryNoteItemId,
+          cashUsdApplied: centsToDecimalString(app.cashUsdAppliedCents),
+          refCanceledByCash: centsToDecimalString(app.refCanceledByCashCents),
+          refCanceledByBs: centsToDecimalString(app.refCanceledByBsCents),
+          totalRefCanceled: centsToDecimalString(app.totalRefCanceledCents),
+        })),
+      },
+    },
+    select: { id: true },
+  });
+
+  await Promise.all(
+    calc.lineApplications.map((app) =>
+      tx.deliveryNoteItem.update({
+        where: { id: app.deliveryNoteItemId },
+        data: {
+          pendingRefBalance: centsToDecimalString(app.newPendingRefCents),
+        },
+      })
+    )
+  );
+
+  const nextStatus: "PENDING" | "PAID" =
+    calc.newNotePendingRefCents === 0n ? "PAID" : "PENDING";
+
+  await tx.deliveryNote.update({
+    where: { id: note.id },
+    data: {
+      pendingRefBalance: centsToDecimalString(calc.newNotePendingRefCents),
+      status: nextStatus,
+    },
+  });
+
+  return {
+    paymentId: payment.id,
+    newPendingRefBalance: centsToDecimalString(calc.newNotePendingRefCents),
+    status: nextStatus,
+  };
+}
+
 // Registra un pago de forma atómica con lock de fila anti-sobrepago (7.2 / 7.10 / R6 / R7 / R16)
 export async function registerDeliveryNotePayment(
   noteId: string,
@@ -82,32 +359,9 @@ export async function registerDeliveryNotePayment(
     status: "PENDING" | "PAID";
   }>
 > {
-  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-    return { ok: false, error: "Cuerpo de solicitud inválido.", status: 400 };
-  }
-  if (payload.mode !== "BY_PRODUCTS" && payload.mode !== "BY_AMOUNT") {
-    return { ok: false, error: "Modo de pago inválido.", status: 400 };
-  }
-
-  const cashLineIdsCheck = parseOptionalLineIdArray(payload.cashUsdLineIds, "de productos en divisas");
-  if (!cashLineIdsCheck.ok) {
-    return { ok: false, error: cashLineIdsCheck.error, status: 400 };
-  }
-  const bsLineIdsCheck = parseOptionalLineIdArray(payload.bsLineIds, "de productos en Bs.");
-  if (!bsLineIdsCheck.ok) {
-    return { ok: false, error: bsLineIdsCheck.error, status: 400 };
-  }
-  const selectedCashCheck = parseOptionalLineIdArray(
-    payload.selectedCashLineIds,
-    "de selección de efectivo"
-  );
-  if (!selectedCashCheck.ok) {
-    return { ok: false, error: selectedCashCheck.error, status: 400 };
-  }
-
-  const methodsCheck = validatePaymentMethods(payload.methods);
-  if (!methodsCheck.ok) {
-    return { ok: false, error: methodsCheck.error, status: 400 };
+  const validatedCheck = validateRegisterPaymentPayload(payload);
+  if (!validatedCheck.ok) {
+    return { ok: false, error: validatedCheck.error, status: 400 };
   }
 
   const activeRate = await getActiveBcvRate();
@@ -119,142 +373,17 @@ export async function registerDeliveryNotePayment(
     };
   }
 
-  const rateScaled = parseRate(activeRate.rate.value);
-
   try {
-    const result = await prisma.$transaction(async (tx) => {
-      // Lock exclusivo sobre la nota para serializar pagos concurrentes (7.10)
-      const locked = await tx.$queryRawUnsafe<Array<{ id: string }>>(
-        `SELECT "id" FROM "DeliveryNote" WHERE "id" = $1 FOR UPDATE`,
-        noteId
-      );
-      if (locked.length === 0) {
-        throw new Error("NOTE_NOT_FOUND");
-      }
-
-      const note = await tx.deliveryNote.findUnique({
-        where: { id: noteId },
-        include: {
-          items: { orderBy: { lineOrder: "asc" } },
-        },
-      });
-      if (!note) throw new Error("NOTE_NOT_FOUND");
-      if (note.status === "VOIDED") throw new Error("NOTE_VOIDED");
-
-      const currentPending = parseCents(note.pendingRefBalance.toString());
-      if (currentPending <= 0n) throw new Error("NOTE_ALREADY_PAID");
-
-      const calcInput: PaymentAllocationInput =
-        payload.mode === "BY_PRODUCTS"
-          ? {
-              mode: "BY_PRODUCTS",
-              cashUsdLineIds: cashLineIdsCheck.ids ?? [],
-              bsLineIds: bsLineIdsCheck.ids,
-              bsCents:
-                !bsLineIdsCheck.ids || bsLineIdsCheck.ids.length === 0
-                  ? methodsCheck.bsCents
-                  : undefined,
-            }
-          : {
-              mode: "BY_AMOUNT",
-              cashUsdCents: methodsCheck.cashUsdCents,
-              bsCents: methodsCheck.bsCents,
-              selectedCashLineIds: selectedCashCheck.ids,
-            };
-
-      const calc = calculatePaymentAllocation({
-        lines: note.items.map((item) => ({
-          id: item.id,
-          lineOrder: item.lineOrder,
-          description: item.descriptionSnapshot,
-          totalRefCents: parseCents(item.totalRef.toString()),
-          totalDivisasCents: parseCents(item.totalDivisas.toString()),
-          pendingRefCents: parseCents(item.pendingRefBalance.toString()),
-        })),
-        bcvRate: rateScaled,
-        input: calcInput,
-      });
-
-      if (!calc.ok) {
-        throw new Error(`CALC_ERROR:${calc.error}`);
-      }
-
-      if (payload.mode === "BY_PRODUCTS") {
-        if (methodsCheck.cashUsdCents !== calc.totalCashUsdCents) {
-          throw new Error(
-            `CALC_ERROR:El monto en efectivo $ (${centsToDecimalString(methodsCheck.cashUsdCents)}) debe coincidir con el total de las líneas marcadas en divisas ($${centsToDecimalString(calc.totalCashUsdCents)}).`
-          );
-        }
-        if (
-          payload.bsLineIds &&
-          payload.bsLineIds.length > 0 &&
-          methodsCheck.bsCents !== calc.totalBsCents
-        ) {
-          throw new Error(
-            `CALC_ERROR:El monto en Bs. (${centsToDecimalString(methodsCheck.bsCents)}) debe coincidir con las líneas marcadas en Bs. (${centsToDecimalString(calc.totalBsCents)} Bs.).`
-          );
-        }
-      }
-
-      const payment = await tx.payment.create({
-        data: {
-          deliveryNoteId: note.id,
-          mode: payload.mode,
-          bcvRateSnapshot: activeRate.rate.value,
-          bcvRateDateSnapshot: activeRate.rate.effectiveDate,
-          totalCashUsd: centsToDecimalString(calc.totalCashUsdCents),
-          totalBs: centsToDecimalString(calc.totalBsCents),
-          totalRefCanceled: centsToDecimalString(calc.totalRefCanceledCents),
-          createdById: actor.id,
-          creatorNameSnapshot: actor.name,
-          methods: {
-            create: methodsCheck.methods.map((m) => ({
-              method: m.method,
-              amount: centsToDecimalString(m.amountCents),
-              reference: m.reference,
-            })),
-          },
-          allocations: {
-            create: calc.lineApplications.map((app) => ({
-              deliveryNoteItemId: app.deliveryNoteItemId,
-              cashUsdApplied: centsToDecimalString(app.cashUsdAppliedCents),
-              refCanceledByCash: centsToDecimalString(app.refCanceledByCashCents),
-              refCanceledByBs: centsToDecimalString(app.refCanceledByBsCents),
-              totalRefCanceled: centsToDecimalString(app.totalRefCanceledCents),
-            })),
-          },
-        },
-        select: { id: true },
-      });
-
-      await Promise.all(
-        calc.lineApplications.map((app) =>
-          tx.deliveryNoteItem.update({
-            where: { id: app.deliveryNoteItemId },
-            data: {
-              pendingRefBalance: centsToDecimalString(app.newPendingRefCents),
-            },
-          })
-        )
-      );
-
-      const nextStatus: "PENDING" | "PAID" =
-        calc.newNotePendingRefCents === 0n ? "PAID" : "PENDING";
-
-      await tx.deliveryNote.update({
-        where: { id: note.id },
-        data: {
-          pendingRefBalance: centsToDecimalString(calc.newNotePendingRefCents),
-          status: nextStatus,
-        },
-      });
-
-      return {
-        paymentId: payment.id,
-        newPendingRefBalance: centsToDecimalString(calc.newNotePendingRefCents),
-        status: nextStatus,
-      };
-    });
+    const result = await prisma.$transaction((tx) =>
+      applyValidatedPaymentInTx({
+        tx,
+        noteId,
+        validated: validatedCheck.data,
+        bcvRateValue: activeRate.rate.value,
+        bcvRateDate: activeRate.rate.effectiveDate,
+        actor,
+      })
+    );
 
     return { ok: true, data: result };
   } catch (err) {

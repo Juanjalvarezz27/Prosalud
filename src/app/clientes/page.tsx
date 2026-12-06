@@ -1,7 +1,7 @@
 import * as React from "react";
 import { AppShell } from "@/src/components/layout/app-shell";
 import { AccessDenied } from "@/src/components/auth/access-denied";
-import { ClientsList, ClientsListSkeleton } from "@/src/components/clients/clients-list";
+import { ClientsListSkeleton } from "@/src/components/clients/clients-list";
 import { ClientsPageClient } from "@/src/components/clients/clients-page-client";
 import { checkPagePermission } from "@/src/lib/auth/current-user";
 import { hasPermission } from "@/src/lib/auth/permissions";

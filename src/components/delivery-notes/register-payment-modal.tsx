@@ -56,6 +56,30 @@ const METHOD_LABELS: Record<PaymentMethodType, string> = {
   MOBILE_PAYMENT_BS: "Pago Móvil (Bs.)",
 };
 
+interface PaymentDraftState {
+  key: string;
+  mode: PaymentMode;
+  lineChoices: Record<string, LineChoice>;
+  bsMethodsDraft: MethodDraftRow[];
+  amountMethods: MethodDraftRow[];
+  manualCashOrder: boolean;
+  selectedCashLineIds: string[];
+}
+
+function createInitialPaymentDraft(key: string): PaymentDraftState {
+  return {
+    key,
+    mode: "BY_PRODUCTS",
+    lineChoices: {},
+    bsMethodsDraft: [
+      { id: "bs-1", method: "MOBILE_PAYMENT_BS", amount: "", reference: "" },
+    ],
+    amountMethods: [{ id: "m-1", method: "CASH_USD", amount: "", reference: "" }],
+    manualCashOrder: false,
+    selectedCashLineIds: [],
+  };
+}
+
 // Formulario reutilizable de cobro por productos o por monto con medios combinados (7.3, 7.4, 7.5)
 export function PaymentCollectionForm({
   note,
@@ -65,16 +89,6 @@ export function PaymentCollectionForm({
   submitLabel,
   renderContainer,
 }: PaymentCollectionFormProps) {
-  const [mode, setMode] = React.useState<PaymentMode>("BY_PRODUCTS");
-  const [lineChoices, setLineChoices] = React.useState<Record<string, LineChoice>>({});
-  const [bsMethodsDraft, setBsMethodsDraft] = React.useState<MethodDraftRow[]>([
-    { id: "bs-1", method: "MOBILE_PAYMENT_BS", amount: "", reference: "" },
-  ]);
-  const [amountMethods, setAmountMethods] = React.useState<MethodDraftRow[]>([
-    { id: "m-1", method: "CASH_USD", amount: "", reference: "" },
-  ]);
-  const [manualCashOrder, setManualCashOrder] = React.useState(false);
-  const [selectedCashLineIds, setSelectedCashLineIds] = React.useState<string[]>([]);
   const [submitting, setSubmitting] = React.useState(false);
 
   const pendingLines = React.useMemo<PayableNoteLine[]>(
@@ -107,18 +121,83 @@ export function PaymentCollectionForm({
     [pendingLines]
   );
 
-  React.useEffect(() => {
-    if (!active) return;
-    const init: Record<string, LineChoice> = {};
-    for (const l of pendingLines) init[l.id] = "pending";
-    setLineChoices(init);
-    setBsMethodsDraft([
-      { id: "bs-1", method: "MOBILE_PAYMENT_BS", amount: "", reference: "" },
-    ]);
-    setAmountMethods([{ id: "m-1", method: "CASH_USD", amount: "", reference: "" }]);
-    setManualCashOrder(false);
-    setSelectedCashLineIds([]);
-  }, [active, note.id, pendingLines]);
+  const draftKey = React.useMemo(
+    () =>
+      `${note.id}:${active ? "1" : "0"}:${pendingLines
+        .map((l) => `${l.id}=${l.pendingRefCents}`)
+        .join("|")}`,
+    [note.id, active, pendingLines]
+  );
+
+  const [draftState, setDraftState] = React.useState<PaymentDraftState>(() =>
+    createInitialPaymentDraft(draftKey)
+  );
+
+  const effectiveDraft = React.useMemo(
+    () =>
+      draftState.key === draftKey
+        ? draftState
+        : createInitialPaymentDraft(draftKey),
+    [draftState, draftKey]
+  );
+
+  const {
+    mode,
+    lineChoices,
+    bsMethodsDraft,
+    amountMethods,
+    manualCashOrder,
+    selectedCashLineIds,
+  } = effectiveDraft;
+
+  const updateDraftField = React.useCallback(
+    <K extends keyof Omit<PaymentDraftState, "key">>(
+      field: K,
+      updater: React.SetStateAction<PaymentDraftState[K]>
+    ) => {
+      setDraftState((prev) => {
+        const base =
+          prev.key === draftKey ? prev : createInitialPaymentDraft(draftKey);
+        const nextValue =
+          typeof updater === "function"
+            ? (updater as (curr: PaymentDraftState[K]) => PaymentDraftState[K])(
+                base[field]
+              )
+            : updater;
+        return { ...base, [field]: nextValue };
+      });
+    },
+    [draftKey]
+  );
+
+  const setMode = React.useCallback(
+    (u: React.SetStateAction<PaymentMode>) => updateDraftField("mode", u),
+    [updateDraftField]
+  );
+  const setLineChoices = React.useCallback(
+    (u: React.SetStateAction<Record<string, LineChoice>>) =>
+      updateDraftField("lineChoices", u),
+    [updateDraftField]
+  );
+  const setBsMethodsDraft = React.useCallback(
+    (u: React.SetStateAction<MethodDraftRow[]>) =>
+      updateDraftField("bsMethodsDraft", u),
+    [updateDraftField]
+  );
+  const setAmountMethods = React.useCallback(
+    (u: React.SetStateAction<MethodDraftRow[]>) =>
+      updateDraftField("amountMethods", u),
+    [updateDraftField]
+  );
+  const setManualCashOrder = React.useCallback(
+    (u: React.SetStateAction<boolean>) => updateDraftField("manualCashOrder", u),
+    [updateDraftField]
+  );
+  const setSelectedCashLineIds = React.useCallback(
+    (u: React.SetStateAction<string[]>) =>
+      updateDraftField("selectedCashLineIds", u),
+    [updateDraftField]
+  );
 
   const rateScaled = React.useMemo(() => {
     if (!bcvIndicator?.hasRate || !bcvIndicator.value) return null;
@@ -314,23 +393,47 @@ export function PaymentCollectionForm({
 
   const content = (
     <div className="space-y-5">
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          <div className="rounded-[var(--ps-radius-md)] border border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)]/60 p-3.5 tabular-nums">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ps-teal-800)]">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+          <div className="sm:col-span-2 rounded-[var(--ps-radius-md)] border border-[var(--ps-border)] bg-white p-3.5 tabular-nums">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ps-text-secondary)]">
               Saldo por cobrar
             </p>
-            <p className="mt-0.5 text-xl font-bold text-[var(--ps-teal-800)]">
-              {formatUsd(parseCents(note.pendingRefBalance.toFixed(2)))} ref.
-            </p>
-            <p className="mt-0.5 text-sm font-semibold tabular-nums text-[var(--ps-green-800)]">
-              En divisas: {formatUsd(pendingDivisasCents)}
-            </p>
+            <div className="mt-2 grid grid-cols-2 divide-x divide-[var(--ps-border)] rounded-[var(--ps-radius-sm)] border border-[var(--ps-border)] bg-[var(--ps-surface-subtle)]">
+              <div className="px-3 py-2">
+                <p className="text-[11px] font-medium text-[var(--ps-text-secondary)]">
+                  En efectivo $
+                </p>
+                <p className="mt-0.5 text-base font-bold text-[var(--ps-green-800)]">
+                  {formatUsd(pendingDivisasCents)}
+                </p>
+              </div>
+              <div className="px-3 py-2">
+                <p className="text-[11px] font-medium text-[var(--ps-text-secondary)]">
+                  o en Bs. ($ ref.)
+                </p>
+                <p className="mt-0.5 text-base font-bold text-[var(--ps-teal-800)]">
+                  {rateScaled
+                    ? formatBs(
+                        convertRefCentsToBsCents(
+                          parseCents(note.pendingRefBalance.toFixed(2)),
+                          rateScaled
+                        )
+                      )
+                    : `${formatUsd(parseCents(note.pendingRefBalance.toFixed(2)))} ref.`}
+                </p>
+                {rateScaled ? (
+                  <p className="text-[11px] font-medium text-[var(--ps-text-secondary)]">
+                    {formatUsd(parseCents(note.pendingRefBalance.toFixed(2)))} ref.
+                  </p>
+                ) : null}
+              </div>
+            </div>
           </div>
           <div className="rounded-[var(--ps-radius-md)] border border-[var(--ps-border)] bg-white p-3.5 tabular-nums">
             <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ps-text-secondary)]">
               Tasa BCV vigente
             </p>
-            <p className="mt-0.5 text-base font-bold text-[var(--ps-text)]">
+            <p className="mt-1 text-base font-bold text-[var(--ps-text)]">
               {bcvIndicator?.hasRate && bcvIndicator.value
                 ? `${formatNumberVe(bcvIndicator.value, 2)} Bs/$`
                 : "Sin tasa"}
@@ -845,27 +948,27 @@ export function PaymentCollectionForm({
               </div>
             ) : (
               <div className="rounded-[var(--ps-radius-md)] border border-[var(--ps-warn-border)] bg-[var(--ps-warn-bg)]/70 p-3 tabular-nums">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--ps-warn-text)]">
                     Saldo después del abono
                   </span>
                   <Badge variant="warning">Parcial</Badge>
                 </div>
-                <div className="mt-2 grid grid-cols-2 gap-3">
-                  <div className="min-w-0">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ps-text-secondary)]">
-                      Referencial
+                <div className="mt-2 grid grid-cols-2 divide-x divide-[var(--ps-warn-border)]">
+                  <div className="min-w-0 pr-3">
+                    <p className="text-[11px] font-medium text-[var(--ps-text-secondary)]">
+                      En efectivo $
                     </p>
-                    <p className="mt-0.5 text-base font-bold leading-tight text-[var(--ps-text)]">
-                      {formatUsd(displayCalc.newNotePendingRefCents)}
+                    <p className="mt-0.5 text-base font-bold leading-tight text-[var(--ps-green-800)]">
+                      {formatUsd(displayCalc.newNotePendingDivisasCents)}
                     </p>
                   </div>
-                  <div className="min-w-0 border-l border-[var(--ps-warn-border)] pl-3">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ps-text-secondary)]">
-                      Divisas
+                  <div className="min-w-0 pl-3">
+                    <p className="text-[11px] font-medium text-[var(--ps-text-secondary)]">
+                      o Referencial ($)
                     </p>
-                    <p className="mt-0.5 text-base font-bold leading-tight text-[var(--ps-text)]">
-                      {formatUsd(displayCalc.newNotePendingDivisasCents)}
+                    <p className="mt-0.5 text-base font-bold leading-tight text-[var(--ps-teal-800)]">
+                      {formatUsd(displayCalc.newNotePendingRefCents)} ref.
                     </p>
                   </div>
                 </div>

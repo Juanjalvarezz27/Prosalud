@@ -57,6 +57,7 @@ async function AuthorizedClientDetailContent({ params }: ClienteDetailPageProps)
       <ClientDetailView
         client={client}
         accountSummary={accountSummary}
+        bcvRate={bcvIndicator.hasRate ? bcvIndicator.value : null}
         canManage={hasPermission(user.role, "clients:manage")}
       />
     </AppShell>
