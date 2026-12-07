@@ -7,11 +7,13 @@ import {
   CalendarDays,
   ExternalLink,
   FileText,
+  MessageCircle,
   UserCheck,
   Wallet,
 } from "lucide-react";
 import { getDeliveryNoteStatusMeta } from "@/src/components/delivery-notes/delivery-note-detail-view";
 import { PaymentCollectionForm } from "@/src/components/delivery-notes/register-payment-modal";
+import { WhatsAppPhoneModal } from "@/src/components/whatsapp/whatsapp-phone-modal";
 import {
   Badge,
   Button,
@@ -23,7 +25,13 @@ import {
 import type { BcvIndicatorData } from "@/src/lib/bcv/labels";
 import { formatDateVe } from "@/src/lib/dates";
 import type { DeliveryNoteDetail } from "@/src/lib/delivery-notes/queries";
+import { notify } from "@/src/lib/notify";
 import type { ClientReceivableGroup } from "@/src/lib/payments/queries";
+import {
+  buildCollectionReminderWhatsAppMessage,
+  openWhatsAppChat,
+  resolveWhatsAppPhone,
+} from "@/src/lib/whatsapp/share";
 
 export interface ClientCollectionModalProps {
   group: ClientReceivableGroup;
@@ -56,6 +64,8 @@ export function ClientCollectionModal({
     group.notes[0]?.id ?? ""
   );
   const [reloadTick, setReloadTick] = React.useState(0);
+  const [phoneModalOpen, setPhoneModalOpen] = React.useState(false);
+  const [phoneOverride, setPhoneOverride] = React.useState<string | null>(null);
   const [noteFetchState, setNoteFetchState] = React.useState<
     | { requestKey: string; status: "error"; message: string }
     | { requestKey: string; status: "ready"; note: DeliveryNoteDetail }
@@ -121,6 +131,35 @@ export function ClientCollectionModal({
 
   const activeRateValue = bcvIndicator?.hasRate ? bcvIndicator.value : null;
 
+  function handleSendReminder(explicitPhone?: string) {
+    const candidatePhone = explicitPhone ?? phoneOverride ?? group.clientPhone;
+    const validPhone = resolveWhatsAppPhone(candidatePhone);
+    if (!validPhone) {
+      notify.warning(
+        "El cliente no tiene un teléfono WhatsApp válido. Escríbelo para continuar."
+      );
+      setPhoneModalOpen(true);
+      return;
+    }
+
+    const message = buildCollectionReminderWhatsAppMessage({
+      clientName: group.clientName,
+      totalPendingRef: group.totalPendingRef,
+      totalPendingDivisas: group.totalPendingDivisas,
+      bcvRate: activeRateValue,
+      openNotes: group.notes.map((n) => ({
+        noteNumber: n.noteNumber,
+        pendingRefBalance: n.pendingRefBalance,
+        pendingDivisas: n.pendingDivisas ?? n.pendingRefBalance,
+        dueDate: n.dueDate,
+        isOverdue: n.status === "OVERDUE",
+      })),
+    });
+
+    openWhatsAppChat(validPhone, message);
+    notify.success("Recordatorio de cobro abierto en WhatsApp.");
+  }
+
   return (
     <Modal
       open={true}
@@ -155,6 +194,18 @@ export function ClientCollectionModal({
                   </Button>
                 </Link>
               )
+            ) : null}
+            {group.totalPendingRef > 0 ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="whatsapp"
+                className="gap-1.5"
+                onClick={() => handleSendReminder()}
+              >
+                <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                <span>Recordatorio de cobro</span>
+              </Button>
             ) : null}
           </div>
           <Button type="button" size="sm" variant="outline" onClick={onClose}>
@@ -363,6 +414,16 @@ export function ClientCollectionModal({
           )}
         </div>
       </div>
+      <WhatsAppPhoneModal
+        open={phoneModalOpen}
+        clientName={group.clientName}
+        initialPhone={phoneOverride ?? group.clientPhone}
+        onClose={() => setPhoneModalOpen(false)}
+        onConfirm={(normalizedPhone) => {
+          setPhoneOverride(normalizedPhone);
+          handleSendReminder(normalizedPhone);
+        }}
+      />
     </Modal>
   );
 }

@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Ban, FileText, Wallet } from "lucide-react";
+import { DocumentPdfActions } from "@/src/components/pdf/document-pdf-actions";
 import { Button, EmptyState, Modal } from "@/src/components/ui";
 import {
   DeliveryNoteDetailSkeleton,
@@ -12,6 +13,10 @@ import type { BcvIndicatorData } from "@/src/lib/bcv/labels";
 import { formatDateTimeVe } from "@/src/lib/dates";
 import { notify } from "@/src/lib/notify";
 import type { DeliveryNoteDetail } from "@/src/lib/delivery-notes/queries";
+import {
+  buildDeliveryNoteWhatsAppMessage,
+  resolvePublicDocUrl,
+} from "@/src/lib/whatsapp/share";
 import { RegisterPaymentModal } from "./register-payment-modal";
 
 interface DeliveryNoteDetailModalProps {
@@ -133,9 +138,36 @@ export function DeliveryNoteDetailModal({
         titleIcon={<FileText className="h-5 w-5" aria-hidden="true" />}
         size="wide"
         footer={
-          note && note.status !== "VOIDED" ? (
+          note ? (
             <>
-              {canCreatePayment && note.pendingRefBalance > 0 ? (
+              <DocumentPdfActions
+                title={`PDF · Nota N° ${note.noteNumber}`}
+                filename={`Nota-${note.noteNumber}.pdf`}
+                pdfUrl={`/api/delivery-notes/${note.id}/pdf`}
+                cacheKey={`${note.id}:${note.status}:${note.payments.length}:${note.pendingRefBalance}`}
+                isVoided={note.status === "VOIDED"}
+                successMessage={`PDF de Nota N° ${note.noteNumber} descargado.`}
+                whatsappShare={{
+                  clientName: note.clientName,
+                  clientPhone: note.clientPhone,
+                  shareTitle: `Nota de Entrega N° ${note.noteNumber}`,
+                  publicSharePath: note.publicSharePath,
+                  message: () =>
+                    buildDeliveryNoteWhatsAppMessage({
+                      noteNumber: note.noteNumber,
+                      clientName: note.clientName,
+                      totalDivisas: note.totalDivisas,
+                      totalBs: note.totalBs,
+                      bcvRate: note.bcvRate,
+                      pendingRefBalance: note.pendingRefBalance,
+                      pendingDivisas: note.pendingDivisas,
+                      dueDate: note.dueDate,
+                      isVoided: note.status === "VOIDED",
+                      publicUrl: resolvePublicDocUrl(note.publicSharePath),
+                    }),
+                }}
+              />
+              {note.status !== "VOIDED" && canCreatePayment && note.pendingRefBalance > 0 ? (
                 <Button
                   size="sm"
                   variant="primary"
@@ -146,7 +178,7 @@ export function DeliveryNoteDetailModal({
                   <span>Registrar pago</span>
                 </Button>
               ) : null}
-              {canVoid ? (
+              {note.status !== "VOIDED" && canVoid ? (
                 <Button
                   size="sm"
                   variant="danger"

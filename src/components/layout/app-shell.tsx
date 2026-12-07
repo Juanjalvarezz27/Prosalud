@@ -19,6 +19,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { CompanySettingsModal } from "@/src/components/company/company-settings-modal";
 import { Button, Modal } from "@/src/components/ui";
 import { APP_NAV_ITEMS } from "@/src/config/navigation";
 import { cn } from "@/src/lib/cn";
@@ -90,6 +91,7 @@ export function AppShell({
   } | null>(null);
   const [retryingBcv, setRetryingBcv] = React.useState(false);
   const [manualBcvOpen, setManualBcvOpen] = React.useState(false);
+  const [companyOpen, setCompanyOpen] = React.useState(false);
   const [manualBcvValue, setManualBcvValue] = React.useState("");
   const [savingManualBcv, setSavingManualBcv] = React.useState(false);
   const [confirmVariationMessage, setConfirmVariationMessage] = React.useState<string | null>(null);
@@ -332,12 +334,39 @@ export function AppShell({
 
             <nav aria-label="Navegación principal" className="space-y-0.5">
               {visibleItems.map((item) => {
-                const active = isRouteActive(pathname, item.href);
                 const Icon = item.icon;
+                if (item.action === "company") {
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setCompanyOpen(true)}
+                      aria-haspopup="dialog"
+                      aria-expanded={companyOpen}
+                      className={cn(
+                        "ps-pressable flex w-full cursor-pointer items-center justify-between rounded-[var(--ps-radius-sm)] px-3 py-2 text-left text-sm transition",
+                        companyOpen
+                          ? "bg-[var(--ps-teal-700)] font-semibold text-white shadow-sm"
+                          : "font-medium text-[var(--ps-text-secondary)] hover:bg-white/80 hover:text-[var(--ps-text)]"
+                      )}
+                    >
+                      <span className="flex items-center gap-2.5 truncate">
+                        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span className="truncate">{item.label}</span>
+                      </span>
+                      {companyOpen && (
+                        <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--ps-green-brand)]" />
+                      )}
+                    </button>
+                  );
+                }
+
+                const href = item.href ?? "/";
+                const active = isRouteActive(pathname, href);
                 return (
                   <Link
                     key={item.id}
-                    href={item.href}
+                    href={href}
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       "ps-pressable flex items-center justify-between rounded-[var(--ps-radius-sm)] px-3 py-2 text-sm transition",
@@ -562,12 +591,42 @@ export function AppShell({
 
               <nav aria-label="Menú móvil" className="space-y-1">
                 {visibleItems.map((item) => {
-                  const active = isRouteActive(pathname, item.href);
                   const Icon = item.icon;
+                  if (item.action === "company") {
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setCompanyOpen(true);
+                        }}
+                        aria-haspopup="dialog"
+                        aria-expanded={companyOpen}
+                        className={cn(
+                          "ps-pressable flex min-h-11 w-full cursor-pointer items-center justify-between rounded-[var(--ps-radius-sm)] px-3.5 py-2.5 text-left text-sm transition",
+                          companyOpen
+                            ? "bg-[var(--ps-teal-700)] font-semibold text-white shadow-sm"
+                            : "font-medium text-[var(--ps-text-secondary)] hover:bg-[var(--ps-surface-subtle)] hover:text-[var(--ps-text)]"
+                        )}
+                      >
+                        <span className="flex items-center gap-3">
+                          <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          <span>{item.label}</span>
+                        </span>
+                        {companyOpen && (
+                          <span className="h-2 w-2 rounded-full bg-[var(--ps-green-brand)]" />
+                        )}
+                      </button>
+                    );
+                  }
+
+                  const href = item.href ?? "/";
+                  const active = isRouteActive(pathname, href);
                   return (
                     <Link
                       key={item.id}
-                      href={item.href}
+                      href={href}
                       onClick={() => setMenuOpen(false)}
                       aria-current={active ? "page" : undefined}
                       className={cn(
@@ -608,6 +667,7 @@ export function AppShell({
       )}
 
       {userRole === "admin" ? (
+        <>
         <Modal
           open={manualBcvOpen}
           onClose={() => {
@@ -673,6 +733,11 @@ export function AppShell({
             ) : null}
           </div>
         </Modal>
+        <CompanySettingsModal
+          open={companyOpen}
+          onClose={() => setCompanyOpen(false)}
+        />
+        </>
       ) : null}
     </div>
   );

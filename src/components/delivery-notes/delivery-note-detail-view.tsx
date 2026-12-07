@@ -11,14 +11,15 @@ import {
   Wallet,
 } from "lucide-react";
 import { AppShell } from "@/src/components/layout/app-shell";
+import { DocumentPdfActions } from "@/src/components/pdf/document-pdf-actions";
 import {
   Badge,
   Button,
   DualBalanceChoice,
   DualBalanceInline,
   Skeleton,
-  type BadgeVariant,
 } from "@/src/components/ui";
+import { getDeliveryNoteStatusMeta } from "@/src/lib/delivery-notes/status";
 import type { PaymentMethodType } from "@/src/generated/prisma/client";
 import type { BcvIndicatorData } from "@/src/lib/bcv/labels";
 import { formatPhoneDisplay } from "@/src/lib/clients/normalize";
@@ -27,11 +28,12 @@ import {
   formatDateVe,
   getCaracasDayStartUtc,
 } from "@/src/lib/dates";
+import {
+  buildDeliveryNoteWhatsAppMessage,
+  resolvePublicDocUrl,
+} from "@/src/lib/whatsapp/share";
 import { formatNumberVe } from "@/src/lib/format";
-import type {
-  DeliveryNoteDetail,
-  DeliveryNoteEffectiveStatus,
-} from "@/src/lib/delivery-notes/queries";
+import type { DeliveryNoteDetail } from "@/src/lib/delivery-notes/queries";
 import { RegisterPaymentModal } from "./register-payment-modal";
 
 const PAYMENT_METHOD_LABEL: Record<PaymentMethodType, string> = {
@@ -40,21 +42,7 @@ const PAYMENT_METHOD_LABEL: Record<PaymentMethodType, string> = {
   MOBILE_PAYMENT_BS: "Pago Móvil Bs.",
 };
 
-export function getDeliveryNoteStatusMeta(status: DeliveryNoteEffectiveStatus): {
-  label: string;
-  variant: BadgeVariant;
-} {
-  switch (status) {
-    case "PAID":
-      return { label: "Pagada", variant: "success" };
-    case "OVERDUE":
-      return { label: "Vencida", variant: "danger" };
-    case "VOIDED":
-      return { label: "Anulada", variant: "neutral" };
-    default:
-      return { label: "Pendiente", variant: "warning" };
-  }
-}
+export { getDeliveryNoteStatusMeta };
 
 export function DeliveryNoteDetailSkeleton() {
   return (
@@ -334,7 +322,7 @@ export function DeliveryNoteDetailView({
                     <span className="font-semibold text-[var(--ps-text)]">
                       {formatDateTimeVe(payment.paidAt)}
                     </span>{" "}
-                    · Por {payment.creatorName} · Tasa {formatNumberVe(payment.bcvRate, 4)} Bs/$
+                    · Por {payment.creatorName} · Tasa {formatNumberVe(payment.bcvRate, 2)} Bs/$
                   </div>
                   <Badge variant="success">
                     -${formatNumberVe(payment.totalRefCanceled)} ref.
@@ -383,6 +371,33 @@ export function DeliveryNoteDetailView({
               <span>Volver al listado</span>
             </Button>
           </Link>
+          <DocumentPdfActions
+            title={`PDF · Nota N° ${note.noteNumber}`}
+            filename={`Nota-${note.noteNumber}.pdf`}
+            pdfUrl={`/api/delivery-notes/${note.id}/pdf`}
+            cacheKey={`${note.id}:${note.status}:${note.payments.length}:${note.pendingRefBalance}`}
+            isVoided={note.status === "VOIDED"}
+            successMessage={`PDF de Nota N° ${note.noteNumber} descargado.`}
+            whatsappShare={{
+              clientName: note.clientName,
+              clientPhone: note.clientPhone,
+              shareTitle: `Nota de Entrega N° ${note.noteNumber}`,
+              publicSharePath: note.publicSharePath,
+              message: () =>
+                buildDeliveryNoteWhatsAppMessage({
+                  noteNumber: note.noteNumber,
+                  clientName: note.clientName,
+                  totalDivisas: note.totalDivisas,
+                  totalBs: note.totalBs,
+                  bcvRate: note.bcvRate,
+                  pendingRefBalance: note.pendingRefBalance,
+                  pendingDivisas: note.pendingDivisas,
+                  dueDate: note.dueDate,
+                  isVoided: note.status === "VOIDED",
+                  publicUrl: resolvePublicDocUrl(note.publicSharePath),
+                }),
+            }}
+          />
           {canPayNow ? (
             <Button
               size="sm"

@@ -1,4 +1,11 @@
 import type { Prisma } from "../../generated/prisma/client.js";
+import { getActiveBcvRate, type ActiveBcvRateResult } from "../bcv/service.ts";
+import {
+  centsToDecimalString,
+  convertRefCentsToBsCents,
+  parseCents,
+  parseRate,
+} from "../money.ts";
 import { prisma } from "../prisma.ts";
 import {
   buildPaginatedResult,
@@ -15,6 +22,7 @@ import {
   parseIsoDateString,
   QUOTE_VALIDITY_DAYS,
 } from "../dates.ts";
+import { trySignPublicDocPath } from "../whatsapp/public-doc-token.ts";
 import { getQuoteValidityStatus, type QuoteValidityStatus } from "./validity.ts";
 
 export interface QuoteListItem {
@@ -65,6 +73,7 @@ export interface QuoteDetail extends QuoteListItem {
   clientPhone: string | null;
   discountType: "PERCENTAGE" | "FIXED_AMOUNT" | null;
   discountValue: string | null;
+  publicSharePath?: string;
   items: QuoteDetailItemLine[];
 }
 
@@ -188,6 +197,37 @@ export function parseQuoteListFilters(searchParams?: RawSearchParams) {
   };
 }
 
+// Las cotizaciones vigentes recalculan Bs. según la tasa BCV del día; las convertidas mantienen su tasa congelada
+function resolveQuoteBcvMetrics(
+  row: {
+    convertedAt: Date | null;
+    totalRef: { toString(): string };
+    totalBs: { toString(): string };
+    bcvRateSnapshot: { toString(): string };
+    bcvRateDateSnapshot: string;
+  },
+  activeRate: ActiveBcvRateResult | null
+): { totalBs: number; bcvRate: number; bcvRateDate: string } {
+  if (!row.convertedAt && activeRate) {
+    const totalRefCents = parseCents(row.totalRef.toString());
+    const rateScaled = parseRate(activeRate.rate.value);
+    const totalBsCents =
+      totalRefCents > 0n ? convertRefCentsToBsCents(totalRefCents, rateScaled) : 0n;
+
+    return {
+      totalBs: Number(centsToDecimalString(totalBsCents)),
+      bcvRate: Number(activeRate.rate.value),
+      bcvRateDate: activeRate.rate.effectiveDate,
+    };
+  }
+
+  return {
+    totalBs: Number(row.totalBs),
+    bcvRate: Number(row.bcvRateSnapshot),
+    bcvRateDate: row.bcvRateDateSnapshot,
+  };
+}
+
 export async function listQuotes(
   searchParams?: RawSearchParams,
   now: Date = new Date()
@@ -209,7 +249,7 @@ export async function listQuotes(
     orderBy = { createdAt: pagination.order };
   }
 
-  const [total, rows, creators] = await Promise.all([
+  const [total, rows, creators, activeRate] = await Promise.all([
     prisma.quote.count({ where }),
     prisma.quote.findMany({
       where,
@@ -227,33 +267,37 @@ export async function listQuotes(
       select: { id: true, name: true },
       orderBy: { name: "asc" },
     }),
+    getActiveBcvRate(now),
   ]);
 
-  const items: QuoteListItem[] = rows.map((row) => ({
-    id: row.id,
-    quoteNumber: row.quoteNumber,
-    sequenceNumber: row.sequenceNumber,
-    clientId: row.clientId,
-    clientName: row.clientNameSnapshot,
-    clientRif: row.clientRifSnapshot,
-    subtotalRef: Number(row.subtotalRef),
-    subtotalDivisas: Number(row.subtotalDivisas),
-    discountTotalRef: Number(row.discountTotalRef),
-    totalRef: Number(row.totalRef),
-    totalDivisas: Number(row.totalDivisas),
-    totalBs: Number(row.totalBs),
-    bcvRate: Number(row.bcvRateSnapshot),
-    bcvRateDate: row.bcvRateDateSnapshot,
-    itemsCount: row._count.items,
-    isConverted: Boolean(row.convertedAt),
-    convertedToDeliveryNoteId: row.convertedToDeliveryNoteId,
-    convertedToNoteNumber: row.convertedToNoteNumber,
-    convertedAt: row.convertedAt ? row.convertedAt.toISOString() : null,
-    createdById: row.createdById,
-    creatorName: row.creatorNameSnapshot,
-    createdAt: row.createdAt.toISOString(),
-    validity: getQuoteValidityStatus(row.createdAt, row.convertedAt, now),
-  }));
+  const items: QuoteListItem[] = rows.map((row) => {
+    const bcvMetrics = resolveQuoteBcvMetrics(row, activeRate);
+    return {
+      id: row.id,
+      quoteNumber: row.quoteNumber,
+      sequenceNumber: row.sequenceNumber,
+      clientId: row.clientId,
+      clientName: row.clientNameSnapshot,
+      clientRif: row.clientRifSnapshot,
+      subtotalRef: Number(row.subtotalRef),
+      subtotalDivisas: Number(row.subtotalDivisas),
+      discountTotalRef: Number(row.discountTotalRef),
+      totalRef: Number(row.totalRef),
+      totalDivisas: Number(row.totalDivisas),
+      totalBs: bcvMetrics.totalBs,
+      bcvRate: bcvMetrics.bcvRate,
+      bcvRateDate: bcvMetrics.bcvRateDate,
+      itemsCount: row._count.items,
+      isConverted: Boolean(row.convertedAt),
+      convertedToDeliveryNoteId: row.convertedToDeliveryNoteId,
+      convertedToNoteNumber: row.convertedToNoteNumber,
+      convertedAt: row.convertedAt ? row.convertedAt.toISOString() : null,
+      createdById: row.createdById,
+      creatorName: row.creatorNameSnapshot,
+      createdAt: row.createdAt.toISOString(),
+      validity: getQuoteValidityStatus(row.createdAt, row.convertedAt, now),
+    };
+  });
 
   return {
     ...buildPaginatedResult({
@@ -274,16 +318,21 @@ export async function getQuoteDetail(
 ): Promise<QuoteDetail | null> {
   await purgeExpiredQuotes(now);
 
-  const row = await prisma.quote.findUnique({
-    where: { id },
-    include: {
-      items: {
-        orderBy: { lineOrder: "asc" },
+  const [row, activeRate] = await Promise.all([
+    prisma.quote.findUnique({
+      where: { id },
+      include: {
+        items: {
+          orderBy: { lineOrder: "asc" },
+        },
       },
-    },
-  });
+    }),
+    getActiveBcvRate(now),
+  ]);
 
   if (!row) return null;
+
+  const bcvMetrics = resolveQuoteBcvMetrics(row, activeRate);
 
   return {
     id: row.id,
@@ -301,9 +350,9 @@ export async function getQuoteDetail(
     discountTotalRef: Number(row.discountTotalRef),
     totalRef: Number(row.totalRef),
     totalDivisas: Number(row.totalDivisas),
-    totalBs: Number(row.totalBs),
-    bcvRate: Number(row.bcvRateSnapshot),
-    bcvRateDate: row.bcvRateDateSnapshot,
+    totalBs: bcvMetrics.totalBs,
+    bcvRate: bcvMetrics.bcvRate,
+    bcvRateDate: bcvMetrics.bcvRateDate,
     itemsCount: row.items.length,
     isConverted: Boolean(row.convertedAt),
     convertedToDeliveryNoteId: row.convertedToDeliveryNoteId,
@@ -313,6 +362,7 @@ export async function getQuoteDetail(
     creatorName: row.creatorNameSnapshot,
     createdAt: row.createdAt.toISOString(),
     validity: getQuoteValidityStatus(row.createdAt, row.convertedAt, now),
+    publicSharePath: trySignPublicDocPath("quote", row.quoteNumber),
     items: row.items.map((item) => ({
       id: item.id,
       lineOrder: item.lineOrder,
@@ -328,4 +378,16 @@ export async function getQuoteDetail(
       totalDivisas: Number(item.totalDivisas),
     })),
   };
+}
+
+export async function getQuoteDetailByNumber(
+  quoteNumber: string,
+  now: Date = new Date()
+): Promise<QuoteDetail | null> {
+  const found = await prisma.quote.findUnique({
+    where: { quoteNumber },
+    select: { id: true },
+  });
+  if (!found) return null;
+  return getQuoteDetail(found.id, now);
 }

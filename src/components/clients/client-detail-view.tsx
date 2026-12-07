@@ -23,11 +23,18 @@ import {
   Skeleton,
 } from "@/src/components/ui";
 import { getDeliveryNoteStatusMeta } from "@/src/components/delivery-notes/delivery-note-detail-view";
+import { WhatsAppPhoneModal } from "@/src/components/whatsapp/whatsapp-phone-modal";
 import { formatPhoneDisplay } from "@/src/lib/clients/normalize";
 import type { ClientDetailItem } from "@/src/lib/clients/queries";
 import { formatDateTimeVe, formatDateVe } from "@/src/lib/dates";
 import { formatNumberVe } from "@/src/lib/format";
+import { notify } from "@/src/lib/notify";
 import type { ClientAccountSummary } from "@/src/lib/payments/queries";
+import {
+  buildCollectionReminderWhatsAppMessage,
+  openWhatsAppChat,
+  resolveWhatsAppPhone,
+} from "@/src/lib/whatsapp/share";
 import { ClientFormModal } from "./client-form-modal";
 
 export interface ClientDetailViewProps {
@@ -80,6 +87,51 @@ export function ClientDetailView({
   const [editOpen, setEditOpen] = React.useState(false);
   const [accountOpen, setAccountOpen] = React.useState(false);
   const [historyOpen, setHistoryOpen] = React.useState(false);
+  const [reminderPhoneModalOpen, setReminderPhoneModalOpen] = React.useState(false);
+  const [reminderPhoneOverride, setReminderPhoneOverride] = React.useState<{
+    key: string;
+    phone: string;
+  } | null>(null);
+
+  const reminderPhoneKey = `${client.id}::${client.phone ?? ""}`;
+  const scopedReminderPhone =
+    reminderPhoneOverride?.key === reminderPhoneKey
+      ? reminderPhoneOverride.phone
+      : null;
+
+  function handleSendCollectionReminder(explicitPhone?: string) {
+    if (!accountSummary || accountSummary.totalPendingRef <= 0) return;
+    const candidatePhone = explicitPhone ?? scopedReminderPhone ?? client.phone;
+    const validPhone = resolveWhatsAppPhone(candidatePhone);
+    if (!validPhone) {
+      notify.warning(
+        "El cliente no tiene un teléfono WhatsApp válido. Escríbelo para continuar."
+      );
+      setReminderPhoneModalOpen(true);
+      return;
+    }
+
+    const openNotes = accountSummary.notes
+      .filter((n) => n.status !== "VOIDED" && n.pendingRefBalance > 0)
+      .map((n) => ({
+        noteNumber: n.noteNumber,
+        pendingRefBalance: n.pendingRefBalance,
+        pendingDivisas: n.pendingDivisas,
+        dueDate: n.dueDate,
+        isOverdue: n.status === "OVERDUE",
+      }));
+
+    const message = buildCollectionReminderWhatsAppMessage({
+      clientName: client.name,
+      totalPendingRef: accountSummary.totalPendingRef,
+      totalPendingDivisas: accountSummary.totalPendingDivisas,
+      bcvRate,
+      openNotes,
+    });
+
+    openWhatsAppChat(validPhone, message);
+    notify.success("Recordatorio de cobro abierto en WhatsApp.");
+  }
 
   return (
     <div className="space-y-4">
@@ -112,7 +164,7 @@ export function ClientDetailView({
                 href={`https://wa.me/${client.phone}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="ps-pressable inline-flex items-center gap-2 rounded-full bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-emerald-700"
+                className="ps-pressable inline-flex items-center gap-2 rounded-full bg-[#16a34a] px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-[#15803d]"
               >
                 <MessageCircle className="h-4 w-4" />
                 WhatsApp
@@ -219,7 +271,23 @@ export function ClientDetailView({
               className="space-y-4 border-t border-[var(--ps-border)] p-4 sm:p-5"
             >
               {accountSummary && accountSummary.totalPendingRef > 0 ? (
-                <div className="grid grid-cols-1 gap-3 lg:grid-cols-3 tabular-nums">
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5">
+                    <p className="text-xs text-emerald-900">
+                      Envía un recordatorio por WhatsApp con el saldo pendiente y sus fechas de vencimiento.
+                    </p>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="whatsapp"
+                      className="gap-1.5"
+                      onClick={() => handleSendCollectionReminder()}
+                    >
+                      <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                      <span>Recordatorio de cobro</span>
+                    </Button>
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 lg:grid-cols-3 tabular-nums">
                   <div className="ps-inset rounded-2xl p-3.5">
                     <span className="block text-xs font-semibold text-slate-700">
                       Total adeudado
@@ -262,7 +330,8 @@ export function ClientDetailView({
                       {accountSummary.paidCount} pagadas
                     </span>
                   </div>
-                </div>
+                  </div>
+                </>
               ) : (
                 <div className="ps-inset flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-3 text-xs">
                   <span className="font-semibold text-[var(--ps-green-800)]">
@@ -459,6 +528,17 @@ export function ClientDetailView({
         onClose={() => setEditOpen(false)}
         onSaved={() => {
           router.refresh();
+        }}
+      />
+
+      <WhatsAppPhoneModal
+        open={reminderPhoneModalOpen}
+        clientName={client.name}
+        initialPhone={scopedReminderPhone ?? client.phone}
+        onClose={() => setReminderPhoneModalOpen(false)}
+        onConfirm={(normalizedPhone) => {
+          setReminderPhoneOverride({ key: reminderPhoneKey, phone: normalizedPhone });
+          handleSendCollectionReminder(normalizedPhone);
         }}
       />
 

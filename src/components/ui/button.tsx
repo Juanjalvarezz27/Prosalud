@@ -1,7 +1,7 @@
 import * as React from "react";
 import { cn } from "@/src/lib/cn";
 
-export type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "danger";
+export type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "danger" | "whatsapp";
 export type ButtonSize = "sm" | "md" | "lg" | "icon";
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -23,6 +23,8 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
     "bg-transparent text-[var(--ps-text-secondary)] hover:bg-white/75 hover:text-[var(--ps-text)] focus-visible:outline-[var(--ps-teal-700)]",
   danger:
     "border border-[var(--ps-danger-border)] bg-[var(--ps-danger-bg)] text-[var(--ps-danger-text)] hover:bg-[#fbdada] focus-visible:outline-[var(--ps-danger-text)]",
+  whatsapp:
+    "bg-[#16a34a] text-white shadow-sm hover:bg-[#15803d] focus-visible:outline-[#16a34a]",
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {

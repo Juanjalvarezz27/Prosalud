@@ -5,6 +5,7 @@ export interface IconActionButtonProps {
   label: string;
   variant?: "outline" | "danger" | "secondary" | "blue";
   onClick: () => void;
+  disabled?: boolean;
   children: React.ReactNode;
   className?: string;
   showTooltip?: boolean;
@@ -31,6 +32,7 @@ export function IconActionButton({
   label,
   variant = "outline",
   onClick,
+  disabled = false,
   children,
   className,
   showTooltip = true,
@@ -42,10 +44,11 @@ export function IconActionButton({
       <button
         type="button"
         onClick={onClick}
+        disabled={disabled}
         aria-label={label}
         title={showTooltip ? undefined : label}
         className={cn(
-          "ps-pressable inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border shadow-xs transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ps-teal-700)]",
+          "ps-pressable inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border shadow-xs transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ps-teal-700)] disabled:cursor-not-allowed disabled:opacity-60",
           VARIANT_CLASSES[variant]
         )}
       >

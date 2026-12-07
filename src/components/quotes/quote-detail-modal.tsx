@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, FileCheck2, FileText, Pencil, Trash2 } from "lucide-react";
+import { DocumentPdfActions } from "@/src/components/pdf/document-pdf-actions";
 import { Button, ConfirmDialog, EmptyState, Modal } from "@/src/components/ui";
 import {
   QuoteDetailSkeleton,
@@ -14,6 +15,10 @@ import { formatDateTimeVe } from "@/src/lib/dates";
 import { notify } from "@/src/lib/notify";
 import type { QuoteBuilderPrefill } from "@/src/lib/quotes/prefill";
 import type { QuoteDetail } from "@/src/lib/quotes/queries";
+import {
+  buildQuoteWhatsAppMessage,
+  resolvePublicDocUrl,
+} from "@/src/lib/whatsapp/share";
 import { ConvertQuotePanel } from "./convert-quote-modal";
 import { QuoteBuilder, QuoteBuilderSkeleton } from "./quote-builder";
 
@@ -208,9 +213,33 @@ export function QuoteDetailModal({
               <ArrowLeft className="h-4 w-4" />
               <span>Volver al detalle</span>
             </Button>
-          ) : subView === "detail" && quote && !quote.isConverted && (canEdit || canDelete) ? (
+          ) : subView === "detail" && quote ? (
             <>
-              {canEdit ? (
+              <DocumentPdfActions
+                title={`PDF · ${quote.quoteNumber}`}
+                filename={`${quote.quoteNumber}.pdf`}
+                pdfUrl={`/api/quotes/${quote.id}/pdf`}
+                cacheKey={`${quote.id}:${quote.isConverted}:${quote.bcvRateDate}:${quote.bcvRate}:${quote.totalRef}:${quote.items.length}`}
+                successMessage={`PDF ${quote.quoteNumber} descargado.`}
+                whatsappShare={{
+                  clientName: quote.clientName,
+                  clientPhone: quote.clientPhone,
+                  shareTitle: `Cotización ${quote.quoteNumber}`,
+                  publicSharePath: quote.publicSharePath,
+                  message: () =>
+                    buildQuoteWhatsAppMessage({
+                      quoteNumber: quote.quoteNumber,
+                      clientName: quote.clientName,
+                      totalDivisas: quote.totalDivisas,
+                      totalBs: quote.totalBs,
+                      bcvRate: quote.bcvRate,
+                      createdAt: quote.createdAt,
+                      isConverted: quote.isConverted,
+                      publicUrl: resolvePublicDocUrl(quote.publicSharePath),
+                    }),
+                }}
+              />
+              {!quote.isConverted && canEdit ? (
                 <>
                   <Button
                     size="sm"
@@ -241,7 +270,7 @@ export function QuoteDetailModal({
                   )}
                 </>
               ) : null}
-              {canDelete ? (
+              {!quote.isConverted && canDelete ? (
                 <Button
                   size="sm"
                   variant="danger"

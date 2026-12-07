@@ -319,3 +319,14 @@ model PaymentAllocation {
   @@index([paymentId])
   @@index([deliveryNoteItemId])
 }
+
+model CompanySettings {
+  id           String   @id @default("default") @db.VarChar(30)
+  businessName String   @db.VarChar(150)
+  rif          String   @db.VarChar(20)
+  address      String   @db.VarChar(300)
+  phones       String?  @db.VarChar(120)
+  logoDataUrl  String?  @db.Text
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}

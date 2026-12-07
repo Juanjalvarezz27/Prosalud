@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  Building2,
   ClipboardList,
   FileText,
   LayoutDashboard,
@@ -13,7 +14,8 @@ import {
 export interface NavItem {
   id: string;
   label: string;
-  href: string;
+  href?: string;
+  action?: "company";
   icon: LucideIcon;
   adminOnly?: boolean;
 }
@@ -68,6 +70,13 @@ export const APP_NAV_ITEMS: NavItem[] = [
     label: "Usuarios",
     href: "/usuarios",
     icon: ShieldCheck,
+    adminOnly: true,
+  },
+  {
+    id: "empresa",
+    label: "Empresa",
+    action: "company",
+    icon: Building2,
     adminOnly: true,
   },
 ];

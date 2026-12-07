@@ -1,6 +1,14 @@
 import type { DeliveryNoteStatus, Prisma } from "../../generated/prisma/client.js";
+import { getActiveBcvRate, type ActiveBcvRateResult } from "../bcv/service.ts";
+import {
+  centsToDecimalString,
+  convertRefCentsToBsCents,
+  parseCents,
+  parseRate,
+} from "../money.ts";
 import type { PaymentHistoryItem } from "../payments/service.ts";
 import { prisma } from "../prisma.ts";
+import { trySignPublicDocPath } from "../whatsapp/public-doc-token.ts";
 import { sumPendingDivisasNumber } from "./balances.ts";
 import {
   buildPaginatedResult,
@@ -79,6 +87,7 @@ export interface DeliveryNoteDetail extends DeliveryNoteListItem {
   discountValue: string | null;
   discountTotalRef: number;
   notes: string | null;
+  publicSharePath?: string;
   items: DeliveryNoteDetailItemLine[];
   payments: PaymentHistoryItem[];
 }
@@ -146,12 +155,13 @@ export function parseDeliveryNoteListFilters(
 
   const statusRaw = getParam("status");
   const status: DeliveryNoteStatusFilter =
+    statusRaw === "all" ||
     statusRaw === "pending" ||
     statusRaw === "paid" ||
     statusRaw === "overdue" ||
     statusRaw === "voided"
       ? statusRaw
-      : "all";
+      : "pending";
 
   const clientId = getParam("clientId")?.trim() || undefined;
   const createdById = getParam("createdById")?.trim() || undefined;
@@ -219,6 +229,39 @@ export function parseDeliveryNoteListFilters(
 }
 
 // Listado paginado en servidor de notas de entrega (6.5 / R12)
+// En notas abiertas (con saldo pendiente y no anuladas), Total Bolívares y la tasa BCV reflejan la tasa vigente del día;
+// cuando la nota se paga o se anula, conserva los valores congelados de su cierre/emisión.
+function resolveDeliveryNoteBcvMetrics(
+  row: {
+    status: DeliveryNoteStatus;
+    totalRef: { toString(): string };
+    totalBs: { toString(): string };
+    bcvRateSnapshot: { toString(): string };
+    bcvRateDateSnapshot: string;
+  },
+  pendingRef: number,
+  activeRate: ActiveBcvRateResult | null
+): { totalBs: number; bcvRate: number; bcvRateDate: string } {
+  if (row.status !== "VOIDED" && pendingRef > 0 && activeRate) {
+    const totalRefCents = parseCents(row.totalRef.toString());
+    const rateScaled = parseRate(activeRate.rate.value);
+    const totalBsCents =
+      totalRefCents > 0n ? convertRefCentsToBsCents(totalRefCents, rateScaled) : 0n;
+
+    return {
+      totalBs: Number(centsToDecimalString(totalBsCents)),
+      bcvRate: Number(activeRate.rate.value),
+      bcvRateDate: activeRate.rate.effectiveDate,
+    };
+  }
+
+  return {
+    totalBs: Number(row.totalBs),
+    bcvRate: Number(row.bcvRateSnapshot),
+    bcvRateDate: row.bcvRateDateSnapshot,
+  };
+}
+
 export async function listDeliveryNotes(
   searchParams?: RawSearchParams,
   now: Date = new Date()
@@ -238,7 +281,7 @@ export async function listDeliveryNotes(
     orderBy = { clientNameSnapshot: pagination.order };
   }
 
-  const [total, rows] = await Promise.all([
+  const [total, rows, activeRate] = await Promise.all([
     prisma.deliveryNote.count({ where }),
     prisma.deliveryNote.findMany({
       where,
@@ -263,6 +306,7 @@ export async function listDeliveryNotes(
         },
       },
     }),
+    getActiveBcvRate(now),
   ]);
 
   const items: DeliveryNoteListItem[] = rows.map((row) => {
@@ -272,6 +316,7 @@ export async function listDeliveryNotes(
       row.status === "VOIDED" || pendingRef <= 0
         ? 0
         : sumPendingDivisasNumber(row.items);
+    const bcvMetrics = resolveDeliveryNoteBcvMetrics(row, pendingRef, activeRate);
     return {
       id: row.id,
       noteNumber: row.noteNumber,
@@ -283,7 +328,7 @@ export async function listDeliveryNotes(
       clientRif: row.clientRifSnapshot,
       totalRef,
       totalDivisas: Number(row.totalDivisas),
-      totalBs: Number(row.totalBs),
+      totalBs: bcvMetrics.totalBs,
       pendingRefBalance: pendingRef,
       pendingDivisas,
       paymentTerm: deriveDeliveryNotePaymentTerm({
@@ -291,8 +336,8 @@ export async function listDeliveryNotes(
         issuedAt: row.issuedAt,
         payments: row.payments,
       }),
-      bcvRate: Number(row.bcvRateSnapshot),
-      bcvRateDate: row.bcvRateDateSnapshot,
+      bcvRate: bcvMetrics.bcvRate,
+      bcvRateDate: bcvMetrics.bcvRateDate,
       itemsCount: row._count.items,
       status: deriveDeliveryNoteStatus(row.status, pendingRef, row.issuedAt, now),
       dueDate: row.dueDate,
@@ -321,16 +366,19 @@ export async function getDeliveryNoteDetail(
   id: string,
   now: Date = new Date()
 ): Promise<DeliveryNoteDetail | null> {
-  const row = await prisma.deliveryNote.findUnique({
-    where: { id },
-    include: {
-      items: { orderBy: { lineOrder: "asc" } },
-      payments: {
-        orderBy: { paidAt: "desc" },
-        include: { methods: true },
+  const [row, activeRate] = await Promise.all([
+    prisma.deliveryNote.findUnique({
+      where: { id },
+      include: {
+        items: { orderBy: { lineOrder: "asc" } },
+        payments: {
+          orderBy: { paidAt: "desc" },
+          include: { methods: true },
+        },
       },
-    },
-  });
+    }),
+    getActiveBcvRate(now),
+  ]);
 
   if (!row) return null;
 
@@ -340,6 +388,7 @@ export async function getDeliveryNoteDetail(
     row.status === "VOIDED" || pendingRef <= 0
       ? 0
       : sumPendingDivisasNumber(row.items);
+  const bcvMetrics = resolveDeliveryNoteBcvMetrics(row, pendingRef, activeRate);
 
   return {
     id: row.id,
@@ -359,7 +408,7 @@ export async function getDeliveryNoteDetail(
     discountTotalRef: Number(row.discountTotalRef),
     totalRef,
     totalDivisas: Number(row.totalDivisas),
-    totalBs: Number(row.totalBs),
+    totalBs: bcvMetrics.totalBs,
     pendingRefBalance: pendingRef,
     pendingDivisas,
     paymentTerm: deriveDeliveryNotePaymentTerm({
@@ -367,12 +416,13 @@ export async function getDeliveryNoteDetail(
       issuedAt: row.issuedAt,
       payments: row.payments,
     }),
-    bcvRate: Number(row.bcvRateSnapshot),
-    bcvRateDate: row.bcvRateDateSnapshot,
+    bcvRate: bcvMetrics.bcvRate,
+    bcvRateDate: bcvMetrics.bcvRateDate,
     itemsCount: row.items.length,
     status: deriveDeliveryNoteStatus(row.status, pendingRef, row.issuedAt, now),
     dueDate: row.dueDate,
     notes: row.notes ?? null,
+    publicSharePath: trySignPublicDocPath("delivery_note", row.noteNumber),
     issuedAt: row.issuedAt.toISOString(),
     createdById: row.createdById,
     creatorName: row.creatorNameSnapshot,
@@ -412,4 +462,16 @@ export async function getDeliveryNoteDetail(
       })),
     })),
   };
+}
+
+export async function getDeliveryNoteDetailByNumber(
+  noteNumber: string,
+  now: Date = new Date()
+): Promise<DeliveryNoteDetail | null> {
+  const found = await prisma.deliveryNote.findUnique({
+    where: { noteNumber },
+    select: { id: true },
+  });
+  if (!found) return null;
+  return getDeliveryNoteDetail(found.id, now);
 }

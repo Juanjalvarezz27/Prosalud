@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   Calendar,
   Eye,
+  FileDown,
   FileText,
   Plus,
   Search,
@@ -24,6 +25,7 @@ import {
 import { useUrlSearchFilters } from "@/src/hooks/use-url-filters";
 import { formatDateVe } from "@/src/lib/dates";
 import { formatNumberVe } from "@/src/lib/format";
+import { downloadPdfFromUrl } from "@/src/lib/pdf/client-download";
 import { QuoteDetailModal } from "./quote-detail-modal";
 import type { BcvIndicatorData } from "@/src/lib/bcv/labels";
 import type {
@@ -219,6 +221,22 @@ function QuoteCard({
   quote: QuoteListItem;
   onOpen: () => void;
 }) {
+  const [downloadingPdf, setDownloadingPdf] = React.useState(false);
+
+  async function handleDownloadPdf() {
+    if (downloadingPdf) return;
+    setDownloadingPdf(true);
+    try {
+      await downloadPdfFromUrl({
+        url: `/api/quotes/${quote.id}/pdf?download=1`,
+        filename: `${quote.quoteNumber}.pdf`,
+        successMessage: `PDF ${quote.quoteNumber} descargado.`,
+      });
+    } finally {
+      setDownloadingPdf(false);
+    }
+  }
+
   return (
     <article className="relative flex flex-col justify-between rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-5 shadow-xs transition hover:-translate-y-0.5 hover:border-[var(--ps-green-border)] hover:shadow-md">
       <button
@@ -287,6 +305,15 @@ function QuoteCard({
           </div>
 
           <div className="pointer-events-auto flex shrink-0 items-center gap-1">
+            <IconActionButton
+              label={`Descargar PDF de ${quote.quoteNumber}`}
+              tooltipLabel={downloadingPdf ? "Preparando PDF…" : "Descargar PDF"}
+              tooltipPosition="top"
+              disabled={downloadingPdf}
+              onClick={() => void handleDownloadPdf()}
+            >
+              <FileDown className="h-4 w-4" />
+            </IconActionButton>
             <IconActionButton
               label={`Ver detalle de ${quote.quoteNumber}`}
               tooltipLabel="Ver detalle"

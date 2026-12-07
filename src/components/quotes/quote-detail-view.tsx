@@ -13,6 +13,7 @@ import {
   User,
 } from "lucide-react";
 import { AppShell } from "@/src/components/layout/app-shell";
+import { DocumentPdfActions } from "@/src/components/pdf/document-pdf-actions";
 import { Badge, Button, Skeleton, type BadgeVariant } from "@/src/components/ui";
 import { ConvertQuoteModal } from "./convert-quote-modal";
 import type { BcvIndicatorData } from "@/src/lib/bcv/labels";
@@ -25,6 +26,10 @@ import {
 } from "@/src/lib/dates";
 import { formatNumberVe } from "@/src/lib/format";
 import type { QuoteDetail } from "@/src/lib/quotes/queries";
+import {
+  buildQuoteWhatsAppMessage,
+  resolvePublicDocUrl,
+} from "@/src/lib/whatsapp/share";
 
 export interface QuoteDetailViewProps {
   quote: QuoteDetail;
@@ -157,7 +162,9 @@ export function QuoteDetailView({
               Productos ({quote.items.length})
             </h3>
             <span className="text-xs text-[var(--ps-text-secondary)]">
-              Precios congelados al emitir
+              {quote.isConverted
+                ? "Precios congelados al emitir"
+                : "Precios en $ fijos · Bs. al BCV del día"}
             </span>
           </div>
 
@@ -276,6 +283,31 @@ export function QuoteDetailView({
               <span>Volver</span>
             </Button>
           </Link>
+
+          <DocumentPdfActions
+            title={`PDF · ${quote.quoteNumber}`}
+            filename={`${quote.quoteNumber}.pdf`}
+            pdfUrl={`/api/quotes/${quote.id}/pdf`}
+            cacheKey={`${quote.id}:${quote.isConverted}:${quote.bcvRateDate}:${quote.bcvRate}:${quote.totalRef}:${quote.items.length}`}
+            successMessage={`PDF ${quote.quoteNumber} descargado.`}
+            whatsappShare={{
+              clientName: quote.clientName,
+              clientPhone: quote.clientPhone,
+              shareTitle: `Cotización ${quote.quoteNumber}`,
+              publicSharePath: quote.publicSharePath,
+              message: () =>
+                buildQuoteWhatsAppMessage({
+                  quoteNumber: quote.quoteNumber,
+                  clientName: quote.clientName,
+                  totalDivisas: quote.totalDivisas,
+                  totalBs: quote.totalBs,
+                  bcvRate: quote.bcvRate,
+                  createdAt: quote.createdAt,
+                  isConverted: quote.isConverted,
+                  publicUrl: resolvePublicDocUrl(quote.publicSharePath),
+                }),
+            }}
+          />
 
           {canEdit && !quote.isConverted ? (
             <>

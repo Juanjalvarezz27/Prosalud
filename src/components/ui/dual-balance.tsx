@@ -21,7 +21,7 @@ export interface DualBalanceProps {
   hint?: string;
 }
 
-function computeBsCents(
+export function computeBsCents(
   refAmount: number,
   bcvRate?: number | string | null
 ): Cents | null {

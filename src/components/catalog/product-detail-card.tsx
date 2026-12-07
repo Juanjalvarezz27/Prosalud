@@ -137,7 +137,7 @@ export function ProductDetailContent({
   const bsHelperText = !product.priceReferencial
     ? "Agrega un precio referencial para calcular el equivalente."
     : bcvIndicator.hasRate && bcvIndicator.formattedValue
-      ? `Tasa BCV: ${bcvIndicator.formattedValue} Bs/${
+      ? `Tasa BCV: ${bcvIndicator.formattedValue}${
           bcvIndicator.effectiveDate ? ` · ${bcvIndicator.effectiveDate}` : ""
         }`
       : "No hay una tasa BCV registrada.";

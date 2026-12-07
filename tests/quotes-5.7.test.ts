@@ -97,13 +97,21 @@ test("5.7 Inmutabilidad de cotizaciones ante cambios posteriores de precios/tasa
     });
     newRateId = newRate.id;
 
-    // 2. El detalle de la cotización guardada debe mantener los precios y tasa originales congelados
-    const detail = await getQuoteDetail(createdQuoteId);
+    // 2. La cotización vigente mantiene precios en $ congelados y actualiza la tasa/Bs. con la tasa del día
+    const futureDay = new Date("2099-12-31T15:00:00.000Z");
+    await prisma.quote.update({
+      where: { id: createdQuoteId },
+      data: { createdAt: new Date("2099-12-30T15:00:00.000Z") },
+    });
+    const detail = await getQuoteDetail(createdQuoteId, futureDay);
     assert.ok(detail);
     assert.equal(detail.items[0].priceDivisas, "30.00");
     assert.equal(detail.items[0].priceReferencial, "40.00");
     assert.equal(detail.totalRef, 72); // 2 * 40 = 80 - 10% = 72
     assert.equal(detail.totalDivisas, 54); // 2 * 30 = 60 - 10% = 54
+    assert.equal(detail.bcvRate, 65);
+    assert.equal(detail.bcvRateDate, "2099-12-31");
+    assert.equal(detail.totalBs, 4680); // 72 * 65
 
     // 3. Simula conversión a nota de entrega y verifica que ya no puede editarse (R3)
     await prisma.quote.update({
@@ -113,6 +121,10 @@ test("5.7 Inmutabilidad de cotizaciones ante cambios posteriores de precios/tasa
         convertedToNoteNumber: "05",
       },
     });
+
+    const convertedDetail = await getQuoteDetail(createdQuoteId, futureDay);
+    assert.ok(convertedDetail);
+    assert.notEqual(convertedDetail.bcvRate, 65);
 
     const editAttempt = await updateQuote(
       createdQuoteId,

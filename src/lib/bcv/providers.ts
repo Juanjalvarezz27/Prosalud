@@ -1,6 +1,7 @@
 // Proveedores automáticos de tasa BCV: fuente principal y respaldo con fallback (2.2, 2.3)
 
 import { formatCaracasIsoDate } from "../dates.ts";
+import { getTargetBcvEffectiveDate } from "./dates.ts";
 
 export interface ExternalBcvQuote {
   value: string;
@@ -142,7 +143,19 @@ export async function fetchFallbackBcvRate(
   return parseFallbackBcvPayload(json, now);
 }
 
-// Intenta la fuente principal y cae en el respaldo si falla o devuelve datos inválidos (2.3)
+function normalizeFallbackWeekendDate(quote: ExternalBcvQuote): ExternalBcvQuote {
+  // R17 / A.3: en fin de semana (sábado/domingo) la tasa rige para el lunes siguiente
+  const targetForQuoteDay = getTargetBcvEffectiveDate(`${quote.effectiveDate}T16:00:00.000Z`);
+  if (targetForQuoteDay > quote.effectiveDate) {
+    return {
+      ...quote,
+      effectiveDate: targetForQuoteDay,
+    };
+  }
+  return quote;
+}
+
+// Intenta la fuente principal y cae en el respaldo si falla, devuelve datos inválidos o está atrasada (2.3)
 export async function fetchBcvRateWithFallback(options?: {
   now?: Date;
   primaryFetch?: typeof fetch;
@@ -151,11 +164,35 @@ export async function fetchBcvRateWithFallback(options?: {
   const now = options?.now ?? new Date();
   const primaryFetch = options?.primaryFetch ?? fetch;
   const fallbackFetch = options?.fallbackFetch ?? fetch;
+  const targetEffectiveDate = getTargetBcvEffectiveDate(now);
 
   try {
-    const quote = await fetchPrimaryBcvRate(now, primaryFetch);
+    const primaryQuote = await fetchPrimaryBcvRate(now, primaryFetch);
+
+    if (primaryQuote.effectiveDate < targetEffectiveDate) {
+      try {
+        const rawFallback = await fetchFallbackBcvRate(now, fallbackFetch);
+        const fallbackQuote = normalizeFallbackWeekendDate(rawFallback);
+        const hasNewerDate = fallbackQuote.effectiveDate > primaryQuote.effectiveDate;
+        const hasUpdatedValueSameDay =
+          fallbackQuote.effectiveDate === primaryQuote.effectiveDate &&
+          Number(fallbackQuote.value) !== Number(primaryQuote.value);
+
+        if (hasNewerDate || hasUpdatedValueSameDay) {
+          return {
+            quote: fallbackQuote,
+            source: "FALLBACK_API",
+            fallbackUsed: true,
+            primaryError: `Fuente principal desactualizada (${primaryQuote.effectiveDate} < ${targetEffectiveDate}).`,
+          };
+        }
+      } catch {
+        // Si el respaldo falla, conservamos la tasa válida de la fuente principal
+      }
+    }
+
     return {
-      quote,
+      quote: primaryQuote,
       source: "PRIMARY_API",
       fallbackUsed: false,
       primaryError: null,
@@ -165,7 +202,9 @@ export async function fetchBcvRateWithFallback(options?: {
       primaryErr instanceof Error ? primaryErr.message : String(primaryErr);
 
     try {
-      const quote = await fetchFallbackBcvRate(now, fallbackFetch);
+      const quote = normalizeFallbackWeekendDate(
+        await fetchFallbackBcvRate(now, fallbackFetch)
+      );
       return {
         quote,
         source: "FALLBACK_API",

@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE_NAME } from "@/src/lib/auth/session";
 
 const PUBLIC_PATHS = ["/login"];
-const PUBLIC_API_PREFIXES = ["/api/auth/login", "/api/auth/logout"];
+const PUBLIC_PREFIXES = ["/doc/"];
+const PUBLIC_API_PREFIXES = ["/api/auth/login", "/api/auth/logout", "/api/public/"];
 
 function isPublicAsset(pathname: string): boolean {
   return (
@@ -28,7 +29,10 @@ export function proxy(request: NextRequest) {
     request.cookies.get(SESSION_COOKIE_NAME)?.value
   );
 
-  if (PUBLIC_PATHS.includes(pathname)) {
+  if (
+    PUBLIC_PATHS.includes(pathname) ||
+    PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+  ) {
     return NextResponse.next();
   }
 

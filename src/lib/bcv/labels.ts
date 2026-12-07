@@ -59,8 +59,8 @@ export function formatBcvIsoDateVe(isoDate: string | null | undefined): string {
 export function formatBcvValueLabel(value: string | null | undefined): string {
   if (!value) return "Sin tasa";
   const scaled = parseDecimalToScaled(value, 8);
-  const rounded3 = roundHalfUp(scaled, 100_000n, 0) * 100_000n;
-  return `${formatRateVe(rounded3, 2)} Bs/$`;
+  const rounded2 = roundHalfUp(scaled, 1_000_000n, 0) * 1_000_000n;
+  return `${formatRateVe(rounded2, 2)} Bs/$`;
 }
 
 // Construye el estado del indicador global para AppShell y banners de desactualización (R17)

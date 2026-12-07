@@ -18,6 +18,7 @@ export type Permission =
   | "discounts:apply"
   | "notes:void"
   | "users:manage"
+  | "company:manage"
   | "bcv:set_manual"
   | "stats:read";
 
@@ -38,6 +39,7 @@ const PERMISSION_MATRIX: Record<Permission, readonly SessionRole[]> = {
   "discounts:apply": ["ADMIN", "TRABAJADOR"],
   "notes:void": ["ADMIN"],
   "users:manage": ["ADMIN"],
+  "company:manage": ["ADMIN"],
   "bcv:set_manual": ["ADMIN"],
   "stats:read": ["ADMIN", "TRABAJADOR"], // S8: solo lectura para trabajador
 };
@@ -50,6 +52,7 @@ const PERMISSION_DENIED_MESSAGES: Partial<Record<Permission, string>> = {
   "notes:void": "No tienes permiso para anular notas de entrega.",
   "discounts:apply": "No tienes permiso para aplicar descuentos.",
   "users:manage": "Solo el administrador puede gestionar usuarios.",
+  "company:manage": "Solo el administrador puede editar los datos de la empresa.",
   "bcv:set_manual": "Solo el administrador puede fijar la tasa BCV manualmente.",
 };
 

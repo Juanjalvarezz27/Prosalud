@@ -66,6 +66,7 @@ export interface ClientReceivableGroup {
   clientId: string | null;
   clientName: string;
   clientRif: string | null;
+  clientPhone: string | null;
   totalPendingRef: number;
   totalPendingDivisas: number;
   overduePendingRef: number;
@@ -152,9 +153,10 @@ async function getOpenReceivablesDivisasTotals(todayIso: string): Promise<{
     },
   });
 
-  const totalCents = sumPendingDivisasCents(openItems);
+  const activeItems = openItems.filter((item) => item.deliveryNote !== null);
+  const totalCents = sumPendingDivisasCents(activeItems);
   const overdueCents = sumPendingDivisasCents(
-    openItems.filter((item) => item.deliveryNote.dueDate < todayIso)
+    activeItems.filter((item) => item.deliveryNote!.dueDate < todayIso)
   );
 
   return {
@@ -436,6 +438,7 @@ export async function listClientReceivables(
       clientId: row.clientId,
       clientName: row.clientName,
       clientRif: row.clientRif,
+      clientPhone: null,
       totalPendingRef: Number(row.totalPendingRef.toFixed(2)),
       totalPendingDivisas: 0,
       overduePendingRef: 0,
@@ -503,6 +506,10 @@ export async function listClientReceivables(
       const key = row.clientId ?? `name:${row.clientNameSnapshot.trim().toLowerCase()}`;
       const group = groupsMap.get(key);
       if (!group) continue;
+
+      if (!group.clientPhone && row.clientPhoneSnapshot) {
+        group.clientPhone = row.clientPhoneSnapshot;
+      }
 
       const pendingRef = Number(row.pendingRefBalance);
       const pendingDivisasCents = row.items.reduce(

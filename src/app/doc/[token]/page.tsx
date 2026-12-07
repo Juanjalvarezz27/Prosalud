@@ -1,0 +1,392 @@
+import * as React from "react";
+import type { Metadata } from "next";
+import { AlertTriangle, ExternalLink, FileDown, FileText } from "lucide-react";
+import { DesktopPdfFrame } from "@/src/components/pdf/desktop-pdf-frame";
+import { Badge, Skeleton } from "@/src/components/ui";
+import { getCompanySettings } from "@/src/lib/company/service";
+import { getDeliveryNoteStatusMeta } from "@/src/lib/delivery-notes/status";
+import {
+  addCaracasDays,
+  formatCaracasIsoDate,
+  formatDateVe,
+  getCaracasDayStartUtc,
+  QUOTE_VALIDITY_DAYS,
+} from "@/src/lib/dates";
+import {
+  getDeliveryNoteDetail,
+  getDeliveryNoteDetailByNumber,
+} from "@/src/lib/delivery-notes/queries";
+import { formatNumberVe } from "@/src/lib/format";
+import {
+  getQuoteDetail,
+  getQuoteDetailByNumber,
+} from "@/src/lib/quotes/queries";
+import { verifyPublicDocToken } from "@/src/lib/whatsapp/public-doc-token";
+
+export const metadata: Metadata = {
+  title: "Documento · ProSalud",
+  robots: { index: false, follow: false },
+};
+
+function PublicDocSkeleton() {
+  return (
+    <main className="ps-canvas min-h-screen w-full px-4 py-5 sm:px-6 lg:px-8">
+      <div
+        className="w-full space-y-5"
+        aria-busy="true"
+        aria-label="Cargando documento"
+      >
+        <div className="ps-layer-1 flex items-center justify-between gap-4 rounded-[var(--ps-radius-xl)] p-5">
+          <div className="flex items-center gap-3">
+            <Skeleton rounded="md" className="h-10 w-24" />
+            <div className="space-y-1.5">
+              <Skeleton className="h-4 w-44" />
+              <Skeleton className="h-3 w-28" />
+            </div>
+          </div>
+          <Skeleton rounded="full" className="h-7 w-24" />
+        </div>
+        <div className="ps-layer-1 space-y-5 rounded-[var(--ps-radius-xl)] p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="space-y-2">
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-7 w-40" />
+              <Skeleton className="h-4 w-52" />
+            </div>
+            <div className="flex gap-2">
+              <Skeleton rounded="full" className="h-11 w-28" />
+              <Skeleton rounded="full" className="h-11 w-36" />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Skeleton rounded="lg" className="h-24 w-full" />
+            <Skeleton rounded="lg" className="h-24 w-full" />
+            <Skeleton rounded="lg" className="h-24 w-full" />
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+interface PublicDocPageProps {
+  params: Promise<{ token: string }>;
+}
+
+function UnavailableDocView({
+  companyName,
+  companyRif,
+  message,
+}: {
+  companyName: string;
+  companyRif: string;
+  message: string;
+}) {
+  return (
+    <main className="ps-canvas min-h-screen px-4 py-8 sm:px-6">
+      <div className="mx-auto max-w-xl space-y-5">
+        <div className="ps-layer-1 rounded-[var(--ps-radius-xl)] p-6 text-center shadow-[var(--ps-shadow-2)]">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--ps-warn-bg)] text-[var(--ps-warn-text)]">
+            <AlertTriangle className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <h1 className="mt-4 text-lg font-bold text-[var(--ps-text)]">
+            Documento no disponible
+          </h1>
+          <p className="mt-2 text-sm text-[var(--ps-text-secondary)]">{message}</p>
+          <p className="mt-4 text-xs text-[var(--ps-text-secondary)]">
+            {companyName} · RIF {companyRif}
+          </p>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+// Vista pública intermedia para que clientes abran y descarguen su PDF desde WhatsApp (iPhone, Android y escritorio)
+async function PublicDocContent({ params }: PublicDocPageProps) {
+  const { token } = await params;
+  const [payload, company] = await Promise.all([
+    Promise.resolve(verifyPublicDocToken(token)),
+    getCompanySettings(),
+  ]);
+  const logoSrc = company.logoDataUrl || "/logo.png";
+
+  if (!payload) {
+    return (
+      <UnavailableDocView
+        companyName={company.businessName}
+        companyRif={company.rif}
+        message="Este enlace es inválido o ha expirado. Solicita un nuevo enlace a ProSalud."
+      />
+    );
+  }
+
+  const pdfInlineUrl = `/api/public/doc/${encodeURIComponent(token)}/pdf`;
+  const pdfDownloadUrl = `${pdfInlineUrl}?download=1`;
+
+  if (payload.kind === "quote") {
+    const quote =
+      payload.version === 2
+        ? await getQuoteDetailByNumber(payload.docNumber)
+        : await getQuoteDetail(payload.id);
+    if (!quote) {
+      return (
+        <UnavailableDocView
+          companyName={company.businessName}
+          companyRif={company.rif}
+          message="Esta cotización ya superó su vigencia de 7 días o fue eliminada."
+        />
+      );
+    }
+
+    const validUntilCal = addCaracasDays(
+      formatCaracasIsoDate(quote.createdAt),
+      QUOTE_VALIDITY_DAYS
+    );
+    const validUntilIso = `${validUntilCal.year}-${String(validUntilCal.month).padStart(2, "0")}-${String(validUntilCal.day).padStart(2, "0")}`;
+
+    return (
+      <main className="ps-canvas min-h-screen w-full px-4 py-5 sm:px-6 lg:px-8">
+        <div className="w-full space-y-5">
+          <header className="ps-layer-1 flex flex-wrap items-center justify-between gap-4 rounded-[var(--ps-radius-xl)] p-5 shadow-[var(--ps-shadow-1)]">
+            <div className="flex items-center gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={logoSrc}
+                alt={company.businessName}
+                className="h-10 w-auto object-contain"
+              />
+              <div>
+                <p className="text-sm font-bold text-[var(--ps-text)]">
+                  {company.businessName}
+                </p>
+                <p className="text-xs text-[var(--ps-text-secondary)]">
+                  RIF {company.rif}
+                </p>
+              </div>
+            </div>
+            <Badge variant={quote.isConverted ? "neutral" : quote.validity.badgeVariant}>
+              {quote.isConverted ? "Convertida" : quote.validity.label}
+            </Badge>
+          </header>
+
+          <section className="ps-layer-1 space-y-5 rounded-[var(--ps-radius-xl)] p-5 shadow-[var(--ps-shadow-1)] sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[var(--ps-teal-700)]">
+                  <FileText className="h-4 w-4" aria-hidden="true" />
+                  <span>Cotización</span>
+                </div>
+                <h1 className="mt-1 text-2xl font-bold text-[var(--ps-text)] tabular-nums">
+                  {quote.quoteNumber}
+                </h1>
+                <p className="mt-1 text-sm font-medium text-[var(--ps-text-secondary)]">
+                  {quote.clientName}
+                  {quote.clientRif ? ` · RIF ${quote.clientRif}` : ""}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href={pdfInlineUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="ps-pressable inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--ps-teal-700)] px-5 text-sm font-semibold text-white shadow-sm hover:bg-[var(--ps-teal-800)]"
+                >
+                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                  <span>Ver PDF</span>
+                </a>
+                <a
+                  href={pdfDownloadUrl}
+                  download={`${quote.quoteNumber}.pdf`}
+                  className="ps-pressable inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--ps-green-700)] px-5 text-sm font-semibold text-white shadow-sm hover:bg-[var(--ps-green-800)]"
+                >
+                  <FileDown className="h-4 w-4" aria-hidden="true" />
+                  <span>Descargar PDF</span>
+                </a>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 tabular-nums">
+              <div className="ps-inset rounded-2xl p-4">
+                <p className="text-xs text-[var(--ps-text-secondary)]">
+                  Total en efectivo $
+                </p>
+                <p className="mt-1 text-xl font-bold text-[var(--ps-green-800)]">
+                  ${formatNumberVe(quote.totalDivisas)}
+                </p>
+              </div>
+              <div className="ps-inset rounded-2xl p-4">
+                <p className="text-xs text-[var(--ps-text-secondary)]">
+                  Total en Bolívares
+                </p>
+                <p className="mt-1 text-xl font-bold text-[var(--ps-teal-700)]">
+                  {formatNumberVe(quote.totalBs)} Bs.
+                </p>
+                <p className="mt-0.5 text-[11px] text-[var(--ps-text-secondary)]">
+                  Tasa BCV {formatNumberVe(quote.bcvRate, 2)} Bs/$
+                </p>
+              </div>
+              <div className="ps-inset rounded-2xl p-4">
+                <p className="text-xs text-[var(--ps-text-secondary)]">Vigencia</p>
+                <p className="mt-1 text-sm font-semibold text-[var(--ps-text)]">
+                  {quote.isConverted
+                    ? `Convertida en Nota N° ${quote.convertedToNoteNumber ?? ""}`
+                    : `Válida hasta el ${formatDateVe(getCaracasDayStartUtc(validUntilIso))}`}
+                </p>
+              </div>
+            </div>
+
+            <DesktopPdfFrame
+              src={pdfInlineUrl}
+              title={`Cotización ${quote.quoteNumber}`}
+            />
+          </section>
+        </div>
+      </main>
+    );
+  }
+
+  const note =
+    payload.version === 2
+      ? await getDeliveryNoteDetailByNumber(payload.docNumber)
+      : await getDeliveryNoteDetail(payload.id);
+  if (!note) {
+    return (
+      <UnavailableDocView
+        companyName={company.businessName}
+        companyRif={company.rif}
+        message="Esta nota de entrega no se encuentra disponible."
+      />
+    );
+  }
+
+  const statusMeta = getDeliveryNoteStatusMeta(note.status);
+
+  return (
+    <main className="ps-canvas min-h-screen w-full px-4 py-5 sm:px-6 lg:px-8">
+      <div className="w-full space-y-5">
+        <header className="ps-layer-1 flex flex-wrap items-center justify-between gap-4 rounded-[var(--ps-radius-xl)] p-5 shadow-[var(--ps-shadow-1)]">
+          <div className="flex items-center gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={logoSrc}
+              alt={company.businessName}
+              className="h-10 w-auto object-contain"
+            />
+            <div>
+              <p className="text-sm font-bold text-[var(--ps-text)]">
+                {company.businessName}
+              </p>
+              <p className="text-xs text-[var(--ps-text-secondary)]">
+                RIF {company.rif}
+              </p>
+            </div>
+          </div>
+          <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
+        </header>
+
+        <section className="ps-layer-1 space-y-5 rounded-[var(--ps-radius-xl)] p-5 shadow-[var(--ps-shadow-1)] sm:p-6">
+          {note.status === "VOIDED" ? (
+            <div className="rounded-[var(--ps-radius-md)] border border-[var(--ps-danger-border)] bg-[var(--ps-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--ps-danger-text)]">
+              Esta nota de entrega fue anulada. El PDF incluye la marca diagonal ANULADA.
+            </div>
+          ) : null}
+
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[var(--ps-teal-700)]">
+                <FileText className="h-4 w-4" aria-hidden="true" />
+                <span>Nota de Entrega</span>
+              </div>
+              <h1 className="mt-1 text-2xl font-bold text-[var(--ps-text)] tabular-nums">
+                Nota N° {note.noteNumber}
+              </h1>
+              <p className="mt-1 text-sm font-medium text-[var(--ps-text-secondary)]">
+                {note.clientName}
+                {note.clientRif ? ` · RIF ${note.clientRif}` : ""}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={pdfInlineUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ps-pressable inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--ps-teal-700)] px-5 text-sm font-semibold text-white shadow-sm hover:bg-[var(--ps-teal-800)]"
+              >
+                <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                <span>Ver PDF</span>
+              </a>
+              <a
+                href={pdfDownloadUrl}
+                download={`Nota-${note.noteNumber}.pdf`}
+                className="ps-pressable inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--ps-green-700)] px-5 text-sm font-semibold text-white shadow-sm hover:bg-[var(--ps-green-800)]"
+              >
+                <FileDown className="h-4 w-4" aria-hidden="true" />
+                <span>Descargar PDF</span>
+              </a>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 tabular-nums">
+            <div className="ps-inset rounded-2xl p-4">
+              <p className="text-xs text-[var(--ps-text-secondary)]">
+                Total en efectivo $
+              </p>
+              <p className="mt-1 text-xl font-bold text-[var(--ps-green-800)]">
+                ${formatNumberVe(note.totalDivisas)}
+              </p>
+            </div>
+            <div className="ps-inset rounded-2xl p-4">
+              <p className="text-xs text-[var(--ps-text-secondary)]">
+                Total en Bolívares
+              </p>
+              <p className="mt-1 text-xl font-bold text-[var(--ps-teal-700)]">
+                {formatNumberVe(note.totalBs)} Bs.
+              </p>
+              <p className="mt-0.5 text-[11px] text-[var(--ps-text-secondary)]">
+                Tasa BCV {formatNumberVe(note.bcvRate, 2)} Bs/$
+              </p>
+            </div>
+            <div className="ps-inset rounded-2xl p-4">
+              <p className="text-xs text-[var(--ps-text-secondary)]">
+                {note.pendingRefBalance > 0 && note.status !== "VOIDED"
+                  ? "Saldo pendiente"
+                  : "Estado"}
+              </p>
+              {note.pendingRefBalance > 0 && note.status !== "VOIDED" ? (
+                <>
+                  <p className="mt-1 text-sm font-bold text-[var(--ps-warn-text)]">
+                    ${formatNumberVe(note.pendingDivisas)} efec. $ o $
+                    {formatNumberVe(note.pendingRefBalance)} ref.
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[var(--ps-text-secondary)]">
+                    Vence el {formatDateVe(getCaracasDayStartUtc(note.dueDate))}
+                  </p>
+                </>
+              ) : (
+                <p className="mt-1 text-sm font-semibold text-[var(--ps-text)]">
+                  {statusMeta.label} · Emitida el {formatDateVe(note.issuedAt)}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <DesktopPdfFrame
+            src={pdfInlineUrl}
+            title={`Nota de Entrega N° ${note.noteNumber}`}
+          />
+        </section>
+      </div>
+    </main>
+  );
+}
+
+export default function PublicDocPage({ params }: PublicDocPageProps) {
+  return (
+    <React.Suspense fallback={<PublicDocSkeleton />}>
+      <PublicDocContent params={params} />
+    </React.Suspense>
+  );
+}

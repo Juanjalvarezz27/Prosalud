@@ -7,3 +7,8 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## Regla de pruebas de ProSalud
+- Conservar todos los archivos de prueba existentes en `tests/` como respaldo; **nunca** eliminarlos.
+- Durante el desarrollo de subfases nuevas, ejecutar **únicamente los tests nuevos** (`node --env-file-if-exists=.env --test tests/<archivo>.test.ts`), junto con `npx tsc --noEmit` y `npx eslint`.
+- Ejecutar la suite completa (`npm test`) **solo** si el usuario lo pide explícitamente o al cerrar una fase completa tras modificar código compartido.

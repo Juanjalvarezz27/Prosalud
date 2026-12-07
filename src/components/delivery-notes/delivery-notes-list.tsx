@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Calendar, Eye, FileText, Plus, Search, User } from "lucide-react";
+import { Calendar, Eye, FileDown, FileText, Plus, Search, User } from "lucide-react";
 import {
   Badge,
   Button,
@@ -17,6 +17,7 @@ import {
 import { useUrlSearchFilters } from "@/src/hooks/use-url-filters";
 import { formatDateVe } from "@/src/lib/dates";
 import { formatNumberVe } from "@/src/lib/format";
+import { downloadPdfFromUrl } from "@/src/lib/pdf/client-download";
 import type { BcvIndicatorData } from "@/src/lib/bcv/labels";
 import type {
   DeliveryNoteListItem,
@@ -27,8 +28,8 @@ import { DeliveryNoteDetailModal } from "./delivery-note-detail-modal";
 import { getDeliveryNoteStatusMeta } from "./delivery-note-detail-view";
 
 const STATUS_TABS: Array<{ value: DeliveryNoteStatusFilter; label: string }> = [
-  { value: "all", label: "Todas" },
   { value: "pending", label: "Pendientes" },
+  { value: "all", label: "Todas" },
   { value: "paid", label: "Pagadas" },
   { value: "overdue", label: "Vencidas" },
   { value: "voided", label: "Anuladas" },
@@ -101,7 +102,7 @@ export function DeliveryNotesList({
   );
 
   const activeStatus = data.filters.status;
-  const hasActiveFilters = Boolean(data.filters.q || activeStatus !== "all");
+  const hasActiveFilters = Boolean(data.filters.q || activeStatus !== "pending");
 
   return (
     <div className="space-y-5">
@@ -138,8 +139,8 @@ export function DeliveryNotesList({
             onChange={(event) => {
               const status =
                 STATUS_TABS.find((option) => option.value === event.target.value)
-                  ?.value ?? "all";
-              applyFilter({ status: status === "all" ? null : status });
+                  ?.value ?? "pending";
+              applyFilter({ status: status === "pending" ? null : status });
             }}
             options={STATUS_TABS}
           />
@@ -161,7 +162,7 @@ export function DeliveryNotesList({
           description={
             hasActiveFilters
               ? "Prueba ajustando la búsqueda o el estado."
-              : "Aún no se han emitido notas de entrega en el sistema."
+              : "No hay notas de entrega pendientes en este momento. Cambia el filtro a «Todas» para ver el historial."
           }
           action={
             hasActiveFilters ? (
@@ -226,7 +227,28 @@ function DeliveryNoteCard({
   bcvRate?: string | null;
   onOpen: () => void;
 }) {
+  const [downloadingPdf, setDownloadingPdf] = React.useState(false);
+
+  async function handleDownloadPdf() {
+    if (downloadingPdf) return;
+    setDownloadingPdf(true);
+    try {
+      await downloadPdfFromUrl({
+        url: `/api/delivery-notes/${note.id}/pdf?download=1`,
+        filename: `Nota-${note.noteNumber}.pdf`,
+        successMessage: `PDF de Nota N° ${note.noteNumber} descargado.`,
+      });
+    } finally {
+      setDownloadingPdf(false);
+    }
+  }
+
   const statusMeta = getDeliveryNoteStatusMeta(note.status);
+  const hasPartialPayment =
+    note.status !== "PAID" &&
+    note.status !== "VOIDED" &&
+    note.pendingRefBalance > 0 &&
+    note.pendingRefBalance < note.totalRef;
 
   return (
     <article className="relative flex flex-col justify-between rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-5 shadow-[var(--ps-shadow-1)] transition hover:-translate-y-0.5 hover:border-[var(--ps-green-border)] hover:shadow-[var(--ps-shadow-2)]">
@@ -240,8 +262,11 @@ function DeliveryNoteCard({
       <div className="pointer-events-none relative z-10 flex flex-col gap-3.5">
         <div className="min-w-0 space-y-1.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="rounded-md bg-[var(--ps-teal-soft)] px-2 py-1 text-sm font-bold tabular-nums text-[var(--ps-teal-700)]">
-              Nota N° {note.noteNumber}
+            <span
+              title={`Nota N° ${note.noteNumber}`}
+              className="inline-flex h-9 min-w-9 items-center justify-center rounded-full bg-[var(--ps-teal-soft)] px-2.5 text-sm font-bold tabular-nums text-[var(--ps-teal-700)]"
+            >
+              {note.noteNumber}
             </span>
             <div className="flex items-center gap-1.5">
               <Badge
@@ -284,9 +309,7 @@ function DeliveryNoteCard({
               {formatNumberVe(note.totalBs)} Bs.
             </span>
           </div>
-          {note.status !== "PAID" &&
-          note.status !== "VOIDED" &&
-          note.pendingRefBalance > 0 ? (
+          {hasPartialPayment ? (
             <div className="space-y-1 border-t border-[var(--ps-border)] pt-2">
               <span className="block text-[11px] font-medium text-[var(--ps-warn-text)]">
                 Saldo pendiente (uno u otro)
@@ -314,6 +337,15 @@ function DeliveryNoteCard({
           </div>
 
           <div className="pointer-events-auto flex shrink-0 items-center gap-1">
+            <IconActionButton
+              label={`Descargar PDF de Nota N° ${note.noteNumber}`}
+              tooltipLabel={downloadingPdf ? "Preparando PDF…" : "Descargar PDF"}
+              tooltipPosition="top"
+              disabled={downloadingPdf}
+              onClick={() => void handleDownloadPdf()}
+            >
+              <FileDown className="h-4 w-4" />
+            </IconActionButton>
             <IconActionButton
               label={`Ver detalle de Nota N° ${note.noteNumber}`}
               variant="blue"
