@@ -9,6 +9,11 @@ import { Button, Skeleton } from "@/src/components/ui";
 import type { BcvIndicatorData } from "@/src/lib/bcv/labels";
 import { cn } from "@/src/lib/cn";
 import type { ClientListItem } from "@/src/lib/clients/queries";
+import {
+  clearLocalDraft,
+  loadLocalDraft,
+  saveLocalDraft,
+} from "@/src/lib/draft-storage";
 import { formatBs, formatUsd } from "@/src/lib/format";
 import { notify } from "@/src/lib/notify";
 import {
@@ -100,6 +105,73 @@ export function QuoteBuilder({
     documentLabel: "la cotización",
   });
 
+  const draftStorageKey = mode === "create" ? "prosalud:draft:quote" : null;
+  const restoredRef = React.useRef(false);
+
+  React.useEffect(() => {
+    if (!draftStorageKey || restoredRef.current) return;
+    restoredRef.current = true;
+    if (initialLines.length > 0 || initialClient || initialQuickClientName) return;
+
+    const saved = loadLocalDraft<{
+      lines?: QuoteDraftLine[];
+      selectedClient?: ClientListItem | null;
+      quickClientName?: string;
+      globalDiscountType?: Parameters<typeof draft.setGlobalDiscountType>[0];
+      globalDiscountValue?: string;
+    }>(draftStorageKey);
+
+    if (!saved) return;
+    const hasContent =
+      (saved.lines && saved.lines.length > 0) ||
+      Boolean(saved.selectedClient) ||
+      Boolean(saved.quickClientName?.trim());
+    if (!hasContent) return;
+
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      if (saved.lines?.length) draft.setLines(saved.lines);
+      if (saved.selectedClient) setSelectedClient(saved.selectedClient);
+      if (saved.quickClientName) setQuickClientName(saved.quickClientName);
+      if (saved.globalDiscountType) draft.setGlobalDiscountType(saved.globalDiscountType);
+      if (saved.globalDiscountValue) draft.setGlobalDiscountValue(saved.globalDiscountValue);
+      notify.info("Se recuperó el borrador de cotización guardado localmente.");
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [draft, draftStorageKey, initialClient, initialLines.length, initialQuickClientName]);
+
+  React.useEffect(() => {
+    if (!draftStorageKey) return;
+    const hasContent =
+      draft.lines.length > 0 ||
+      Boolean(selectedClient) ||
+      Boolean(quickClientName.trim()) ||
+      Boolean(draft.globalDiscountValue.trim());
+
+    if (!hasContent) {
+      clearLocalDraft(draftStorageKey);
+      return;
+    }
+
+    saveLocalDraft(draftStorageKey, {
+      lines: draft.lines,
+      selectedClient,
+      quickClientName,
+      globalDiscountType: draft.globalDiscountType,
+      globalDiscountValue: draft.globalDiscountValue,
+    });
+  }, [
+    draft.globalDiscountType,
+    draft.globalDiscountValue,
+    draft.lines,
+    draftStorageKey,
+    quickClientName,
+    selectedClient,
+  ]);
+
   React.useEffect(() => {
     if (duplicateWarning) {
       notify.warning(duplicateWarning);
@@ -165,6 +237,10 @@ export function QuoteBuilder({
       if (!res.ok || !data?.quote) {
         notify.error(data?.error ?? "No se pudo guardar la cotización.");
         return;
+      }
+
+      if (draftStorageKey) {
+        clearLocalDraft(draftStorageKey);
       }
 
       notify.success(

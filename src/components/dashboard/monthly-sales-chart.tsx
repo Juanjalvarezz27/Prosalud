@@ -31,7 +31,7 @@ export function MonthlySalesChart({ data }: MonthlySalesChartProps) {
         <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--ps-text-secondary)]">
           <span className="inline-flex items-center gap-1.5">
             <span
-              className="h-2.5 w-2.5 rounded-sm bg-[var(--ps-primary)]"
+              className="h-2.5 w-2.5 rounded-sm bg-[var(--ps-green-700)]"
               aria-hidden="true"
             />
             Vendido
@@ -84,7 +84,7 @@ export function MonthlySalesChart({ data }: MonthlySalesChartProps) {
                     title={`${point.label} · Vendido: $${formatNumberVe(point.soldRef)} · Cobrado: $${formatNumberVe(point.collectedRef)} (${point.notesCount} notas)`}
                   >
                     <div
-                      className="w-full max-w-5 rounded-t-md bg-[var(--ps-primary)] transition-all duration-300"
+                      className="w-full max-w-5 rounded-t-md bg-[var(--ps-green-700)] transition-all duration-300"
                       style={{ height: `${soldPct}%` }}
                     />
                     <div

@@ -72,7 +72,7 @@ export function DashboardKpisGrid({ kpis, receivables }: DashboardKpisProps) {
               ${formatNumberVe(kpis.totalSoldRef)}
             </p>
           </div>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-[var(--ps-primary)]">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--ps-green-soft)] text-[var(--ps-green-700)]">
             <DollarSign className="h-4 w-4" aria-hidden="true" />
           </span>
         </div>

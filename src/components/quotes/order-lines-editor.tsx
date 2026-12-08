@@ -216,6 +216,7 @@ export function useOrderLinesDraft({
 
   return {
     lines,
+    setLines,
     quantityDrafts,
     productQuantities,
     totals,

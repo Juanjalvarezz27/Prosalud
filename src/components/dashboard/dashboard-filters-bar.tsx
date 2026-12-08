@@ -65,7 +65,7 @@ export function DashboardFiltersBar({
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="flex items-center gap-2">
             <Calendar
-              className="h-4 w-4 text-[var(--ps-primary)]"
+              className="h-4 w-4 text-[var(--ps-green-700)]"
               aria-hidden="true"
             />
             <span className="text-sm font-semibold text-[var(--ps-text)]">
@@ -126,7 +126,7 @@ export function DashboardFiltersBar({
                 onClick={() => applyPreset(item.value)}
                 className={`ps-pressable min-h-8 cursor-pointer rounded-full px-3 text-xs font-medium transition-colors disabled:cursor-not-allowed ${
                   active
-                    ? "bg-[var(--ps-primary)] text-white shadow-xs"
+                    ? "bg-[var(--ps-green-700)] text-white shadow-xs"
                     : "border border-[var(--ps-border)] bg-white text-[var(--ps-text-secondary)] hover:text-[var(--ps-text)]"
                 }`}
               >
@@ -146,7 +146,7 @@ export function DashboardFiltersBar({
               type="date"
               value={from}
               onChange={(e) => setFrom(e.target.value)}
-              className="min-h-8 rounded-xl border border-[var(--ps-border)] bg-white px-2.5 text-xs text-[var(--ps-text)] ps-tabular focus:border-[var(--ps-primary)] focus:outline-none"
+              className="min-h-8 rounded-xl border border-[var(--ps-border)] bg-white px-2.5 text-xs text-[var(--ps-text)] ps-tabular focus:border-[var(--ps-green-700)] focus:outline-none"
             />
           </label>
           <label className="flex items-center gap-1.5 text-xs text-[var(--ps-text-secondary)]">
@@ -155,7 +155,7 @@ export function DashboardFiltersBar({
               type="date"
               value={to}
               onChange={(e) => setTo(e.target.value)}
-              className="min-h-8 rounded-xl border border-[var(--ps-border)] bg-white px-2.5 text-xs text-[var(--ps-text)] ps-tabular focus:border-[var(--ps-primary)] focus:outline-none"
+              className="min-h-8 rounded-xl border border-[var(--ps-border)] bg-white px-2.5 text-xs text-[var(--ps-text)] ps-tabular focus:border-[var(--ps-green-700)] focus:outline-none"
             />
           </label>
           <Button

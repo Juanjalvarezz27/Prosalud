@@ -12,6 +12,11 @@ import { Badge, Button } from "@/src/components/ui";
 import { computeDeliveryNoteLineAllocations } from "@/src/lib/delivery-notes/balances";
 import type { BcvIndicatorData } from "@/src/lib/bcv/labels";
 import type { ClientListItem } from "@/src/lib/clients/queries";
+import {
+  clearLocalDraft,
+  loadLocalDraft,
+  saveLocalDraft,
+} from "@/src/lib/draft-storage";
 import { formatBs, formatUsd } from "@/src/lib/format";
 import { parseRate } from "@/src/lib/money";
 import { notify } from "@/src/lib/notify";
@@ -47,6 +52,71 @@ export function DeliveryNoteBuilder({
     documentLabel: "la nota",
   });
   const paymentState = useInitialPaymentState();
+
+  const draftStorageKey = "prosalud:draft:delivery-note";
+  const restoredRef = React.useRef(false);
+
+  React.useEffect(() => {
+    if (restoredRef.current) return;
+    restoredRef.current = true;
+    if (initialClient) return;
+
+    const saved = loadLocalDraft<{
+      lines?: Parameters<typeof draft.setLines>[0];
+      selectedClient?: ClientListItem | null;
+      notes?: string;
+      globalDiscountType?: Parameters<typeof draft.setGlobalDiscountType>[0];
+      globalDiscountValue?: string;
+    }>(draftStorageKey);
+
+    if (!saved) return;
+    const hasContent =
+      (saved.lines && saved.lines.length > 0) ||
+      Boolean(saved.selectedClient) ||
+      Boolean(saved.notes?.trim());
+    if (!hasContent) return;
+
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      if (saved.lines?.length) draft.setLines(saved.lines);
+      if (saved.selectedClient) setSelectedClient(saved.selectedClient);
+      if (saved.notes) setNotes(saved.notes);
+      if (saved.globalDiscountType) draft.setGlobalDiscountType(saved.globalDiscountType);
+      if (saved.globalDiscountValue) draft.setGlobalDiscountValue(saved.globalDiscountValue);
+      notify.info("Se recuperó el borrador de nota guardado localmente.");
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [draft, initialClient]);
+
+  React.useEffect(() => {
+    const hasContent =
+      draft.lines.length > 0 ||
+      Boolean(selectedClient) ||
+      Boolean(notes.trim()) ||
+      Boolean(draft.globalDiscountValue.trim());
+
+    if (!hasContent) {
+      clearLocalDraft(draftStorageKey);
+      return;
+    }
+
+    saveLocalDraft(draftStorageKey, {
+      lines: draft.lines,
+      selectedClient,
+      notes,
+      globalDiscountType: draft.globalDiscountType,
+      globalDiscountValue: draft.globalDiscountValue,
+    });
+  }, [
+    draft.globalDiscountType,
+    draft.globalDiscountValue,
+    draft.lines,
+    notes,
+    selectedClient,
+  ]);
 
   const rateScaled = React.useMemo(() => {
     if (!bcvIndicator.hasRate || !bcvIndicator.value) return null;
@@ -140,6 +210,7 @@ export function DeliveryNoteBuilder({
         return;
       }
 
+      clearLocalDraft(draftStorageKey);
       notify.success(`Nota de entrega N° ${data.deliveryNote.noteNumber} emitida`);
 
       if (onCreated) {

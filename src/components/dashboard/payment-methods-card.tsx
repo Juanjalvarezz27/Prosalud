@@ -89,7 +89,7 @@ export function PaymentMethodsCard({
           </CardHeader>
           <Link
             href="/cobranza"
-            className="text-xs font-semibold text-[var(--ps-primary)] hover:underline"
+            className="text-xs font-semibold text-[var(--ps-green-700)] hover:underline"
           >
             Ir a cobranza →
           </Link>

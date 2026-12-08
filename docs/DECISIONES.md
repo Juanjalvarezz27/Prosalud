@@ -64,5 +64,5 @@ Registro vivo de decisiones técnicas, supuestos (`S1`–`S17`) y avance por fas
   - [x] Fase 7 — Pagos, crédito y cuentas por cobrar (`7.1`–`7.10`)
   - [x] Fase 8 — Documentos PDF y envío por WhatsApp (`8.1`–`8.7`)
   - [x] Fase 9 — Estadísticas y alertas de cobro (`9.1`–`9.6`)
-  - [ ] Fase 10 — Experiencia móvil, PWA y pulido (`10.1`–`10.8`)
+  - [x] Fase 10 — Experiencia móvil, PWA y pulido (`10.1`–`10.8`)
   - [ ] Fase 11 — Pruebas integrales, despliegue, datos reales y entrega (`11.1`–`11.8`)

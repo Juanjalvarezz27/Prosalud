@@ -36,7 +36,7 @@ export function RankingsSection({
             <CardDescription>Por unidades en notas válidas</CardDescription>
           </div>
           <Package
-            className="h-4 w-4 shrink-0 text-[var(--ps-primary)]"
+            className="h-4 w-4 shrink-0 text-[var(--ps-green-700)]"
             aria-hidden="true"
           />
         </CardHeader>
@@ -81,7 +81,7 @@ export function RankingsSection({
             <CardDescription>Total comprado ($ ref.)</CardDescription>
           </div>
           <Users
-            className="h-4 w-4 shrink-0 text-[var(--ps-primary)]"
+            className="h-4 w-4 shrink-0 text-[var(--ps-green-700)]"
             aria-hidden="true"
           />
         </CardHeader>
@@ -104,7 +104,7 @@ export function RankingsSection({
                   {item.clientId ? (
                     <Link
                       href={`/clientes?clientId=${encodeURIComponent(item.clientId)}`}
-                      className="truncate text-sm font-medium text-[var(--ps-text)] hover:text-[var(--ps-primary)] hover:underline"
+                      className="truncate text-sm font-medium text-[var(--ps-text)] hover:text-[var(--ps-green-700)] hover:underline"
                     >
                       {item.clientName}
                     </Link>
@@ -136,7 +136,7 @@ export function RankingsSection({
             <CardDescription>Notas válidas emitidas ($ ref.)</CardDescription>
           </div>
           <UserCheck
-            className="h-4 w-4 shrink-0 text-[var(--ps-primary)]"
+            className="h-4 w-4 shrink-0 text-[var(--ps-green-700)]"
             aria-hidden="true"
           />
         </CardHeader>

@@ -120,7 +120,7 @@ export function CollectionAlertsCard({
                   >
                     <Link
                       href={targetHref}
-                      className="min-w-0 flex-1 focus:outline-none"
+                      className="min-w-0 flex-1 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ps-green-700)]"
                     >
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="truncate text-sm font-semibold text-[var(--ps-text)]">
@@ -128,7 +128,7 @@ export function CollectionAlertsCard({
                         </span>
                         <Badge
                           variant={alert.isOverdue ? "danger" : "warning"}
-                          className="gap-1 ps-tabular"
+                          className="shrink-0 gap-1 whitespace-nowrap ps-tabular"
                         >
                           {alert.isOverdue ? (
                             <AlertCircle className="h-3 w-3" aria-hidden="true" />
@@ -170,7 +170,7 @@ export function CollectionAlertsCard({
           </span>
           <Link
             href="/cobranza?bucket=overdue"
-            className="font-semibold text-[var(--ps-primary)] hover:underline"
+            className="font-semibold text-[var(--ps-green-700)] hover:underline"
           >
             Ver cobranza →
           </Link>
