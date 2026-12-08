@@ -179,7 +179,7 @@ export function QuoteBuilder({
       } else if (onCreated) {
         onCreated();
       } else {
-        router.push("/cotizaciones");
+        router.push(`/cotizaciones?quoteId=${data.quote.id}`);
       }
       router.refresh();
     } catch {

@@ -7,6 +7,7 @@ import {
   Clock3,
   Eye,
   FileText,
+  MessageCircle,
   Search,
   UserCheck,
   Wallet,
@@ -15,12 +16,14 @@ import { ClientDetailModal } from "@/src/components/clients/client-detail-modal"
 import { ClientFormModal } from "@/src/components/clients/client-form-modal";
 import { AppShell } from "@/src/components/layout/app-shell";
 import { ClientCollectionModal } from "@/src/components/receivables/client-collection-modal";
+import { WhatsAppPhoneModal } from "@/src/components/whatsapp/whatsapp-phone-modal";
 import {
   Badge,
   Button,
   DualBalanceChoice,
   DualBalanceKpi,
   EmptyState,
+  IconActionButton,
   Input,
   Pagination,
   Select,
@@ -32,10 +35,17 @@ import type { BcvIndicatorData } from "@/src/lib/bcv/labels";
 import type { ClientDetailItem } from "@/src/lib/clients/queries";
 import { formatDateVe } from "@/src/lib/dates";
 import { formatNumberVe } from "@/src/lib/format";
+import { notify } from "@/src/lib/notify";
 import type {
+  ClientReceivableGroup,
   ClientReceivablesResponse,
   ReceivableFilterBucket,
 } from "@/src/lib/payments/queries";
+import {
+  buildCollectionReminderWhatsAppMessage,
+  openWhatsAppChat,
+  resolveWhatsAppPhone,
+} from "@/src/lib/whatsapp/share";
 
 const BUCKET_OPTIONS: Array<{ value: ReceivableFilterBucket; label: string }> = [
   { value: "all", label: "Todos los clientes con deuda" },
@@ -126,6 +136,8 @@ export function ReceivablesClient({
   const [detailClientId, setDetailClientId] = React.useState<string | null>(null);
   const [returnToCollectionKey, setReturnToCollectionKey] = React.useState<string | null>(null);
   const [editingClient, setEditingClient] = React.useState<ClientDetailItem | null>(null);
+  const [whatsappTarget, setWhatsappTarget] = React.useState<ClientReceivableGroup | null>(null);
+  const [phoneOverrides, setPhoneOverrides] = React.useState<Record<string, string>>({});
   const { query, setQuery, isPending, applyFilter } = useUrlSearchFilters(
     initialData.filters.q
   );
@@ -141,6 +153,36 @@ export function ReceivablesClient({
     () => initialData.items.find((g) => g.key === selectedClientKey) ?? null,
     [initialData.items, selectedClientKey]
   );
+
+  function handleSendReminder(group: ClientReceivableGroup, explicitPhone?: string) {
+    const candidatePhone =
+      explicitPhone ?? phoneOverrides[group.key] ?? group.clientPhone;
+    const validPhone = resolveWhatsAppPhone(candidatePhone);
+    if (!validPhone) {
+      notify.warning(
+        "El cliente no tiene un teléfono WhatsApp válido. Escríbelo para continuar."
+      );
+      setWhatsappTarget(group);
+      return;
+    }
+
+    const message = buildCollectionReminderWhatsAppMessage({
+      clientName: group.clientName,
+      totalPendingRef: group.totalPendingRef,
+      totalPendingDivisas: group.totalPendingDivisas,
+      bcvRate: activeRateValue,
+      openNotes: group.notes.map((n) => ({
+        noteNumber: n.noteNumber,
+        pendingRefBalance: n.pendingRefBalance,
+        pendingDivisas: n.pendingDivisas ?? n.pendingRefBalance,
+        dueDate: n.dueDate,
+        isOverdue: n.status === "OVERDUE",
+      })),
+    });
+
+    openWhatsAppChat(validPhone, message);
+    notify.success("Recordatorio de cobro abierto en WhatsApp.");
+  }
 
   return (
     <AppShell
@@ -335,11 +377,11 @@ export function ReceivablesClient({
               return (
                 <article
                   key={group.key}
-                  className="relative flex h-full flex-col overflow-hidden rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-4 shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-[var(--ps-teal-border)] hover:shadow-md"
+                  className="relative flex h-full flex-col rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-4 shadow-xs transition duration-200 hover:z-20 hover:-translate-y-0.5 hover:border-[var(--ps-teal-border)] hover:shadow-md focus-within:z-20"
                 >
                   <span
                     aria-hidden="true"
-                    className={`absolute inset-x-0 top-0 h-1 ${
+                    className={`absolute inset-x-0 top-0 h-1 rounded-t-[var(--ps-radius-lg)] ${
                       isOverdue
                         ? "bg-[var(--ps-danger-text)]"
                         : isDueSoon
@@ -419,25 +461,37 @@ export function ReceivablesClient({
                       bcvRate={activeRateValue}
                     />
 
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant={canCreatePayment ? "primary" : "outline"}
-                      className="w-full"
-                      onClick={() => setSelectedClientKey(group.key)}
-                    >
-                      {canCreatePayment ? (
-                        <>
-                          <Wallet className="h-4 w-4" aria-hidden="true" />
-                          <span>Cobrar cuenta</span>
-                        </>
-                      ) : (
-                        <>
-                          <Eye className="h-4 w-4" aria-hidden="true" />
-                          <span>Ver cuenta</span>
-                        </>
-                      )}
-                    </Button>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={canCreatePayment ? "primary" : "outline"}
+                        className="flex-1"
+                        onClick={() => setSelectedClientKey(group.key)}
+                      >
+                        {canCreatePayment ? (
+                          <>
+                            <Wallet className="h-4 w-4" aria-hidden="true" />
+                            <span>Cobrar cuenta</span>
+                          </>
+                        ) : (
+                          <>
+                            <Eye className="h-4 w-4" aria-hidden="true" />
+                            <span>Ver cuenta</span>
+                          </>
+                        )}
+                      </Button>
+
+                      <IconActionButton
+                        label={`Enviar recordatorio de cobro por WhatsApp a ${group.clientName}`}
+                        variant="whatsapp"
+                        tooltipLabel="Recordatorio WhatsApp"
+                        tooltipPosition="left"
+                        onClick={() => handleSendReminder(group)}
+                      >
+                        <MessageCircle className="h-4 w-4" />
+                      </IconActionButton>
+                    </div>
                   </div>
                 </article>
               );
@@ -496,6 +550,26 @@ export function ReceivablesClient({
         onSaved={() => {
           setEditingClient(null);
           router.refresh();
+        }}
+      />
+
+      <WhatsAppPhoneModal
+        open={Boolean(whatsappTarget)}
+        clientName={whatsappTarget?.clientName ?? ""}
+        initialPhone={
+          whatsappTarget
+            ? (phoneOverrides[whatsappTarget.key] ?? whatsappTarget.clientPhone)
+            : null
+        }
+        onClose={() => setWhatsappTarget(null)}
+        onConfirm={(normalizedPhone) => {
+          if (!whatsappTarget) return;
+          setPhoneOverrides((prev) => ({
+            ...prev,
+            [whatsappTarget.key]: normalizedPhone,
+          }));
+          handleSendReminder(whatsappTarget, normalizedPhone);
+          setWhatsappTarget(null);
         }}
       />
     </AppShell>

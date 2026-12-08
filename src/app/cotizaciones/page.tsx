@@ -38,10 +38,14 @@ async function AuthorizedQuotesContent({ searchParams }: CotizacionesPageProps) 
   const canCreateQuote = hasPermission(user.role, "quotes:create_edit");
   const canDeleteQuote = hasPermission(user.role, "quotes:delete");
   const initialData = await listQuotes(resolvedParams);
+  const rawQuoteId = resolvedParams.quoteId;
+  const initialSelectedQuoteId =
+    typeof rawQuoteId === "string" ? rawQuoteId.trim() || null : null;
 
   return (
     <QuotesPageClient
       initialData={initialData}
+      initialSelectedQuoteId={initialSelectedQuoteId}
       canCreateQuote={canCreateQuote}
       canDeleteQuote={canDeleteQuote}
       canCreateClient={hasPermission(user.role, "clients:create")}

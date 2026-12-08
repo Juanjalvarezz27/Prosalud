@@ -5,6 +5,7 @@ import { ArrowLeft, UserRound } from "lucide-react";
 import { Button, Modal, Skeleton } from "@/src/components/ui";
 import type { ClientDetailItem } from "@/src/lib/clients/queries";
 import type { ClientAccountSummary } from "@/src/lib/payments/queries";
+import { DeliveryNoteDetailModal } from "@/src/components/delivery-notes/delivery-note-detail-modal";
 import { ClientDetailView } from "./client-detail-view";
 
 interface ClientDetailModalProps {
@@ -36,6 +37,7 @@ export function ClientDetailModal({
   onEdit,
 }: ClientDetailModalProps) {
   const [reloadToken, setReloadToken] = React.useState(0);
+  const [selectedNoteId, setSelectedNoteId] = React.useState<string | null>(null);
   const [fetchState, setFetchState] = React.useState<ClientFetchState | null>(null);
   const currentKey = clientId ? `${clientId}:${reloadToken}` : "";
 
@@ -95,9 +97,13 @@ export function ClientDetailModal({
       : null;
 
   return (
-    <Modal
-      open={Boolean(clientId)}
-      onClose={onClose}
+    <>
+      <Modal
+        open={Boolean(clientId) && !selectedNoteId}
+        onClose={() => {
+          setSelectedNoteId(null);
+          onClose();
+        }}
       title={activeReady?.client.name ?? "Ficha del cliente"}
       description={
         activeReady
@@ -141,6 +147,7 @@ export function ClientDetailModal({
           canManage={canManage}
           inModal
           onEditFromModal={onEdit}
+          onOpenNote={(noteId) => setSelectedNoteId(noteId)}
         />
       ) : (
         <div className="space-y-4" aria-busy="true" aria-label="Cargando cliente">
@@ -149,6 +156,25 @@ export function ClientDetailModal({
           <Skeleton className="h-32 w-full" />
         </div>
       )}
-    </Modal>
+      </Modal>
+
+      {selectedNoteId ? (
+        <DeliveryNoteDetailModal
+          key={selectedNoteId}
+          noteId={selectedNoteId}
+          canVoid={canManage}
+          canCreatePayment
+          backLabel="Volver al cliente"
+          onBack={() => {
+            setSelectedNoteId(null);
+            setReloadToken((value) => value + 1);
+          }}
+          onClose={() => {
+            setSelectedNoteId(null);
+            onClose();
+          }}
+        />
+      ) : null}
+    </>
   );
 }

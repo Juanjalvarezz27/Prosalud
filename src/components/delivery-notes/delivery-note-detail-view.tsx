@@ -6,8 +6,11 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Ban,
+  Banknote,
+  Landmark,
   MapPin,
   Phone,
+  Smartphone,
   Wallet,
 } from "lucide-react";
 import { AppShell } from "@/src/components/layout/app-shell";
@@ -245,7 +248,13 @@ export function DeliveryNoteDetailView({
 
           <div>
             <p className="flex flex-wrap items-baseline justify-center gap-x-1.5 text-center text-xs font-medium text-[var(--ps-text-secondary)]">
-              <span>Tasa BCV emisión</span>
+              <span>
+                {note.status === "PAID"
+                  ? "Tasa BCV pago"
+                  : note.status === "VOIDED"
+                    ? "Tasa BCV emisión"
+                    : "Tasa BCV vigente"}
+              </span>
               <span className="text-[11px] font-normal tabular-nums">
                 · {formatDateVe(getCaracasDayStartUtc(note.bcvRateDate))}
               </span>
@@ -261,7 +270,37 @@ export function DeliveryNoteDetailView({
           </div>
         </div>
 
-        {note.status !== "VOIDED" && note.pendingRefBalance > 0 ? (
+        {note.status === "PAID" && note.paidBreakdown ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--ps-radius-md)] border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)]/55 px-4 py-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--ps-green-800)]">
+                {note.paidBreakdown.mode === "CASH_USD"
+                  ? "Nota pagada · 100% en Efectivo $"
+                  : note.paidBreakdown.mode === "BS"
+                    ? "Nota pagada · 100% en Bolívares"
+                    : "Nota pagada · Pago mixto ($ + Bs.)"}
+              </p>
+              <p className="mt-0.5 text-xs text-[var(--ps-text-secondary)]">
+                Total efectivamente cancelado por el cliente
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 tabular-nums">
+              {note.paidBreakdown.totalCashUsd > 0 ? (
+                <span className="text-base font-bold text-[var(--ps-green-800)]">
+                  ${formatNumberVe(note.paidBreakdown.totalCashUsd)} efec. $
+                </span>
+              ) : null}
+              {note.paidBreakdown.totalCashUsd > 0 && note.paidBreakdown.totalBs > 0 ? (
+                <span className="text-xs font-semibold text-[var(--ps-text-secondary)]">+</span>
+              ) : null}
+              {note.paidBreakdown.totalBs > 0 ? (
+                <span className="text-base font-bold text-[var(--ps-teal-700)]">
+                  {formatNumberVe(note.paidBreakdown.totalBs)} Bs.
+                </span>
+              ) : null}
+            </div>
+          </div>
+        ) : note.status !== "VOIDED" && note.pendingRefBalance > 0 ? (
           <div className="border-t border-[var(--ps-border)] pt-3.5">
             <span className="mb-2 block text-xs font-semibold text-[var(--ps-text)]">
               Saldo pendiente por cobrar
@@ -311,40 +350,119 @@ export function DeliveryNoteDetailView({
             Aún no se han registrado pagos o abonos para esta nota de entrega.
           </p>
         ) : (
-          <div className="space-y-2.5">
-            {note.payments.map((payment) => (
-              <div
-                key={payment.id}
-                className="rounded-[var(--ps-radius-md)] border border-[var(--ps-border)] bg-[var(--ps-surface-subtle)] p-3 space-y-2"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="text-xs text-[var(--ps-text-secondary)]">
-                    <span className="font-semibold text-[var(--ps-text)]">
-                      {formatDateTimeVe(payment.paidAt)}
-                    </span>{" "}
-                    · Por {payment.creatorName} · Tasa {formatNumberVe(payment.bcvRate, 2)} Bs/$
-                  </div>
-                  <Badge variant="success">
-                    -${formatNumberVe(payment.totalRefCanceled)} ref.
-                  </Badge>
-                </div>
+          <div className="space-y-3">
+            {note.payments.map((payment, index) => {
+              const isCashOnly = payment.totalCashUsd > 0 && payment.totalBs === 0;
+              const isBsOnly = payment.totalBs > 0 && payment.totalCashUsd === 0;
 
-                <div className="flex flex-wrap gap-2 text-xs tabular-nums">
-                  {payment.methods.map((m) => (
-                    <span
-                      key={m.id}
-                      className="rounded-md border border-[var(--ps-border)] bg-white px-2.5 py-1 text-[var(--ps-text)]"
-                    >
-                      <strong>{PAYMENT_METHOD_LABEL[m.method]}:</strong>{" "}
-                      {m.method === "CASH_USD"
-                        ? `$${formatNumberVe(m.amount)}`
-                        : `${formatNumberVe(m.amount)} Bs.`}
-                      {m.reference ? ` · Ref: ${m.reference}` : ""}
-                    </span>
-                  ))}
+              return (
+                <div
+                  key={payment.id}
+                  className="rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-[var(--ps-surface-subtle)]/75 p-4 space-y-3.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--ps-border)]/80 pb-3">
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white border border-[var(--ps-border)] text-xs font-bold tabular-nums text-[var(--ps-teal-700)] shadow-xs">
+                        #{note.payments.length - index}
+                      </span>
+                      <div>
+                        <p className="text-sm font-semibold text-[var(--ps-text)] tabular-nums">
+                          {formatDateTimeVe(payment.paidAt)}
+                        </p>
+                        <p className="text-xs text-[var(--ps-text-secondary)]">
+                          Por <span className="font-medium text-[var(--ps-text)]">{payment.creatorName}</span> · Tasa BCV{" "}
+                          <span className="font-medium tabular-nums text-[var(--ps-text)]">
+                            {formatNumberVe(payment.bcvRate, 2)} Bs/$
+                          </span>
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col items-end gap-0.5 tabular-nums">
+                      <div className="flex flex-wrap items-center justify-end gap-1.5">
+                        {isCashOnly ? (
+                          <span className="text-base font-bold text-[var(--ps-green-800)]">
+                            ${formatNumberVe(payment.totalCashUsd)}
+                          </span>
+                        ) : isBsOnly ? (
+                          <span className="text-base font-bold text-[var(--ps-teal-700)]">
+                            {formatNumberVe(payment.totalBs)} Bs.
+                          </span>
+                        ) : (
+                          <>
+                            <span className="text-base font-bold text-[var(--ps-green-800)]">
+                              ${formatNumberVe(payment.totalCashUsd)}
+                            </span>
+                            <span className="text-xs font-semibold text-[var(--ps-text-secondary)]">
+                              +
+                            </span>
+                            <span className="text-base font-bold text-[var(--ps-teal-700)]">
+                              {formatNumberVe(payment.totalBs)} Bs.
+                            </span>
+                          </>
+                        )}
+                      </div>
+                      {note.status !== "PAID" && payment.totalRefCanceled > 0 ? (
+                        <span className="text-[11px] font-medium text-[var(--ps-text-secondary)]">
+                          Abonó ${formatNumberVe(payment.totalRefCanceled)} ref.
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[repeat(auto-fit,minmax(220px,1fr))] tabular-nums">
+                    {payment.methods.map((m) => {
+                      const isCash = m.method === "CASH_USD";
+                      const MethodIcon = isCash
+                        ? Banknote
+                        : m.method === "MOBILE_PAYMENT_BS"
+                          ? Smartphone
+                          : Landmark;
+
+                      return (
+                        <div
+                          key={m.id}
+                          className="flex items-center justify-between gap-3 rounded-[var(--ps-radius-md)] border border-[var(--ps-border)] bg-white px-3.5 py-2.5 shadow-xs"
+                        >
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <span
+                              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                                isCash
+                                  ? "bg-[var(--ps-green-soft)] text-[var(--ps-green-800)]"
+                                  : "bg-[var(--ps-teal-soft)] text-[var(--ps-teal-700)]"
+                              }`}
+                            >
+                              <MethodIcon className="h-4 w-4" aria-hidden="true" />
+                            </span>
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-[var(--ps-text)]">
+                                {PAYMENT_METHOD_LABEL[m.method]}
+                              </p>
+                              {m.reference ? (
+                                <p className="truncate text-[11px] font-medium text-[var(--ps-teal-700)]">
+                                  Ref. #{m.reference}
+                                </p>
+                              ) : null}
+                            </div>
+                          </div>
+                          <span
+                            className={`shrink-0 text-sm font-bold ${
+                              isCash
+                                ? "text-[var(--ps-green-800)]"
+                                : "text-[var(--ps-teal-700)]"
+                            }`}
+                          >
+                            {isCash
+                              ? `$${formatNumberVe(m.amount)}`
+                              : `${formatNumberVe(m.amount)} Bs.`}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

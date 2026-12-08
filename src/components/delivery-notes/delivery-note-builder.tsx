@@ -22,6 +22,7 @@ import {
 } from "./initial-payment-section";
 
 export interface DeliveryNoteBuilderProps {
+  initialClient?: ClientListItem | null;
   onCreated?: (noteId: string) => void;
   canCreateClient: boolean;
   bcvIndicator: BcvIndicatorData;
@@ -29,13 +30,14 @@ export interface DeliveryNoteBuilderProps {
 
 // Emisor formal de notas de entrega directas: 1) Cliente obligatorio, 2) Productos, 3) Observaciones (6.2 / R8)
 export function DeliveryNoteBuilder({
+  initialClient = null,
   onCreated,
   canCreateClient,
   bcvIndicator,
 }: DeliveryNoteBuilderProps) {
   const router = useRouter();
   const [selectedClient, setSelectedClient] = React.useState<ClientListItem | null>(
-    null
+    initialClient
   );
   const [notes, setNotes] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
@@ -170,6 +172,22 @@ export function DeliveryNoteBuilder({
               Para emitir una nota de entrega con montos en Bs., el sistema requiere una tasa BCV vigente.
             </p>
           </div>
+        </div>
+      ) : bcvIndicator.isOutdated ? (
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-[var(--ps-radius-lg)] border border-[var(--ps-warn-border)] bg-[var(--ps-warn-bg)] p-4 text-sm text-[var(--ps-warn-text)]"
+        >
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
+          <p>
+            <span className="font-semibold">Tasa BCV desactualizada:</span>{" "}
+            no hay tasa registrada para la fecha valor{" "}
+            <span className="font-semibold tabular-nums">
+              {bcvIndicator.formattedTargetDate}
+            </span>
+            . Se opera con la última tasa válida ({bcvIndicator.formattedValue}, del{" "}
+            {bcvIndicator.formattedDate} · {bcvIndicator.sourceLabel}).
+          </p>
         </div>
       ) : null}
 

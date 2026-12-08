@@ -776,8 +776,15 @@ export function PaymentCollectionForm({
                       </label>
 
                       <label className="block space-y-1">
-                        <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--ps-text-secondary)]">
-                          {isCash ? "Monto ($)" : "Monto (Bs.)"}
+                        <span className="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-[var(--ps-text-secondary)]">
+                          <span>{isCash ? "Monto ($)" : "Monto (Bs.)"}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleFillRemainingForRow(row.id)}
+                            className="cursor-pointer font-semibold normal-case tracking-normal text-[var(--ps-teal-700)] hover:underline"
+                          >
+                            Completar
+                          </button>
                         </span>
                         <input
                           type="text"
@@ -1000,6 +1007,85 @@ export function PaymentCollectionForm({
           submit: () => void handleSubmit(),
         })}
       </>
+    );
+  }
+
+  function handleFillRemainingForRow(rowId: string) {
+    if (!rateScaled || rateScaled <= 0n) {
+      notify.error("No hay tasa BCV registrada para calcular el saldo.");
+      return;
+    }
+
+    const targetRow = amountMethods.find((r) => r.id === rowId);
+    if (!targetRow) return;
+
+    const otherRows = amountMethods.filter(
+      (r) => r.id !== rowId && r.amount.trim() !== ""
+    );
+
+    let remainingRefCents = pendingLines.reduce(
+      (sum, line) => sum + line.pendingRefCents,
+      0n
+    );
+    let remainingDivisasCents = pendingDivisasCents;
+
+    if (otherRows.length > 0) {
+      let otherCashUsdCents = 0n;
+      let otherBsCents = 0n;
+
+      for (const r of otherRows) {
+        let parsed: bigint;
+        try {
+          parsed = parseCents(r.amount);
+        } catch {
+          notify.warning("Corrige los otros montos antes de autocompletar.");
+          return;
+        }
+        if (parsed <= 0n) {
+          notify.warning("Los otros montos deben ser mayores que 0,00.");
+          return;
+        }
+        if (r.method === "CASH_USD") {
+          otherCashUsdCents += parsed;
+        } else {
+          otherBsCents += parsed;
+        }
+      }
+
+      const otherCalc = calculatePaymentAllocation({
+        lines: pendingLines,
+        bcvRate: rateScaled,
+        input: {
+          mode: "BY_AMOUNT",
+          cashUsdCents: otherCashUsdCents,
+          bsCents: otherBsCents,
+          selectedCashLineIds: manualCashOrder ? selectedCashLineIds : undefined,
+        },
+      });
+
+      if (!otherCalc.ok) {
+        notify.warning(otherCalc.error);
+        return;
+      }
+
+      remainingRefCents = otherCalc.newNotePendingRefCents;
+      remainingDivisasCents = otherCalc.newNotePendingDivisasCents;
+    }
+
+    if (remainingRefCents <= 0n) {
+      notify.info("El saldo pendiente ya está cubierto por los otros medios.");
+      return;
+    }
+
+    const fillCents =
+      targetRow.method === "CASH_USD"
+        ? remainingDivisasCents
+        : convertRefCentsToBsCents(remainingRefCents, rateScaled);
+
+    setAmountMethods((prev) =>
+      prev.map((r) =>
+        r.id === rowId ? { ...r, amount: centsToDecimalString(fillCents) } : r
+      )
     );
   }
 

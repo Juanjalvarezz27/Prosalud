@@ -6,6 +6,7 @@ import { AppShell } from "@/src/components/layout/app-shell";
 import { checkPagePermission } from "@/src/lib/auth/current-user";
 import { hasPermission } from "@/src/lib/auth/permissions";
 import { getBcvIndicatorData } from "@/src/lib/bcv/queries";
+import { getClientById } from "@/src/lib/clients/queries";
 import { listDeliveryNotes } from "@/src/lib/delivery-notes/queries";
 
 interface NotasPageProps {
@@ -35,15 +36,27 @@ async function AuthorizedNotesContent({ searchParams }: NotasPageProps) {
   }
 
   const resolvedParams = await searchParams;
-  const initialData = await listDeliveryNotes(resolvedParams);
   const rawNoteId = resolvedParams.noteId;
   const initialSelectedNoteId =
     typeof rawNoteId === "string" ? rawNoteId.trim() || null : null;
+  const rawNewForClient = resolvedParams.newForClient;
+  const newForClientId =
+    typeof rawNewForClient === "string" ? rawNewForClient.trim() || null : null;
+  const openCreateOnLoad = resolvedParams.new === "1";
+
+  const [initialData, preselectedClient] = await Promise.all([
+    listDeliveryNotes(resolvedParams),
+    newForClientId ? getClientById(newForClientId) : Promise.resolve(null),
+  ]);
+  const initialClient =
+    preselectedClient && preselectedClient.isActive ? preselectedClient : null;
 
   return (
     <DeliveryNotesPageClient
       initialData={initialData}
       initialSelectedNoteId={initialSelectedNoteId}
+      initialClient={initialClient}
+      initialOpenCreate={openCreateOnLoad}
       canCreateNote={hasPermission(user.role, "notes:create")}
       canVoidNote={hasPermission(user.role, "notes:void")}
       canCreatePayment={hasPermission(user.role, "payments:create")}

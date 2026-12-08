@@ -437,6 +437,9 @@ export function OrderLinesEditor({
         <QuoteProductPicker
           onAddProduct={onAddProduct}
           productQuantities={productQuantities}
+          quantityDrafts={quantityDrafts}
+          onQuantityChange={onQuantityChange}
+          onStepQuantity={onStepQuantity}
         />
 
         <div className="border-t border-[var(--ps-border)] pt-4 space-y-3">

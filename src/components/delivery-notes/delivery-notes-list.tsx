@@ -28,11 +28,12 @@ import { DeliveryNoteDetailModal } from "./delivery-note-detail-modal";
 import { getDeliveryNoteStatusMeta } from "./delivery-note-detail-view";
 
 const STATUS_TABS: Array<{ value: DeliveryNoteStatusFilter; label: string }> = [
-  { value: "pending", label: "Pendientes" },
-  { value: "all", label: "Todas" },
+  { value: "open", label: "Por cobrar (pendientes y vencidas)" },
+  { value: "overdue", label: "Solo vencidas" },
+  { value: "pending", label: "Al día (por vencer)" },
   { value: "paid", label: "Pagadas" },
-  { value: "overdue", label: "Vencidas" },
   { value: "voided", label: "Anuladas" },
+  { value: "all", label: "Todas" },
 ];
 
 export function DeliveryNotesListSkeleton() {
@@ -102,7 +103,7 @@ export function DeliveryNotesList({
   );
 
   const activeStatus = data.filters.status;
-  const hasActiveFilters = Boolean(data.filters.q || activeStatus !== "pending");
+  const hasActiveFilters = Boolean(data.filters.q || activeStatus !== "open");
 
   return (
     <div className="space-y-5">
@@ -139,8 +140,8 @@ export function DeliveryNotesList({
             onChange={(event) => {
               const status =
                 STATUS_TABS.find((option) => option.value === event.target.value)
-                  ?.value ?? "pending";
-              applyFilter({ status: status === "pending" ? null : status });
+                  ?.value ?? "open";
+              applyFilter({ status: status === "open" ? null : status });
             }}
             options={STATUS_TABS}
           />
@@ -293,35 +294,74 @@ function DeliveryNoteCard({
         </div>
 
         <div className="space-y-2 rounded-[var(--ps-radius-md)] bg-[var(--ps-surface-subtle)] p-3">
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-xs text-[var(--ps-text-secondary)]">
-              Total Dólares ($)
-            </span>
-            <span className="text-sm font-bold tabular-nums text-[var(--ps-green-800)]">
-              ${formatNumberVe(note.totalDivisas)}
-            </span>
-          </div>
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-xs text-[var(--ps-text-secondary)]">
-              Total Bolívares (Bs.)
-            </span>
-            <span className="text-sm font-bold tabular-nums text-[var(--ps-teal-700)]">
-              {formatNumberVe(note.totalBs)} Bs.
-            </span>
-          </div>
-          {hasPartialPayment ? (
-            <div className="space-y-1 border-t border-[var(--ps-border)] pt-2">
-              <span className="block text-[11px] font-medium text-[var(--ps-warn-text)]">
-                Saldo pendiente (uno u otro)
-              </span>
-              <DualBalanceInline
-                className="text-xs"
-                divisas={note.pendingDivisas}
-                refAmount={note.pendingRefBalance}
-                bcvRate={bcvRate}
-              />
-            </div>
-          ) : null}
+          {note.status === "PAID" && note.paidBreakdown ? (
+            <>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-[var(--ps-green-800)]">
+                  {note.paidBreakdown.mode === "CASH_USD"
+                    ? "Pagado en Efectivo $"
+                    : note.paidBreakdown.mode === "BS"
+                      ? "Pagado en Bolívares"
+                      : "Pago mixto ($ + Bs.)"}
+                </span>
+                <span className="text-[11px] font-medium tabular-nums text-[var(--ps-text-secondary)]">
+                  ${formatNumberVe(note.totalRef)} ref.
+                </span>
+              </div>
+              {note.paidBreakdown.totalCashUsd > 0 ? (
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-xs text-[var(--ps-text-secondary)]">
+                    Efectivo ($)
+                  </span>
+                  <span className="text-sm font-bold tabular-nums text-[var(--ps-green-800)]">
+                    ${formatNumberVe(note.paidBreakdown.totalCashUsd)}
+                  </span>
+                </div>
+              ) : null}
+              {note.paidBreakdown.totalBs > 0 ? (
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-xs text-[var(--ps-text-secondary)]">
+                    Bolívares (Bs.)
+                  </span>
+                  <span className="text-sm font-bold tabular-nums text-[var(--ps-teal-700)]">
+                    {formatNumberVe(note.paidBreakdown.totalBs)} Bs.
+                  </span>
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-xs text-[var(--ps-text-secondary)]">
+                  Total Dólares ($)
+                </span>
+                <span className="text-sm font-bold tabular-nums text-[var(--ps-green-800)]">
+                  ${formatNumberVe(note.totalDivisas)}
+                </span>
+              </div>
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-xs text-[var(--ps-text-secondary)]">
+                  Total Bolívares (Bs.)
+                </span>
+                <span className="text-sm font-bold tabular-nums text-[var(--ps-teal-700)]">
+                  {formatNumberVe(note.totalBs)} Bs.
+                </span>
+              </div>
+              {hasPartialPayment ? (
+                <div className="space-y-1 border-t border-[var(--ps-border)] pt-2">
+                  <span className="block text-[11px] font-medium text-[var(--ps-warn-text)]">
+                    Saldo pendiente (uno u otro)
+                  </span>
+                  <DualBalanceInline
+                    className="text-xs"
+                    divisas={note.pendingDivisas}
+                    refAmount={note.pendingRefBalance}
+                    bcvRate={bcvRate}
+                  />
+                </div>
+              ) : null}
+            </>
+          )}
         </div>
 
         <div className="flex items-center justify-between gap-2 pt-0.5">

@@ -73,10 +73,22 @@ async function AuthenticatedHome() {
               Nueva cotización
             </Link>
             <Link
+              href="/notas?new=1"
+              className="ps-pressable inline-flex min-h-9 items-center justify-center rounded-full border border-[var(--ps-border)] bg-white px-3.5 text-xs font-semibold text-[var(--ps-text)] shadow-xs hover:bg-[var(--ps-surface-subtle)]"
+            >
+              Nueva nota directa
+            </Link>
+            <Link
               href="/cobranza"
               className="ps-pressable inline-flex min-h-9 items-center justify-center rounded-full border border-[var(--ps-border)] bg-white px-3.5 text-xs font-semibold text-[var(--ps-text)] shadow-xs hover:bg-[var(--ps-surface-subtle)]"
             >
               Ir a cobranza
+            </Link>
+            <Link
+              href="/productos"
+              className="ps-pressable inline-flex min-h-9 items-center justify-center rounded-full border border-[var(--ps-border)] bg-white px-3.5 text-xs font-semibold text-[var(--ps-text)] shadow-xs hover:bg-[var(--ps-surface-subtle)]"
+            >
+              Productos
             </Link>
           </div>
         </Card>

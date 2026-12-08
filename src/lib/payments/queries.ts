@@ -8,7 +8,9 @@ import {
 } from "../dates.ts";
 import {
   deriveDeliveryNoteStatus,
+  summarizePaidBreakdown,
   type DeliveryNoteEffectiveStatus,
+  type PaidBreakdown,
 } from "../delivery-notes/queries.ts";
 import { sumPendingDivisasCents, sumPendingDivisasNumber } from "../delivery-notes/balances.ts";
 import {
@@ -102,6 +104,7 @@ export interface ClientAccountSummary {
     totalDivisas: number;
     pendingRefBalance: number;
     pendingDivisas: number;
+    paidBreakdown?: PaidBreakdown | null;
     dueDate: string;
     issuedAt: string;
   }>;
@@ -246,6 +249,12 @@ export async function listReceivables(
             totalRef: true,
             totalDivisas: true,
             pendingRefBalance: true,
+          },
+        },
+        payments: {
+          select: {
+            totalCashUsd: true,
+            totalBs: true,
           },
         },
       },
@@ -499,6 +508,12 @@ export async function listClientReceivables(
             pendingRefBalance: true,
           },
         },
+        payments: {
+          select: {
+            totalCashUsd: true,
+            totalBs: true,
+          },
+        },
       },
     });
 
@@ -612,6 +627,12 @@ export async function getClientAccountSummary(
             pendingRefBalance: true,
           },
         },
+        payments: {
+          select: {
+            totalCashUsd: true,
+            totalBs: true,
+          },
+        },
       },
     }),
     prisma.payment.findMany({
@@ -682,6 +703,8 @@ export async function getClientAccountSummary(
       totalDivisas: Number(row.totalDivisas),
       pendingRefBalance: pendingRef,
       pendingDivisas,
+      paidBreakdown:
+        status === "VOIDED" ? null : summarizePaidBreakdown(row.payments),
       dueDate: row.dueDate,
       issuedAt: row.issuedAt.toISOString(),
     };

@@ -27,7 +27,39 @@ import {
 
 export type DeliveryNoteEffectiveStatus = DeliveryNoteStatus;
 export type DeliveryNotePaymentTerm = "CONTADO" | "CREDITO";
+export type PaidBreakdownMode = "CASH_USD" | "BS" | "MIXED";
+
+export interface PaidBreakdown {
+  mode: PaidBreakdownMode;
+  totalCashUsd: number;
+  totalBs: number;
+}
+
+export function summarizePaidBreakdown(
+  payments: Array<{ totalCashUsd: { toString(): string } | number; totalBs: { toString(): string } | number }>
+): PaidBreakdown | null {
+  if (payments.length === 0) return null;
+  let cashCents = 0n;
+  let bsCents = 0n;
+  for (const payment of payments) {
+    cashCents += parseCents(Number(payment.totalCashUsd).toFixed(2));
+    bsCents += parseCents(Number(payment.totalBs).toFixed(2));
+  }
+  if (cashCents <= 0n && bsCents <= 0n) return null;
+  const mode: PaidBreakdownMode =
+    cashCents > 0n && bsCents > 0n
+      ? "MIXED"
+      : cashCents > 0n
+        ? "CASH_USD"
+        : "BS";
+  return {
+    mode,
+    totalCashUsd: Number(centsToDecimalString(cashCents)),
+    totalBs: Number(centsToDecimalString(bsCents)),
+  };
+}
 export type DeliveryNoteStatusFilter =
+  | "open"
   | "all"
   | "pending"
   | "paid"
@@ -48,6 +80,7 @@ export interface DeliveryNoteListItem {
   totalBs: number;
   pendingRefBalance: number;
   pendingDivisas: number;
+  paidBreakdown?: PaidBreakdown | null;
   paymentTerm: DeliveryNotePaymentTerm;
   bcvRate: number;
   bcvRateDate: string;
@@ -153,7 +186,7 @@ export function parseDeliveryNoteListFilters(
     return Array.isArray(val) ? val[0] : val;
   };
 
-  const statusRaw = getParam("status");
+  const statusRaw = getParam("status")?.toLowerCase();
   const status: DeliveryNoteStatusFilter =
     statusRaw === "all" ||
     statusRaw === "pending" ||
@@ -161,7 +194,7 @@ export function parseDeliveryNoteListFilters(
     statusRaw === "overdue" ||
     statusRaw === "voided"
       ? statusRaw
-      : "pending";
+      : "open";
 
   const clientId = getParam("clientId")?.trim() || undefined;
   const createdById = getParam("createdById")?.trim() || undefined;
@@ -193,6 +226,9 @@ export function parseDeliveryNoteListFilters(
     where.status = { not: "VOIDED" };
     where.pendingRefBalance = { gt: 0 };
     where.dueDate = { gte: todayIso };
+  } else if (status === "open") {
+    where.status = { not: "VOIDED" };
+    where.pendingRefBalance = { gt: 0 };
   }
 
   if (clientId) where.clientId = clientId;
@@ -230,7 +266,7 @@ export function parseDeliveryNoteListFilters(
 
 // Listado paginado en servidor de notas de entrega (6.5 / R12)
 // En notas abiertas (con saldo pendiente y no anuladas), Total Bolívares y la tasa BCV reflejan la tasa vigente del día;
-// cuando la nota se paga o se anula, conserva los valores congelados de su cierre/emisión.
+// cuando la nota se paga, conserva la tasa BCV de la fecha en que se completó el pago; si se anula, conserva la de emisión.
 function resolveDeliveryNoteBcvMetrics(
   row: {
     status: DeliveryNoteStatus;
@@ -238,6 +274,10 @@ function resolveDeliveryNoteBcvMetrics(
     totalBs: { toString(): string };
     bcvRateSnapshot: { toString(): string };
     bcvRateDateSnapshot: string;
+    payments?: Array<{
+      bcvRateSnapshot: { toString(): string };
+      bcvRateDateSnapshot: string;
+    }>;
   },
   pendingRef: number,
   activeRate: ActiveBcvRateResult | null
@@ -252,6 +292,21 @@ function resolveDeliveryNoteBcvMetrics(
       totalBs: Number(centsToDecimalString(totalBsCents)),
       bcvRate: Number(activeRate.rate.value),
       bcvRateDate: activeRate.rate.effectiveDate,
+    };
+  }
+
+  if (row.status !== "VOIDED" && pendingRef <= 0 && row.payments && row.payments.length > 0) {
+    const latestPayment = row.payments[0];
+    const totalRefCents = parseCents(row.totalRef.toString());
+    const rateStr = latestPayment.bcvRateSnapshot.toString();
+    const rateScaled = parseRate(rateStr);
+    const totalBsCents =
+      totalRefCents > 0n ? convertRefCentsToBsCents(totalRefCents, rateScaled) : 0n;
+
+    return {
+      totalBs: Number(centsToDecimalString(totalBsCents)),
+      bcvRate: Number(rateStr),
+      bcvRateDate: latestPayment.bcvRateDateSnapshot,
     };
   }
 
@@ -272,7 +327,12 @@ export async function listDeliveryNotes(
   );
   const { skip, take } = getPrismaPagination(pagination);
 
-  let orderBy: Prisma.DeliveryNoteOrderByWithRelationInput = { issuedAt: "desc" };
+  let orderBy:
+    | Prisma.DeliveryNoteOrderByWithRelationInput
+    | Prisma.DeliveryNoteOrderByWithRelationInput[] =
+    filters.status === "open"
+      ? [{ dueDate: "asc" }, { issuedAt: "desc" }]
+      : { issuedAt: "desc" };
   if (pagination.sort === "sequenceNumber") {
     orderBy = { sequenceNumber: pagination.order };
   } else if (pagination.sort === "totalRef") {
@@ -299,9 +359,14 @@ export async function listDeliveryNotes(
           },
         },
         payments: {
+          orderBy: { paidAt: "desc" },
           select: {
             paidAt: true,
             totalRefCanceled: true,
+            totalCashUsd: true,
+            totalBs: true,
+            bcvRateSnapshot: true,
+            bcvRateDateSnapshot: true,
           },
         },
       },
@@ -317,6 +382,12 @@ export async function listDeliveryNotes(
         ? 0
         : sumPendingDivisasNumber(row.items);
     const bcvMetrics = resolveDeliveryNoteBcvMetrics(row, pendingRef, activeRate);
+    const effectiveStatus = deriveDeliveryNoteStatus(
+      row.status,
+      pendingRef,
+      row.issuedAt,
+      now
+    );
     return {
       id: row.id,
       noteNumber: row.noteNumber,
@@ -331,6 +402,8 @@ export async function listDeliveryNotes(
       totalBs: bcvMetrics.totalBs,
       pendingRefBalance: pendingRef,
       pendingDivisas,
+      paidBreakdown:
+        effectiveStatus === "VOIDED" ? null : summarizePaidBreakdown(row.payments),
       paymentTerm: deriveDeliveryNotePaymentTerm({
         totalRef,
         issuedAt: row.issuedAt,
@@ -339,7 +412,7 @@ export async function listDeliveryNotes(
       bcvRate: bcvMetrics.bcvRate,
       bcvRateDate: bcvMetrics.bcvRateDate,
       itemsCount: row._count.items,
-      status: deriveDeliveryNoteStatus(row.status, pendingRef, row.issuedAt, now),
+      status: effectiveStatus,
       dueDate: row.dueDate,
       issuedAt: row.issuedAt.toISOString(),
       createdById: row.createdById,
@@ -411,6 +484,8 @@ export async function getDeliveryNoteDetail(
     totalBs: bcvMetrics.totalBs,
     pendingRefBalance: pendingRef,
     pendingDivisas,
+    paidBreakdown:
+      row.status === "VOIDED" ? null : summarizePaidBreakdown(row.payments),
     paymentTerm: deriveDeliveryNotePaymentTerm({
       totalRef,
       issuedAt: row.issuedAt,

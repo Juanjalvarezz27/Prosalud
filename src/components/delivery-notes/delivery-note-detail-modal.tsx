@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Ban, FileText, Wallet } from "lucide-react";
+import { ArrowLeft, Ban, FileText, Wallet } from "lucide-react";
 import { DocumentPdfActions } from "@/src/components/pdf/document-pdf-actions";
 import { Button, EmptyState, Modal } from "@/src/components/ui";
 import {
@@ -24,6 +24,8 @@ interface DeliveryNoteDetailModalProps {
   canVoid: boolean;
   canCreatePayment?: boolean;
   bcvIndicator?: BcvIndicatorData;
+  backLabel?: string;
+  onBack?: () => void;
   onClose: () => void;
 }
 
@@ -37,6 +39,8 @@ export function DeliveryNoteDetailModal({
   canVoid,
   canCreatePayment = false,
   bcvIndicator,
+  backLabel,
+  onBack,
   onClose,
 }: DeliveryNoteDetailModalProps) {
   const router = useRouter();
@@ -140,6 +144,17 @@ export function DeliveryNoteDetailModal({
         footer={
           note ? (
             <>
+              {onBack ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="mr-auto gap-1.5"
+                  onClick={onBack}
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  <span>{backLabel ?? "Volver"}</span>
+                </Button>
+              ) : null}
               <DocumentPdfActions
                 title={`PDF · Nota N° ${note.noteNumber}`}
                 filename={`Nota-${note.noteNumber}.pdf`}

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import {
+  AlertTriangle,
   Check,
   MapPin,
   Phone,
@@ -21,6 +22,7 @@ import {
 } from "@/src/components/ui";
 import { formatPhoneDisplay } from "@/src/lib/clients/normalize";
 import type { ClientListItem, ClientListResponse } from "@/src/lib/clients/queries";
+import { formatNumberVe } from "@/src/lib/format";
 import { notify } from "@/src/lib/notify";
 
 export interface QuoteClientSelectorProps {
@@ -56,7 +58,44 @@ export function QuoteClientSelector({
   const [loading, setLoading] = React.useState(false);
   const [loadingMore, setLoadingMore] = React.useState(false);
   const [createOpen, setCreateOpen] = React.useState(false);
+  const [clientDebtInfo, setClientDebtInfo] = React.useState<{
+    clientId: string;
+    totalPendingRef: number;
+    overdueCount: number;
+  } | null>(null);
   const searchRequestId = React.useRef(0);
+
+  // Al emitir notas formales (allowQuickClient === false), advertir si el cliente ya tiene deuda o vencidas
+  React.useEffect(() => {
+    if (allowQuickClient || !selectedClient) return;
+    const controller = new AbortController();
+    const targetClientId = selectedClient.id;
+
+    fetch(`/api/clients/${targetClientId}`, { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: {
+            accountSummary?: {
+              totalPendingRef?: number;
+              overdueCount?: number;
+            };
+          } | null
+        ) => {
+          if (controller.signal.aborted || !data?.accountSummary) return;
+          setClientDebtInfo({
+            clientId: targetClientId,
+            totalPendingRef: Number(data.accountSummary.totalPendingRef ?? 0),
+            overdueCount: Number(data.accountSummary.overdueCount ?? 0),
+          });
+        }
+      )
+      .catch(() => {
+        // Aviso informativo no bloqueante
+      });
+
+    return () => controller.abort();
+  }, [allowQuickClient, selectedClient]);
 
   const fetchClients = React.useCallback(
     async (
@@ -196,6 +235,33 @@ export function QuoteClientSelector({
             Cambiar cliente
           </Button>
         </div>
+
+        {!allowQuickClient &&
+        clientDebtInfo &&
+        clientDebtInfo.clientId === selectedClient.id &&
+        (clientDebtInfo.totalPendingRef > 0 || clientDebtInfo.overdueCount > 0) ? (
+          <div
+            role="alert"
+            className="mt-3 flex items-start gap-2.5 rounded-[var(--ps-radius-md)] border border-[var(--ps-warn-border)] bg-[var(--ps-warn-bg)] px-3 py-2.5 text-xs text-[var(--ps-warn-text)]"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <p>
+              <span className="font-semibold">Cliente con saldo pendiente:</span>{" "}
+              adeuda{" "}
+              <span className="font-semibold tabular-nums">
+                ${formatNumberVe(clientDebtInfo.totalPendingRef)} ref.
+              </span>
+              {clientDebtInfo.overdueCount > 0
+                ? ` (${clientDebtInfo.overdueCount} ${
+                    clientDebtInfo.overdueCount === 1
+                      ? "nota vencida"
+                      : "notas vencidas"
+                  })`
+                : ""}
+              . Tenlo en cuenta antes de otorgar nuevo crédito.
+            </p>
+          </div>
+        ) : null}
       </section>
     );
   }

@@ -8,10 +8,11 @@ import {
 import { checkPagePermission } from "@/src/lib/auth/current-user";
 import { hasPermission } from "@/src/lib/auth/permissions";
 import { getBcvIndicatorData } from "@/src/lib/bcv/queries";
+import { getClientById } from "@/src/lib/clients/queries";
 import { getQuotePrefillForBuilder } from "@/src/lib/quotes/prefill";
 
 interface NuevaCotizacionPageProps {
-  searchParams: Promise<{ from?: string }>;
+  searchParams: Promise<{ from?: string; clientId?: string }>;
 }
 
 async function AuthorizedNewQuoteContent({
@@ -41,12 +42,20 @@ async function AuthorizedNewQuoteContent({
   }
 
   const fromId = resolvedSearch.from?.trim() || undefined;
-  const prefill = fromId ? await getQuotePrefillForBuilder(fromId) : null;
+  const clientIdParam = resolvedSearch.clientId?.trim() || undefined;
+  const [prefill, preselectedClient] = await Promise.all([
+    fromId ? getQuotePrefillForBuilder(fromId) : Promise.resolve(null),
+    !fromId && clientIdParam ? getClientById(clientIdParam) : Promise.resolve(null),
+  ]);
+
+  const initialClient =
+    prefill?.initialClient ??
+    (preselectedClient?.isActive ? preselectedClient : null);
 
   return (
     <QuoteBuilder
       mode="create"
-      initialClient={prefill?.initialClient ?? null}
+      initialClient={initialClient}
       initialQuickClientName={prefill?.initialQuickClientName ?? ""}
       initialLines={prefill?.initialLines ?? []}
       initialGlobalDiscount={prefill?.initialGlobalDiscount ?? null}

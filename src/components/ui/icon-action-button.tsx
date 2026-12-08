@@ -3,7 +3,7 @@ import { cn } from "@/src/lib/cn";
 
 export interface IconActionButtonProps {
   label: string;
-  variant?: "outline" | "danger" | "secondary" | "blue";
+  variant?: "outline" | "danger" | "secondary" | "blue" | "whatsapp";
   onClick: () => void;
   disabled?: boolean;
   children: React.ReactNode;
@@ -25,6 +25,8 @@ const VARIANT_CLASSES: Record<
     "border-transparent bg-[var(--ps-teal-700)] text-white hover:bg-[var(--ps-teal-800)]",
   blue:
     "border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)] text-[var(--ps-teal-700)] hover:bg-[#d5eef1]",
+  whatsapp:
+    "border-transparent bg-[#16a34a] text-white hover:bg-[#15803d]",
 };
 
 // Botón circular solo con ícono y tooltip flotante hacia la izquierda para tablas
@@ -58,7 +60,7 @@ export function IconActionButton({
         <span
           role="tooltip"
           className={cn(
-            "pointer-events-none absolute z-30 whitespace-nowrap rounded-full bg-[#111D24] px-2.5 py-1 text-[11px] font-medium text-white opacity-0 shadow-md transition duration-150 group-hover:opacity-100 group-focus-within:opacity-100",
+            "pointer-events-none absolute z-50 whitespace-nowrap rounded-full bg-[#111D24] px-2.5 py-1 text-[11px] font-medium text-white opacity-0 shadow-md transition duration-150 group-hover:opacity-100 group-focus-within:opacity-100",
             tooltipPosition === "top"
               ? "bottom-full left-1/2 mb-2 -translate-x-1/2 translate-y-1 group-hover:translate-y-0 group-focus-within:translate-y-0"
               : "right-full top-1/2 mr-2 -translate-y-1/2 translate-x-1 group-hover:translate-x-0 group-focus-within:translate-x-0"

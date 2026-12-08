@@ -1,30 +1,49 @@
 "use client";
 
 import * as React from "react";
-import { Plus, Search, X } from "lucide-react";
+import { Minus, Plus, Search, X } from "lucide-react";
 import {
   Badge,
   Button,
   EmptyState,
   Input,
+  Select,
   Skeleton,
 } from "@/src/components/ui";
 import type { ProductListItem, ProductListResponse } from "@/src/lib/catalog/queries";
 import { formatNumberVe } from "@/src/lib/format";
 import { notify } from "@/src/lib/notify";
-import { canAddProductToQuote } from "@/src/lib/quotes/validation";
+import {
+  canAddProductToQuote,
+  MAX_LINE_QUANTITY,
+  MIN_LINE_QUANTITY,
+} from "@/src/lib/quotes/validation";
+
+interface CategoryOption {
+  id: string;
+  name: string;
+  isActive: boolean;
+}
 
 export interface QuoteProductPickerProps {
   onAddProduct: (product: ProductListItem) => void;
   productQuantities: ReadonlyMap<string, number>;
+  quantityDrafts?: Record<string, string>;
+  onQuantityChange?: (productId: string, rawValue: string) => void;
+  onStepQuantity?: (productId: string, delta: number) => void;
 }
 
 // Búsqueda multipalabra bajo demanda y paginada del catálogo para agregar productos (5.4 / R1)
 export function QuoteProductPicker({
   onAddProduct,
   productQuantities,
+  quantityDrafts = {},
+  onQuantityChange,
+  onStepQuantity,
 }: QuoteProductPickerProps) {
   const [query, setQuery] = React.useState("");
+  const [categoryId, setCategoryId] = React.useState("");
+  const [categories, setCategories] = React.useState<CategoryOption[]>([]);
   const [results, setResults] = React.useState<ProductListItem[]>([]);
   const [page, setPage] = React.useState(1);
   const [hasMoreResults, setHasMoreResults] = React.useState(false);
@@ -33,9 +52,25 @@ export function QuoteProductPicker({
   const [loadingMore, setLoadingMore] = React.useState(false);
   const searchRequestId = React.useRef(0);
 
+  React.useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/categories", { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { items?: CategoryOption[] } | null) => {
+        if (!controller.signal.aborted && Array.isArray(data?.items)) {
+          setCategories(data.items.filter((cat) => cat.isActive));
+        }
+      })
+      .catch(() => {
+        // Opcional: si falla la carga de categorías, el buscador de texto sigue operando
+      });
+    return () => controller.abort();
+  }, []);
+
   const fetchProducts = React.useCallback(
     async (
       searchText: string,
+      selectedCategoryId: string,
       targetPage: number,
       append: boolean,
       requestId: number
@@ -54,6 +89,9 @@ export function QuoteProductPicker({
           priceStatus: "COMPLETO",
           q: searchText,
         });
+        if (selectedCategoryId) {
+          params.set("categoryId", selectedCategoryId);
+        }
 
         const res = await fetch(`/api/products?${params.toString()}`);
         const data = (await res.json().catch(() => null)) as ProductListResponse | null;
@@ -87,16 +125,17 @@ export function QuoteProductPicker({
     const requestId = ++searchRequestId.current;
     const searchText = query.trim();
 
-    if (searchText.length < 2) {
+    if (searchText.length < 2 && !categoryId) {
       return;
     }
 
+    const delay = searchText.length >= 2 ? 250 : 0;
     const timer = window.setTimeout(() => {
-      void fetchProducts(searchText, 1, false, requestId);
-    }, 250);
+      void fetchProducts(searchText, categoryId, 1, false, requestId);
+    }, delay);
 
     return () => window.clearTimeout(timer);
-  }, [query, fetchProducts]);
+  }, [query, categoryId, fetchProducts]);
 
   function handleSelect(product: ProductListItem) {
     const check = canAddProductToQuote(product);
@@ -114,37 +153,65 @@ export function QuoteProductPicker({
     setPage(1);
     setHasMoreResults(false);
     setTotalResults(0);
-    setLoading(value.trim().length >= 2);
+    setLoading(value.trim().length >= 2 || Boolean(categoryId));
+  }
+
+  function handleCategoryChange(nextCategoryId: string) {
+    searchRequestId.current += 1;
+    setCategoryId(nextCategoryId);
+    setResults([]);
+    setPage(1);
+    setHasMoreResults(false);
+    setTotalResults(0);
+    setLoading(query.trim().length >= 2 || Boolean(nextCategoryId));
   }
 
   const normalizedQuery = query.trim();
+  const canSearch = normalizedQuery.length >= 2 || Boolean(categoryId);
+
+  const categoryOptions = React.useMemo(
+    () => [
+      { value: "", label: "Todas las categorías" },
+      ...categories.map((cat) => ({ value: cat.id, label: cat.name })),
+    ],
+    [categories]
+  );
 
   return (
     <div className="space-y-3">
-      <Input
-        aria-label="Buscar producto por descripción o categoría"
-        placeholder="Buscar producto o categoría (ej. guante latex)…"
-        surface="inset"
-        value={query}
-        onChange={(e) => handleQueryChange(e.target.value)}
-        leftIcon={<Search className="h-4 w-4" />}
-        rightSlot={
-          query ? (
-            <button
-              type="button"
-              aria-label="Limpiar búsqueda de producto"
-              onClick={() => handleQueryChange("")}
-              className="rounded-full p-1 text-[var(--ps-text-secondary)] hover:text-[var(--ps-text)]"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          ) : undefined
-        }
-      />
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,14rem)]">
+        <Input
+          aria-label="Buscar producto por descripción o categoría"
+          placeholder="Buscar producto o categoría (ej. guante latex)…"
+          surface="inset"
+          value={query}
+          onChange={(e) => handleQueryChange(e.target.value)}
+          leftIcon={<Search className="h-4 w-4" />}
+          rightSlot={
+            query ? (
+              <button
+                type="button"
+                aria-label="Limpiar búsqueda de producto"
+                onClick={() => handleQueryChange("")}
+                className="rounded-full p-1 text-[var(--ps-text-secondary)] hover:text-[var(--ps-text)]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            ) : undefined
+          }
+        />
 
-      {normalizedQuery.length < 2 ? (
+        <Select
+          aria-label="Filtrar productos por categoría"
+          value={categoryId}
+          onChange={(e) => handleCategoryChange(e.target.value)}
+          options={categoryOptions}
+        />
+      </div>
+
+      {!canSearch ? (
         <p className="rounded-[var(--ps-radius-md)] bg-[var(--ps-surface-subtle)] px-3 py-2 text-xs text-[var(--ps-text-secondary)]">
-          Escribe al menos 2 caracteres para buscar en el catálogo.
+          Escribe al menos 2 caracteres o elige una categoría para explorar el catálogo.
         </p>
       ) : loading ? (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-busy="true">
@@ -214,27 +281,62 @@ export function QuoteProductPicker({
                     )}
                   </div>
 
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={canAdd ? (quantity > 0 ? "secondary" : "primary") : "ghost"}
-                    disabled={!canAdd}
-                    onClick={() => handleSelect(product)}
-                    className="shrink-0 gap-1"
-                    aria-label={
-                      canAdd && quantity > 0
-                        ? `${addActionLabel}. Actualmente hay ${quantity}.`
-                        : addActionLabel
-                    }
-                    title={
-                      canAdd
-                        ? addActionLabel
-                        : "Solo productos con ambos precios completos pueden agregarse"
-                    }
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    <span>{quantity > 0 ? `${quantity} agregados` : "Agregar"}</span>
-                  </Button>
+                  {canAdd && quantity > 0 && onStepQuantity && onQuantityChange ? (
+                    <div className="inline-flex shrink-0 items-center rounded-full border border-[var(--ps-green-border)] bg-white p-0.5 shadow-xs">
+                      <button
+                        type="button"
+                        aria-label={`Disminuir cantidad de ${product.description}`}
+                        disabled={quantity <= MIN_LINE_QUANTITY}
+                        onClick={() => onStepQuantity(product.id, -1)}
+                        className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-[var(--ps-text-secondary)] hover:bg-[var(--ps-surface-subtle)] hover:text-[var(--ps-text)] disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <Minus className="h-3.5 w-3.5" />
+                      </button>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        aria-label={`Cantidad en orden de ${product.description}`}
+                        value={
+                          product.id in quantityDrafts
+                            ? quantityDrafts[product.id]
+                            : String(quantity)
+                        }
+                        onChange={(e) => onQuantityChange(product.id, e.target.value)}
+                        className="w-11 bg-transparent text-center text-xs font-bold tabular-nums text-[var(--ps-green-800)] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        aria-label={`Aumentar cantidad de ${product.description}`}
+                        disabled={quantity >= MAX_LINE_QUANTITY}
+                        onClick={() => onStepQuantity(product.id, 1)}
+                        className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-[var(--ps-green-800)] hover:bg-[var(--ps-green-soft)] disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={canAdd ? (quantity > 0 ? "secondary" : "primary") : "ghost"}
+                      disabled={!canAdd}
+                      onClick={() => handleSelect(product)}
+                      className="shrink-0 gap-1"
+                      aria-label={
+                        canAdd && quantity > 0
+                          ? `${addActionLabel}. Actualmente hay ${quantity}.`
+                          : addActionLabel
+                      }
+                      title={
+                        canAdd
+                          ? addActionLabel
+                          : "Solo productos con ambos precios completos pueden agregarse"
+                      }
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>{quantity > 0 ? `${quantity} agregados` : "Agregar"}</span>
+                    </Button>
+                  )}
                 </div>
               );
             })}
@@ -253,6 +355,7 @@ export function QuoteProductPicker({
                 onClick={() =>
                   void fetchProducts(
                     normalizedQuery,
+                    categoryId,
                     page + 1,
                     true,
                     searchRequestId.current

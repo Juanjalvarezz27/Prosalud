@@ -11,6 +11,7 @@ import type { BcvIndicatorData } from "@/src/lib/bcv/labels";
 
 export interface QuotesPageClientProps {
   initialData: QuoteListResponse;
+  initialSelectedQuoteId?: string | null;
   canCreateQuote: boolean;
   canDeleteQuote: boolean;
   canCreateClient: boolean;
@@ -21,6 +22,7 @@ export interface QuotesPageClientProps {
 
 export function QuotesPageClient({
   initialData,
+  initialSelectedQuoteId = null,
   canCreateQuote,
   canDeleteQuote,
   canCreateClient,
@@ -29,6 +31,9 @@ export function QuotesPageClient({
   userRole = "admin",
 }: QuotesPageClientProps) {
   const [createQuoteOpen, setCreateQuoteOpen] = React.useState(false);
+  const [selectedQuoteId, setSelectedQuoteId] = React.useState<string | null>(
+    initialSelectedQuoteId
+  );
   const canOpenCreateModal = Boolean(canCreateQuote && bcvIndicator);
 
   return (
@@ -55,6 +60,8 @@ export function QuotesPageClient({
       <div className="space-y-6">
         <QuotesList
           data={initialData}
+          selectedQuoteId={selectedQuoteId}
+          onSelectQuoteId={setSelectedQuoteId}
           canCreateQuote={canCreateQuote}
           canDeleteQuote={canDeleteQuote}
           canCreateClient={canCreateClient}
@@ -77,6 +84,10 @@ export function QuotesPageClient({
           <QuoteBuilder
             mode="create"
             inModal
+            onSaved={(quote) => {
+              setCreateQuoteOpen(false);
+              setSelectedQuoteId(quote.id);
+            }}
             onCreated={() => setCreateQuoteOpen(false)}
             canCreateClient={canCreateClient}
             bcvIndicator={bcvIndicator}

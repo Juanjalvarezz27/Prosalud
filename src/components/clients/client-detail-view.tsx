@@ -23,10 +23,11 @@ import {
   Skeleton,
 } from "@/src/components/ui";
 import { getDeliveryNoteStatusMeta } from "@/src/components/delivery-notes/delivery-note-detail-view";
+import { DeliveryNoteDetailModal } from "@/src/components/delivery-notes/delivery-note-detail-modal";
 import { WhatsAppPhoneModal } from "@/src/components/whatsapp/whatsapp-phone-modal";
 import { formatPhoneDisplay } from "@/src/lib/clients/normalize";
 import type { ClientDetailItem } from "@/src/lib/clients/queries";
-import { formatDateTimeVe, formatDateVe } from "@/src/lib/dates";
+import { formatDateVe } from "@/src/lib/dates";
 import { formatNumberVe } from "@/src/lib/format";
 import { notify } from "@/src/lib/notify";
 import type { ClientAccountSummary } from "@/src/lib/payments/queries";
@@ -44,6 +45,7 @@ export interface ClientDetailViewProps {
   canManage: boolean;
   inModal?: boolean;
   onEditFromModal?: (client: ClientDetailItem) => void;
+  onOpenNote?: (noteId: string) => void;
 }
 
 export function ClientDetailSkeleton() {
@@ -82,11 +84,13 @@ export function ClientDetailView({
   canManage,
   inModal = false,
   onEditFromModal,
+  onOpenNote,
 }: ClientDetailViewProps) {
   const router = useRouter();
   const [editOpen, setEditOpen] = React.useState(false);
   const [accountOpen, setAccountOpen] = React.useState(false);
   const [historyOpen, setHistoryOpen] = React.useState(false);
+  const [selectedNoteId, setSelectedNoteId] = React.useState<string | null>(null);
   const [reminderPhoneModalOpen, setReminderPhoneModalOpen] = React.useState(false);
   const [reminderPhoneOverride, setReminderPhoneOverride] = React.useState<{
     key: string;
@@ -159,6 +163,23 @@ export function ClientDetailView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {client.isActive ? (
+              <>
+                <Link href={`/cotizaciones/nueva?clientId=${client.id}`}>
+                  <Button type="button" size="sm" variant="primary" className="gap-1.5">
+                    <FileText className="h-4 w-4" />
+                    Cotizar
+                  </Button>
+                </Link>
+                <Link href={`/notas?newForClient=${client.id}`}>
+                  <Button type="button" size="sm" variant="secondary" className="gap-1.5">
+                    <Wallet className="h-4 w-4" />
+                    Nota directa
+                  </Button>
+                </Link>
+              </>
+            ) : null}
+
             {client.phone ? (
               <a
                 href={`https://wa.me/${client.phone}`}
@@ -342,41 +363,6 @@ export function ClientDetailView({
                   </span>
                 </div>
               )}
-
-              {accountSummary && accountSummary.payments.length > 0 ? (
-                <div className="space-y-2">
-                  <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    Últimos abonos y pagos
-                  </h4>
-                  <div className="space-y-2">
-                    {accountSummary.payments.slice(0, 10).map((pay) => (
-                      <div
-                        key={pay.id}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--ps-border)] bg-[var(--ps-surface-subtle)] px-3 py-2 text-xs"
-                      >
-                        <div>
-                          <Link
-                            href={`/notas/${pay.deliveryNoteId}`}
-                            className="font-semibold text-[var(--ps-teal-700)] hover:underline"
-                          >
-                            Nota N° {pay.noteNumber}
-                          </Link>{" "}
-                          <span className="text-slate-500">
-                            · {formatDateTimeVe(pay.paidAt)} · {pay.creatorName}
-                          </span>
-                        </div>
-                        <span className="font-bold tabular-nums text-[var(--ps-green-800)]">
-                          -${formatNumberVe(pay.totalRefCanceled)} ref.
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : (
-                <p className="text-xs text-slate-500">
-                  No hay pagos registrados para este cliente todavía.
-                </p>
-              )}
             </div>
           ) : null}
         </section>
@@ -417,9 +403,9 @@ export function ClientDetailView({
               className="space-y-4 border-t border-[var(--ps-border)] p-4 sm:p-5"
             >
               {accountSummary && accountSummary.notes.length > 0 ? (
-                <div className="space-y-2">
-                  <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    Notas de entrega
+                <div className="space-y-2.5">
+                  <h4 className="text-xs font-semibold uppercase tracking-wide text-[var(--ps-text-secondary)]">
+                    Notas de entrega ({accountSummary.notes.length})
                   </h4>
                   <div className="space-y-2">
                     {accountSummary.notes.map((note) => {
@@ -428,46 +414,73 @@ export function ClientDetailView({
                       const hasPartialPayment = isOpen && note.pendingRefBalance < note.totalRef;
 
                       return (
-                        <Link
+                        <button
                           key={note.id}
-                          href={`/notas/${note.id}`}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--ps-border)] bg-[var(--ps-surface-subtle)] px-3.5 py-2.5 text-xs transition hover:border-[var(--ps-teal-border)]"
+                          type="button"
+                          onClick={() => {
+                            if (onOpenNote) {
+                              onOpenNote(note.id);
+                            } else {
+                              setSelectedNoteId(note.id);
+                            }
+                          }}
+                          className="ps-pressable flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 rounded-[var(--ps-radius-md)] border border-[var(--ps-border)] bg-white px-3.5 py-3 text-left text-xs shadow-xs transition hover:-translate-y-0.5 hover:border-[var(--ps-teal-border)] hover:shadow-sm"
                         >
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-semibold text-slate-900 tabular-nums">
-                              Nota N° {note.noteNumber}
+                          <div className="flex min-w-0 items-center gap-3">
+                            <span className="inline-flex h-8 min-w-8 shrink-0 items-center justify-center rounded-full bg-[var(--ps-teal-soft)] px-2 text-xs font-bold tabular-nums text-[var(--ps-teal-700)]">
+                              {note.noteNumber}
                             </span>
-                            <Badge variant={meta.variant}>{meta.label}</Badge>
-                            <span className="text-slate-500 tabular-nums">
-                              · {formatDateVe(note.issuedAt)}
-                              {isOpen ? ` (vence ${formatDateVe(note.dueDate)})` : ""}
-                            </span>
+                            <div className="min-w-0 space-y-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-semibold text-[var(--ps-text)] tabular-nums">
+                                  Nota N° {note.noteNumber}
+                                </span>
+                                <Badge variant={meta.variant}>{meta.label}</Badge>
+                              </div>
+                              <p className="text-[11px] text-[var(--ps-text-secondary)] tabular-nums">
+                                Emitida {formatDateVe(note.issuedAt)}
+                                {isOpen ? ` · Vence ${formatDateVe(note.dueDate)}` : ""}
+                              </p>
+                            </div>
                           </div>
-                          <div className="flex flex-col items-end gap-0.5 tabular-nums text-right">
+
+                          <div className="ml-auto flex flex-col items-end gap-0.5 tabular-nums text-right">
                             {isOpen ? (
                               <>
-                                <span className="font-medium text-[var(--ps-text)]">
-                                  {hasPartialPayment ? "Saldo: " : "Por cobrar: "}
-                                  <DualBalanceInline
-                                    divisas={note.pendingDivisas}
-                                    refAmount={note.pendingRefBalance}
-                                    bcvRate={bcvRate}
-                                  />
+                                <span className="text-[11px] font-medium text-[var(--ps-text-secondary)]">
+                                  {hasPartialPayment ? "Saldo pendiente" : "Por cobrar"}
                                 </span>
+                                <DualBalanceInline
+                                  divisas={note.pendingDivisas}
+                                  refAmount={note.pendingRefBalance}
+                                  bcvRate={bcvRate}
+                                />
                                 {hasPartialPayment ? (
-                                  <span className="text-[11px] text-slate-500">
+                                  <span className="text-[11px] text-[var(--ps-text-secondary)]">
                                     de ${formatNumberVe(note.totalRef)} ref.
                                   </span>
                                 ) : null}
                               </>
+                            ) : note.status === "PAID" && note.paidBreakdown ? (
+                              <>
+                                <span className="text-xs font-bold text-[var(--ps-green-800)]">
+                                  {note.paidBreakdown.mode === "CASH_USD"
+                                    ? `Pagado: $${formatNumberVe(note.paidBreakdown.totalCashUsd)} efec. $`
+                                    : note.paidBreakdown.mode === "BS"
+                                      ? `Pagado: ${formatNumberVe(note.paidBreakdown.totalBs)} Bs.`
+                                      : `Mixto: $${formatNumberVe(note.paidBreakdown.totalCashUsd)} + ${formatNumberVe(note.paidBreakdown.totalBs)} Bs.`}
+                                </span>
+                                <span className="text-[11px] text-[var(--ps-text-secondary)]">
+                                  Total nota: ${formatNumberVe(note.totalRef)} ref.
+                                </span>
+                              </>
                             ) : (
-                              <DualBalanceInline
-                                divisas={note.totalDivisas}
-                                refAmount={note.totalRef}
-                              />
+                              <span className="font-semibold text-[var(--ps-text-secondary)]">
+                                ${formatNumberVe(note.totalRef)} ref.
+                              </span>
                             )}
                           </div>
-                        </Link>
+                        </button>
                       );
                     })}
                   </div>
@@ -475,19 +488,19 @@ export function ClientDetailView({
               ) : null}
 
               {accountSummary && accountSummary.quotes.length > 0 ? (
-                <div className="space-y-2">
-                  <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    Cotizaciones vigentes
+                <div className="space-y-2.5">
+                  <h4 className="text-xs font-semibold uppercase tracking-wide text-[var(--ps-text-secondary)]">
+                    Cotizaciones vigentes ({accountSummary.quotes.length})
                   </h4>
                   <div className="space-y-2">
                     {accountSummary.quotes.map((q) => (
                       <Link
                         key={q.id}
-                        href={`/cotizaciones/${q.id}`}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--ps-border)] bg-[var(--ps-surface-subtle)] px-3 py-2 text-xs transition hover:border-[var(--ps-teal-border)]"
+                        href={`/cotizaciones?quoteId=${q.id}`}
+                        className="ps-pressable flex flex-wrap items-center justify-between gap-3 rounded-[var(--ps-radius-md)] border border-[var(--ps-border)] bg-white px-3.5 py-2.5 text-xs shadow-xs transition hover:-translate-y-0.5 hover:border-[var(--ps-teal-border)] hover:shadow-sm"
                       >
                         <div className="flex items-center gap-2">
-                          <span className="font-semibold text-slate-900 tabular-nums">
+                          <span className="font-semibold text-[var(--ps-text)] tabular-nums">
                             {q.quoteNumber}
                           </span>
                           {q.isConverted ? (
@@ -495,7 +508,7 @@ export function ClientDetailView({
                               Nota N° {q.convertedToNoteNumber ?? "—"}
                             </Badge>
                           ) : null}
-                          <span className="text-slate-500 tabular-nums">
+                          <span className="text-[var(--ps-text-secondary)] tabular-nums">
                             · {formatDateVe(q.createdAt)}
                           </span>
                         </div>
@@ -542,6 +555,23 @@ export function ClientDetailView({
         }}
       />
 
+      {!onOpenNote && selectedNoteId ? (
+        <DeliveryNoteDetailModal
+          key={selectedNoteId}
+          noteId={selectedNoteId}
+          canVoid={canManage}
+          canCreatePayment
+          backLabel="Volver al cliente"
+          onBack={() => {
+            setSelectedNoteId(null);
+            router.refresh();
+          }}
+          onClose={() => {
+            setSelectedNoteId(null);
+            router.refresh();
+          }}
+        />
+      ) : null}
     </div>
   );
 }

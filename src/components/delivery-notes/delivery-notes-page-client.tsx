@@ -5,6 +5,7 @@ import { FileText, Plus } from "lucide-react";
 import { AppShell } from "@/src/components/layout/app-shell";
 import { Button, Modal } from "@/src/components/ui";
 import type { BcvIndicatorData } from "@/src/lib/bcv/labels";
+import type { ClientListItem } from "@/src/lib/clients/queries";
 import type { DeliveryNoteListResponse } from "@/src/lib/delivery-notes/queries";
 import { DeliveryNoteBuilder } from "./delivery-note-builder";
 import { DeliveryNotesList } from "./delivery-notes-list";
@@ -12,6 +13,8 @@ import { DeliveryNotesList } from "./delivery-notes-list";
 export interface DeliveryNotesPageClientProps {
   initialData: DeliveryNoteListResponse;
   initialSelectedNoteId?: string | null;
+  initialClient?: ClientListItem | null;
+  initialOpenCreate?: boolean;
   canCreateNote: boolean;
   canVoidNote: boolean;
   canCreatePayment?: boolean;
@@ -24,6 +27,8 @@ export interface DeliveryNotesPageClientProps {
 export function DeliveryNotesPageClient({
   initialData,
   initialSelectedNoteId = null,
+  initialClient = null,
+  initialOpenCreate = false,
   canCreateNote,
   canVoidNote,
   canCreatePayment = false,
@@ -32,11 +37,13 @@ export function DeliveryNotesPageClient({
   userName,
   userRole = "admin",
 }: DeliveryNotesPageClientProps) {
-  const [createOpen, setCreateOpen] = React.useState(false);
+  const canOpenCreateModal = Boolean(canCreateNote && bcvIndicator);
+  const [createOpen, setCreateOpen] = React.useState(() =>
+    Boolean((initialClient || initialOpenCreate) && canOpenCreateModal)
+  );
   const [selectedNoteId, setSelectedNoteId] = React.useState<string | null>(
     initialSelectedNoteId
   );
-  const canOpenCreateModal = Boolean(canCreateNote && bcvIndicator);
 
   return (
     <AppShell
@@ -82,6 +89,7 @@ export function DeliveryNotesPageClient({
           size="wide"
         >
           <DeliveryNoteBuilder
+            initialClient={initialClient}
             onCreated={(noteId) => {
               setCreateOpen(false);
               setSelectedNoteId(noteId);

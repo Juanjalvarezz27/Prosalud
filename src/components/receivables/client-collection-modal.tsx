@@ -71,6 +71,10 @@ export function ClientCollectionModal({
     | { requestKey: string; status: "ready"; note: DeliveryNoteDetail }
     | null
   >(null);
+  const groupNotesRef = React.useRef(group.notes);
+  React.useEffect(() => {
+    groupNotesRef.current = group.notes;
+  }, [group.notes]);
 
   const effectiveNoteId = group.notes.some((n) => n.id === selectedNoteId)
     ? selectedNoteId
@@ -113,6 +117,17 @@ export function ClientCollectionModal({
           return;
         }
         setNoteFetchState({ requestKey: key, status: "ready", note: resolvedNote });
+        if (reloadTick > 0 && resolvedNote.pendingRefBalance <= 0) {
+          const nextPending = groupNotesRef.current.find(
+            (n) => n.id !== effectiveNoteId && n.pendingRefBalance > 0
+          );
+          if (nextPending) {
+            setSelectedNoteId(nextPending.id);
+            notify.info(
+              `Nota N° ${resolvedNote.noteNumber} saldada. Mostrando Nota N° ${nextPending.noteNumber}.`
+            );
+          }
+        }
       })
       .catch(() => {
         if (!controller.signal.aborted) {

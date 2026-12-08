@@ -35,6 +35,8 @@ import type {
 
 export interface QuotesListProps {
   data: QuoteListResponse;
+  selectedQuoteId?: string | null;
+  onSelectQuoteId?: (quoteId: string | null) => void;
   canCreateQuote?: boolean;
   canDeleteQuote?: boolean;
   canCreateClient?: boolean;
@@ -83,15 +85,22 @@ export function QuotesListSkeleton() {
 // Listado paginado en servidor con filtros (cliente/texto, estado, creador, fecha) y vigencia (5.2)
 export function QuotesList({
   data,
+  selectedQuoteId: controlledSelectedQuoteId,
+  onSelectQuoteId,
   canCreateQuote = true,
   canDeleteQuote = false,
   canCreateClient = true,
   bcvIndicator,
   onCreateQuote,
 }: QuotesListProps) {
-  const [selectedQuoteId, setSelectedQuoteId] = React.useState<string | null>(
-    null
-  );
+  const [internalSelectedQuoteId, setInternalSelectedQuoteId] = React.useState<
+    string | null
+  >(null);
+  const selectedQuoteId =
+    controlledSelectedQuoteId !== undefined
+      ? controlledSelectedQuoteId
+      : internalSelectedQuoteId;
+  const setSelectedQuoteId = onSelectQuoteId ?? setInternalSelectedQuoteId;
   const { query, setQuery, isPending, applyFilter } = useUrlSearchFilters(
     data.filters.q
   );
