@@ -12,11 +12,6 @@ import { Badge, Button } from "@/src/components/ui";
 import { computeDeliveryNoteLineAllocations } from "@/src/lib/delivery-notes/balances";
 import type { BcvIndicatorData } from "@/src/lib/bcv/labels";
 import type { ClientListItem } from "@/src/lib/clients/queries";
-import {
-  clearLocalDraft,
-  loadLocalDraft,
-  saveLocalDraft,
-} from "@/src/lib/draft-storage";
 import { formatBs, formatUsd } from "@/src/lib/format";
 import { parseRate } from "@/src/lib/money";
 import { notify } from "@/src/lib/notify";
@@ -59,67 +54,7 @@ export function DeliveryNoteBuilder({
 
   const { setLines, setGlobalDiscountType, setGlobalDiscountValue } = draft;
 
-  React.useEffect(() => {
-    if (restoredRef.current) return;
-    restoredRef.current = true;
-    if (initialClient) return;
-
-    const saved = loadLocalDraft<{
-      lines?: Parameters<typeof setLines>[0];
-      selectedClient?: ClientListItem | null;
-      notes?: string;
-      globalDiscountType?: Parameters<typeof setGlobalDiscountType>[0];
-      globalDiscountValue?: string;
-    }>(draftStorageKey);
-
-    if (!saved) return;
-    const hasContent =
-      (saved.lines && saved.lines.length > 0) ||
-      Boolean(saved.selectedClient) ||
-      Boolean(saved.notes?.trim());
-    if (!hasContent) return;
-
-    let cancelled = false;
-    queueMicrotask(() => {
-      if (cancelled) return;
-      if (saved.lines?.length) setLines(saved.lines);
-      if (saved.selectedClient) setSelectedClient(saved.selectedClient);
-      if (saved.notes) setNotes(saved.notes);
-      if (saved.globalDiscountType) setGlobalDiscountType(saved.globalDiscountType);
-      if (saved.globalDiscountValue) setGlobalDiscountValue(saved.globalDiscountValue);
-      notify.info("Se recuperó el borrador de nota guardado localmente.");
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [initialClient, setGlobalDiscountType, setGlobalDiscountValue, setLines]);
-
-  React.useEffect(() => {
-    const hasContent =
-      draft.lines.length > 0 ||
-      Boolean(selectedClient) ||
-      Boolean(notes.trim()) ||
-      Boolean(draft.globalDiscountValue.trim());
-
-    if (!hasContent) {
-      clearLocalDraft(draftStorageKey);
-      return;
-    }
-
-    saveLocalDraft(draftStorageKey, {
-      lines: draft.lines,
-      selectedClient,
-      notes,
-      globalDiscountType: draft.globalDiscountType,
-      globalDiscountValue: draft.globalDiscountValue,
-    });
-  }, [
-    draft.globalDiscountType,
-    draft.globalDiscountValue,
-    draft.lines,
-    notes,
-    selectedClient,
-  ]);
+  // Borrador local deshabilitado: al cerrar el modal se descarta la información.
 
   const rateScaled = React.useMemo(() => {
     if (!bcvIndicator.hasRate || !bcvIndicator.value) return null;
@@ -223,7 +158,6 @@ export function DeliveryNoteBuilder({
       }
       submitIdempotencyKeyRef.current = null;
 
-      clearLocalDraft(draftStorageKey);
       notify.success(`Nota de entrega N° ${data.deliveryNote.noteNumber} emitida`);
 
       if (onCreated) {
