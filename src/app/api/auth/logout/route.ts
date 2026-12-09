@@ -5,6 +5,8 @@ import { prisma } from "@/src/lib/prisma";
 
 // Cierra sesión limpiando cookie e invalidando tokens previos en servidor
 export async function POST() {
+  let revocationFailed = false;
+
   try {
     const user = await getCurrentUser();
     if (user) {
@@ -14,9 +16,17 @@ export async function POST() {
       });
     }
   } catch (err) {
+    revocationFailed = true;
     console.error("[api/auth/logout] Error revocando tokenVersion:", err);
   } finally {
     await clearSessionCookie();
+  }
+
+  if (revocationFailed) {
+    return NextResponse.json(
+      { ok: false, error: "La cookie local se limpió, pero falló la revocación en servidor." },
+      { status: 500 }
+    );
   }
 
   return NextResponse.json({ ok: true });

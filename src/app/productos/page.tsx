@@ -13,10 +13,11 @@ interface ProductosPageProps {
 }
 
 async function AuthorizedProductsContent({ searchParams }: ProductosPageProps) {
-  const [{ user, allowed, deniedMessage }, bcvIndicator] = await Promise.all([
-    checkPagePermission("/productos", "products:read"),
-    getBcvIndicatorData(),
-  ]);
+  const { user, allowed, deniedMessage } = await checkPagePermission(
+    "/productos",
+    "products:read"
+  );
+  const bcvIndicator = await getBcvIndicatorData();
 
   const userRole = user.role === "ADMIN" ? "admin" : "trabajador";
 

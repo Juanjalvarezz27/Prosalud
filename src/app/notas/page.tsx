@@ -14,10 +14,11 @@ interface NotasPageProps {
 }
 
 async function AuthorizedNotesContent({ searchParams }: NotasPageProps) {
-  const [{ user, allowed, deniedMessage }, bcvIndicator] = await Promise.all([
-    checkPagePermission("/notas", "notes:read"),
-    getBcvIndicatorData(),
-  ]);
+  const { user, allowed, deniedMessage } = await checkPagePermission(
+    "/notas",
+    "notes:read"
+  );
+  const bcvIndicator = await getBcvIndicatorData();
 
   const userRole = user.role === "ADMIN" ? "admin" : "trabajador";
 

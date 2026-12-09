@@ -1,3 +1,4 @@
+import { Prisma } from "../../generated/prisma/client.ts";
 import {
   addCaracasDays,
   formatCalendarDateIso,
@@ -407,103 +408,243 @@ export async function getDashboardStats(
   const chartEndUtc = getCaracasDayEndUtc(chartEndIso);
 
   const [
-    periodNotes,
-    periodPayments,
+    periodNotesAgg,
+    periodPaymentsAgg,
     periodConvertedQuotesCount,
-    prevNotes,
-    prevPayments,
+    prevNotesAgg,
+    prevPaymentsAgg,
     prevConvertedQuotesCount,
-    chartNotes,
-    chartPayments,
-    openNotes,
+    methodGroups,
+    topProductRows,
+    topClientRows,
+    topWorkerRows,
+    monthlySoldRows,
+    monthlyCollectedRows,
+    receivablesAggRows,
+    totalAlertsCount,
+    alertNoteRows,
   ] = await Promise.all([
-    prisma.deliveryNote.findMany({
+    prisma.deliveryNote.aggregate({
       where: {
         status: { not: "VOIDED" },
         issuedAt: { gte: rangeStartUtc, lte: rangeEndUtc },
       },
-      select: {
-        id: true,
-        totalRef: true,
-        clientId: true,
-        clientNameSnapshot: true,
-        createdById: true,
-        creatorNameSnapshot: true,
-        items: {
-          select: {
-            productId: true,
-            descriptionSnapshot: true,
-            quantity: true,
-            totalRef: true,
-          },
-        },
-      },
+      _sum: { totalRef: true },
+      _count: { _all: true },
     }),
-    prisma.payment.findMany({
+    prisma.payment.aggregate({
       where: {
         paidAt: { gte: rangeStartUtc, lte: rangeEndUtc },
         deliveryNote: { status: { not: "VOIDED" } },
       },
-      select: {
-        totalRefCanceled: true,
-        methods: {
-          select: {
-            method: true,
-            amount: true,
-          },
-        },
-      },
+      _sum: { totalRefCanceled: true },
+      _count: { _all: true },
     }),
     prisma.quote.count({
       where: {
         convertedAt: { gte: rangeStartUtc, lte: rangeEndUtc },
       },
     }),
-    prisma.deliveryNote.findMany({
+    prisma.deliveryNote.aggregate({
       where: {
         status: { not: "VOIDED" },
         issuedAt: { gte: prevStartUtc, lte: prevEndUtc },
       },
-      select: { totalRef: true },
+      _sum: { totalRef: true },
+      _count: { _all: true },
     }),
-    prisma.payment.findMany({
+    prisma.payment.aggregate({
       where: {
         paidAt: { gte: prevStartUtc, lte: prevEndUtc },
         deliveryNote: { status: { not: "VOIDED" } },
       },
-      select: { totalRefCanceled: true },
+      _sum: { totalRefCanceled: true },
+      _count: { _all: true },
     }),
     prisma.quote.count({
       where: {
         convertedAt: { gte: prevStartUtc, lte: prevEndUtc },
       },
     }),
-    prisma.deliveryNote.findMany({
+    prisma.paymentMethodEntry.groupBy({
+      by: ["method"],
+      where: {
+        payment: {
+          paidAt: { gte: rangeStartUtc, lte: rangeEndUtc },
+          deliveryNote: { status: { not: "VOIDED" } },
+        },
+      },
+      _sum: { amount: true },
+      _count: { _all: true },
+    }),
+    prisma.$queryRaw<
+      Array<{
+        key: string;
+        productId: string | null;
+        description: string;
+        unitsSold: bigint | number;
+        totalCents: string;
+      }>
+    >(Prisma.sql`
+      SELECT
+        COALESCE(i."productId", 'desc:' || LOWER(BTRIM(i."descriptionSnapshot"))) AS "key",
+        MAX(i."productId") AS "productId",
+        MIN(i."descriptionSnapshot") AS "description",
+        SUM(i."quantity")::bigint AS "unitsSold",
+        COALESCE(SUM(ROUND(i."totalRef" * 100)::bigint), 0)::text AS "totalCents"
+      FROM "DeliveryNoteItem" i
+      INNER JOIN "DeliveryNote" dn ON dn."id" = i."deliveryNoteId"
+      WHERE dn."status" <> 'VOIDED'::"DeliveryNoteStatus"
+        AND dn."issuedAt" >= ${rangeStartUtc}
+        AND dn."issuedAt" <= ${rangeEndUtc}
+      GROUP BY 1
+      ORDER BY "unitsSold" DESC, SUM(i."totalRef") DESC, "description" ASC
+      LIMIT ${MAX_RANKING_ITEMS}
+    `),
+    prisma.$queryRaw<
+      Array<{
+        key: string;
+        clientId: string | null;
+        clientName: string;
+        notesCount: bigint | number;
+        totalCents: string;
+      }>
+    >(Prisma.sql`
+      SELECT
+        COALESCE(dn."clientId", 'name:' || LOWER(BTRIM(dn."clientNameSnapshot"))) AS "key",
+        MAX(dn."clientId") AS "clientId",
+        MIN(dn."clientNameSnapshot") AS "clientName",
+        COUNT(*)::bigint AS "notesCount",
+        COALESCE(SUM(ROUND(dn."totalRef" * 100)::bigint), 0)::text AS "totalCents"
+      FROM "DeliveryNote" dn
+      WHERE dn."status" <> 'VOIDED'::"DeliveryNoteStatus"
+        AND dn."issuedAt" >= ${rangeStartUtc}
+        AND dn."issuedAt" <= ${rangeEndUtc}
+      GROUP BY 1
+      ORDER BY SUM(dn."totalRef") DESC, "notesCount" DESC, "clientName" ASC
+      LIMIT ${MAX_RANKING_ITEMS}
+    `),
+    prisma.$queryRaw<
+      Array<{
+        key: string;
+        workerId: string | null;
+        workerName: string;
+        notesCount: bigint | number;
+        totalCents: string;
+      }>
+    >(Prisma.sql`
+      SELECT
+        COALESCE(dn."createdById", 'name:' || LOWER(BTRIM(dn."creatorNameSnapshot"))) AS "key",
+        MAX(dn."createdById") AS "workerId",
+        MIN(dn."creatorNameSnapshot") AS "workerName",
+        COUNT(*)::bigint AS "notesCount",
+        COALESCE(SUM(ROUND(dn."totalRef" * 100)::bigint), 0)::text AS "totalCents"
+      FROM "DeliveryNote" dn
+      WHERE dn."status" <> 'VOIDED'::"DeliveryNoteStatus"
+        AND dn."issuedAt" >= ${rangeStartUtc}
+        AND dn."issuedAt" <= ${rangeEndUtc}
+      GROUP BY 1
+      ORDER BY SUM(dn."totalRef") DESC, "notesCount" DESC, "workerName" ASC
+      LIMIT ${MAX_RANKING_ITEMS}
+    `),
+    prisma.$queryRaw<
+      Array<{
+        monthKey: string;
+        soldCents: string;
+        notesCount: bigint | number;
+      }>
+    >(Prisma.sql`
+      SELECT
+        TO_CHAR(dn."issuedAt" AT TIME ZONE 'America/Caracas', 'YYYY-MM') AS "monthKey",
+        COALESCE(SUM(ROUND(dn."totalRef" * 100)::bigint), 0)::text AS "soldCents",
+        COUNT(*)::bigint AS "notesCount"
+      FROM "DeliveryNote" dn
+      WHERE dn."status" <> 'VOIDED'::"DeliveryNoteStatus"
+        AND dn."issuedAt" >= ${chartStartUtc}
+        AND dn."issuedAt" <= ${chartEndUtc}
+      GROUP BY 1
+    `),
+    prisma.$queryRaw<
+      Array<{
+        monthKey: string;
+        collectedCents: string;
+      }>
+    >(Prisma.sql`
+      SELECT
+        TO_CHAR(p."paidAt" AT TIME ZONE 'America/Caracas', 'YYYY-MM') AS "monthKey",
+        COALESCE(SUM(ROUND(p."totalRefCanceled" * 100)::bigint), 0)::text AS "collectedCents"
+      FROM "Payment" p
+      INNER JOIN "DeliveryNote" dn ON dn."id" = p."deliveryNoteId"
+      WHERE dn."status" <> 'VOIDED'::"DeliveryNoteStatus"
+        AND p."paidAt" >= ${chartStartUtc}
+        AND p."paidAt" <= ${chartEndUtc}
+      GROUP BY 1
+    `),
+    prisma.$queryRaw<
+      Array<{
+        openCount: bigint | number;
+        overdueCount: bigint | number;
+        dueSoonCount: bigint | number;
+        totalReceivableRefCents: string;
+        totalOverdueRefCents: string;
+        totalDueSoonRefCents: string;
+        totalReceivableDivisasCents: string;
+        totalOverdueDivisasCents: string;
+        totalDueSoonDivisasCents: string;
+      }>
+    >(Prisma.sql`
+      WITH open_notes AS (
+        SELECT
+          dn."id",
+          dn."dueDate",
+          ROUND(dn."pendingRefBalance" * 100)::bigint AS "pendingRefCents",
+          (
+            SELECT COALESCE(SUM(
+              CASE
+                WHEN i."pendingRefBalance" <= 0 OR i."totalRef" <= 0 THEN 0::numeric
+                ELSE FLOOR(
+                  (
+                    ((i."pendingRefBalance" * 100)::numeric(30, 0) * (i."totalDivisas" * 100)::numeric(30, 0) * 2)
+                    + (i."totalRef" * 100)::numeric(30, 0)
+                  ) / ((i."totalRef" * 100)::numeric(30, 0) * 2)
+                )
+              END
+            ), 0)::bigint
+            FROM "DeliveryNoteItem" i
+            WHERE i."deliveryNoteId" = dn."id"
+              AND i."pendingRefBalance" > 0
+          ) AS "pendingDivisasCents"
+        FROM "DeliveryNote" dn
+        WHERE dn."status" <> 'VOIDED'::"DeliveryNoteStatus"
+          AND dn."pendingRefBalance" > 0
+      )
+      SELECT
+        COUNT(*)::bigint AS "openCount",
+        COUNT(*) FILTER (WHERE "dueDate" < ${todayIso})::bigint AS "overdueCount",
+        COUNT(*) FILTER (WHERE "dueDate" >= ${todayIso} AND "dueDate" <= ${dueSoonLimitIso})::bigint AS "dueSoonCount",
+        COALESCE(SUM("pendingRefCents"), 0)::text AS "totalReceivableRefCents",
+        COALESCE(SUM("pendingRefCents") FILTER (WHERE "dueDate" < ${todayIso}), 0)::text AS "totalOverdueRefCents",
+        COALESCE(SUM("pendingRefCents") FILTER (WHERE "dueDate" >= ${todayIso} AND "dueDate" <= ${dueSoonLimitIso}), 0)::text AS "totalDueSoonRefCents",
+        COALESCE(SUM("pendingDivisasCents"), 0)::text AS "totalReceivableDivisasCents",
+        COALESCE(SUM("pendingDivisasCents") FILTER (WHERE "dueDate" < ${todayIso}), 0)::text AS "totalOverdueDivisasCents",
+        COALESCE(SUM("pendingDivisasCents") FILTER (WHERE "dueDate" >= ${todayIso} AND "dueDate" <= ${dueSoonLimitIso}), 0)::text AS "totalDueSoonDivisasCents"
+      FROM open_notes
+    `),
+    prisma.deliveryNote.count({
       where: {
         status: { not: "VOIDED" },
-        issuedAt: { gte: chartStartUtc, lte: chartEndUtc },
-      },
-      select: {
-        issuedAt: true,
-        totalRef: true,
-      },
-    }),
-    prisma.payment.findMany({
-      where: {
-        paidAt: { gte: chartStartUtc, lte: chartEndUtc },
-        deliveryNote: { status: { not: "VOIDED" } },
-      },
-      select: {
-        paidAt: true,
-        totalRefCanceled: true,
+        pendingRefBalance: { gt: 0 },
+        dueDate: { lte: dueSoonLimitIso },
       },
     }),
     prisma.deliveryNote.findMany({
       where: {
         status: { not: "VOIDED" },
         pendingRefBalance: { gt: 0 },
+        dueDate: { lte: dueSoonLimitIso },
       },
       orderBy: [{ dueDate: "asc" }, { issuedAt: "asc" }, { sequenceNumber: "asc" }],
+      take: MAX_ALERTS_IN_DASHBOARD,
       select: {
         id: true,
         noteNumber: true,
@@ -526,94 +667,13 @@ export async function getDashboardStats(
   ]);
 
   // 9.1 KPIs & Rankings (9.3)
-  let soldCents = 0n;
-  const productMap = new Map<
-    string,
-    {
-      key: string;
-      productId: string | null;
-      description: string;
-      unitsSold: number;
-      totalCents: bigint;
-    }
-  >();
-  const clientMap = new Map<
-    string,
-    {
-      key: string;
-      clientId: string | null;
-      clientName: string;
-      notesCount: number;
-      totalCents: bigint;
-    }
-  >();
-  const workerMap = new Map<
-    string,
-    {
-      key: string;
-      workerId: string | null;
-      workerName: string;
-      notesCount: number;
-      totalCents: bigint;
-    }
-  >();
+  const soldCents = parseCents(periodNotesAgg._sum.totalRef?.toString() ?? "0");
+  const validNotesCount = periodNotesAgg._count._all;
+  const collectedCents = parseCents(
+    periodPaymentsAgg._sum.totalRefCanceled?.toString() ?? "0"
+  );
+  const validPaymentsCount = periodPaymentsAgg._count._all;
 
-  for (const note of periodNotes) {
-    const noteRefCents = parseCents(note.totalRef.toString());
-    soldCents += noteRefCents;
-
-    const clientKey = note.clientId ?? `name:${note.clientNameSnapshot.trim().toLowerCase()}`;
-    const existingClient = clientMap.get(clientKey);
-    if (existingClient) {
-      existingClient.notesCount += 1;
-      existingClient.totalCents += noteRefCents;
-    } else {
-      clientMap.set(clientKey, {
-        key: clientKey,
-        clientId: note.clientId,
-        clientName: note.clientNameSnapshot,
-        notesCount: 1,
-        totalCents: noteRefCents,
-      });
-    }
-
-    const workerKey =
-      note.createdById ?? `name:${note.creatorNameSnapshot.trim().toLowerCase()}`;
-    const existingWorker = workerMap.get(workerKey);
-    if (existingWorker) {
-      existingWorker.notesCount += 1;
-      existingWorker.totalCents += noteRefCents;
-    } else {
-      workerMap.set(workerKey, {
-        key: workerKey,
-        workerId: note.createdById,
-        workerName: note.creatorNameSnapshot,
-        notesCount: 1,
-        totalCents: noteRefCents,
-      });
-    }
-
-    for (const item of note.items) {
-      const itemRefCents = parseCents(item.totalRef.toString());
-      const productKey =
-        item.productId ?? `desc:${item.descriptionSnapshot.trim().toLowerCase()}`;
-      const existingProduct = productMap.get(productKey);
-      if (existingProduct) {
-        existingProduct.unitsSold += item.quantity;
-        existingProduct.totalCents += itemRefCents;
-      } else {
-        productMap.set(productKey, {
-          key: productKey,
-          productId: item.productId,
-          description: item.descriptionSnapshot,
-          unitsSold: item.quantity,
-          totalCents: itemRefCents,
-        });
-      }
-    }
-  }
-
-  let collectedCents = 0n;
   let cashUsdCents = 0n;
   let transferBsCents = 0n;
   let mobilePaymentBsCents = 0n;
@@ -621,34 +681,29 @@ export async function getDashboardStats(
   let transferBsPaymentsCount = 0;
   let mobilePaymentBsPaymentsCount = 0;
 
-  for (const payment of periodPayments) {
-    collectedCents += parseCents(payment.totalRefCanceled.toString());
-    for (const entry of payment.methods) {
-      const amountCents = parseCents(entry.amount.toString());
-      if (entry.method === "CASH_USD") {
-        cashUsdCents += amountCents;
-        cashUsdPaymentsCount += 1;
-      } else if (entry.method === "TRANSFER_BS") {
-        transferBsCents += amountCents;
-        transferBsPaymentsCount += 1;
-      } else if (entry.method === "MOBILE_PAYMENT_BS") {
-        mobilePaymentBsCents += amountCents;
-        mobilePaymentBsPaymentsCount += 1;
-      }
+  for (const group of methodGroups) {
+    const amountCents = parseCents(group._sum.amount?.toString() ?? "0");
+    if (group.method === "CASH_USD") {
+      cashUsdCents = amountCents;
+      cashUsdPaymentsCount = group._count._all;
+    } else if (group.method === "TRANSFER_BS") {
+      transferBsCents = amountCents;
+      transferBsPaymentsCount = group._count._all;
+    } else if (group.method === "MOBILE_PAYMENT_BS") {
+      mobilePaymentBsCents = amountCents;
+      mobilePaymentBsPaymentsCount = group._count._all;
     }
   }
 
-  let prevSoldCents = 0n;
-  for (const n of prevNotes) {
-    prevSoldCents += parseCents(n.totalRef.toString());
-  }
-  let prevCollectedCents = 0n;
-  for (const p of prevPayments) {
-    prevCollectedCents += parseCents(p.totalRefCanceled.toString());
-  }
+  const prevSoldCents = parseCents(prevNotesAgg._sum.totalRef?.toString() ?? "0");
+  const prevNotesCount = prevNotesAgg._count._all;
+  const prevCollectedCents = parseCents(
+    prevPaymentsAgg._sum.totalRefCanceled?.toString() ?? "0"
+  );
+  const prevPaymentsCount = prevPaymentsAgg._count._all;
   const hasPreviousData =
-    prevNotes.length > 0 ||
-    prevPayments.length > 0 ||
+    prevNotesCount > 0 ||
+    prevPaymentsCount > 0 ||
     prevConvertedQuotesCount > 0;
 
   // 9.2 Monthly evolution
@@ -664,22 +719,18 @@ export async function getDashboardStats(
     });
   }
 
-  for (const note of chartNotes) {
-    const cal = getCaracasCalendarDate(note.issuedAt);
-    const key = `${cal.year}-${String(cal.month).padStart(2, "0")}`;
-    const bucket = monthBuckets.get(key);
+  for (const row of monthlySoldRows) {
+    const bucket = monthBuckets.get(row.monthKey);
     if (bucket) {
-      bucket.soldCents += parseCents(note.totalRef.toString());
-      bucket.notesCount += 1;
+      bucket.soldCents = BigInt(row.soldCents);
+      bucket.notesCount = Number(row.notesCount);
     }
   }
 
-  for (const payment of chartPayments) {
-    const cal = getCaracasCalendarDate(payment.paidAt);
-    const key = `${cal.year}-${String(cal.month).padStart(2, "0")}`;
-    const bucket = monthBuckets.get(key);
+  for (const row of monthlyCollectedRows) {
+    const bucket = monthBuckets.get(row.monthKey);
     if (bucket) {
-      bucket.collectedCents += parseCents(payment.totalRefCanceled.toString());
+      bucket.collectedCents = BigInt(row.collectedCents);
     }
   }
 
@@ -695,15 +746,17 @@ export async function getDashboardStats(
     };
   });
 
-  // 9.4 & 9.5 Receivables snapshot & collection alerts
-  let totalReceivableRefCents = 0n;
-  let totalReceivableDivisasCents = 0n;
-  let totalOverdueRefCents = 0n;
-  let totalOverdueDivisasCents = 0n;
-  let totalDueSoonRefCents = 0n;
-  let totalDueSoonDivisasCents = 0n;
-  let overdueCount = 0;
-  let dueSoonCount = 0;
+  // 9.4 & 9.5 Receivables snapshot & collection alerts (solo notas abiertas de los <= 8 clientes con alerta)
+  const recRow = receivablesAggRows[0];
+  const openCount = Number(recRow?.openCount ?? 0);
+  const overdueCount = Number(recRow?.overdueCount ?? 0);
+  const dueSoonCount = Number(recRow?.dueSoonCount ?? 0);
+  const totalReceivableRefCents = BigInt(recRow?.totalReceivableRefCents ?? "0");
+  const totalOverdueRefCents = BigInt(recRow?.totalOverdueRefCents ?? "0");
+  const totalDueSoonRefCents = BigInt(recRow?.totalDueSoonRefCents ?? "0");
+  const totalReceivableDivisasCents = BigInt(recRow?.totalReceivableDivisasCents ?? "0");
+  const totalOverdueDivisasCents = BigInt(recRow?.totalOverdueDivisasCents ?? "0");
+  const totalDueSoonDivisasCents = BigInt(recRow?.totalDueSoonDivisasCents ?? "0");
 
   const clientOpenMap = new Map<
     string,
@@ -721,131 +774,150 @@ export async function getDashboardStats(
     }
   >();
 
-  const enrichedOpenNotes = openNotes.map((note) => {
-    const pendingRefCents = parseCents(note.pendingRefBalance.toString());
-    const pendingDivisasCents = sumPendingDivisasCents(note.items);
-    const isOverdue = note.dueDate < todayIso;
-    const isDueSoon = !isOverdue && note.dueDate <= dueSoonLimitIso;
-    const daysRemaining = diffIsoDays(todayIso, note.dueDate);
-
-    totalReceivableRefCents += pendingRefCents;
-    totalReceivableDivisasCents += pendingDivisasCents;
-
-    if (isOverdue) {
-      overdueCount += 1;
-      totalOverdueRefCents += pendingRefCents;
-      totalOverdueDivisasCents += pendingDivisasCents;
-    } else if (isDueSoon) {
-      dueSoonCount += 1;
-      totalDueSoonRefCents += pendingRefCents;
-      totalDueSoonDivisasCents += pendingDivisasCents;
+  if (alertNoteRows.length > 0) {
+    const alertClientIds = Array.from(
+      new Set(
+        alertNoteRows
+          .map((n) => n.clientId)
+          .filter((id): id is string => Boolean(id))
+      )
+    );
+    const alertClientNames = Array.from(
+      new Set(
+        alertNoteRows
+          .filter((n) => !n.clientId)
+          .map((n) => n.clientNameSnapshot)
+      )
+    );
+    const clientOr: Prisma.DeliveryNoteWhereInput[] = [];
+    if (alertClientIds.length > 0) {
+      clientOr.push({ clientId: { in: alertClientIds } });
     }
-
-    const clientKey =
-      note.clientId ?? `name:${note.clientNameSnapshot.trim().toLowerCase()}`;
-    const existingClientOpen = clientOpenMap.get(clientKey);
-    const noteSummary = {
-      noteNumber: note.noteNumber,
-      dueDate: note.dueDate,
-      daysRemaining,
-      pendingRefBalance: centsToNumber(pendingRefCents),
-      pendingDivisas: centsToNumber(pendingDivisasCents),
-    };
-    if (existingClientOpen) {
-      existingClientOpen.openNotesForClient += 1;
-      existingClientOpen.clientPendingRefCents += pendingRefCents;
-      existingClientOpen.clientPendingDivisasCents += pendingDivisasCents;
-      existingClientOpen.clientOpenNotes.push(noteSummary);
-    } else {
-      clientOpenMap.set(clientKey, {
-        openNotesForClient: 1,
-        clientPendingRefCents: pendingRefCents,
-        clientPendingDivisasCents: pendingDivisasCents,
-        clientOpenNotes: [noteSummary],
+    if (alertClientNames.length > 0) {
+      clientOr.push({
+        clientId: null,
+        clientNameSnapshot: { in: alertClientNames },
       });
     }
 
+    const relatedClientNotes =
+      clientOr.length > 0
+        ? await prisma.deliveryNote.findMany({
+            where: {
+              status: { not: "VOIDED" },
+              pendingRefBalance: { gt: 0 },
+              OR: clientOr,
+            },
+            orderBy: [{ dueDate: "asc" }, { issuedAt: "asc" }, { sequenceNumber: "asc" }],
+            select: {
+              noteNumber: true,
+              clientId: true,
+              clientNameSnapshot: true,
+              dueDate: true,
+              pendingRefBalance: true,
+              items: {
+                where: { pendingRefBalance: { gt: 0 } },
+                select: {
+                  totalRef: true,
+                  totalDivisas: true,
+                  pendingRefBalance: true,
+                },
+              },
+            },
+          })
+        : [];
+
+    for (const note of relatedClientNotes) {
+      const pendingRefCents = parseCents(note.pendingRefBalance.toString());
+      const pendingDivisasCents = sumPendingDivisasCents(note.items);
+      const daysRemaining = diffIsoDays(todayIso, note.dueDate);
+      const clientKey =
+        note.clientId ?? `name:${note.clientNameSnapshot.trim().toLowerCase()}`;
+      const existingClientOpen = clientOpenMap.get(clientKey);
+      const noteSummary = {
+        noteNumber: note.noteNumber,
+        dueDate: note.dueDate,
+        daysRemaining,
+        pendingRefBalance: centsToNumber(pendingRefCents),
+        pendingDivisas: centsToNumber(pendingDivisasCents),
+      };
+      if (existingClientOpen) {
+        existingClientOpen.openNotesForClient += 1;
+        existingClientOpen.clientPendingRefCents += pendingRefCents;
+        existingClientOpen.clientPendingDivisasCents += pendingDivisasCents;
+        existingClientOpen.clientOpenNotes.push(noteSummary);
+      } else {
+        clientOpenMap.set(clientKey, {
+          openNotesForClient: 1,
+          clientPendingRefCents: pendingRefCents,
+          clientPendingDivisasCents: pendingDivisasCents,
+          clientOpenNotes: [noteSummary],
+        });
+      }
+    }
+  }
+
+  const alerts: CollectionAlertItem[] = alertNoteRows.map((note) => {
+    const pendingRefCents = parseCents(note.pendingRefBalance.toString());
+    const pendingDivisasCents = sumPendingDivisasCents(note.items);
+    const isOverdue = note.dueDate < todayIso;
+    const daysRemaining = diffIsoDays(todayIso, note.dueDate);
+    const clientKey =
+      note.clientId ?? `name:${note.clientNameSnapshot.trim().toLowerCase()}`;
+    const clientOpen = clientOpenMap.get(clientKey);
     return {
-      note,
-      clientKey,
-      pendingRefCents,
-      pendingDivisasCents,
-      isOverdue,
-      isDueSoon,
+      noteId: note.id,
+      noteNumber: note.noteNumber,
+      clientId: note.clientId,
+      clientName: note.clientNameSnapshot,
+      clientPhone: note.client?.phone ?? note.clientPhoneSnapshot,
+      dueDate: note.dueDate,
       daysRemaining,
+      isOverdue,
+      pendingRefBalance: centsToNumber(pendingRefCents),
+      pendingDivisas: centsToNumber(pendingDivisasCents),
+      openNotesForClient: clientOpen?.openNotesForClient ?? 1,
+      clientPendingRef: centsToNumber(
+        clientOpen?.clientPendingRefCents ?? pendingRefCents
+      ),
+      clientPendingDivisas: centsToNumber(
+        clientOpen?.clientPendingDivisasCents ?? pendingDivisasCents
+      ),
+      clientOpenNotes: clientOpen?.clientOpenNotes ?? [
+        {
+          noteNumber: note.noteNumber,
+          dueDate: note.dueDate,
+          daysRemaining,
+          pendingRefBalance: centsToNumber(pendingRefCents),
+          pendingDivisas: centsToNumber(pendingDivisasCents),
+        },
+      ],
     };
   });
 
-  const alertCandidates = enrichedOpenNotes.filter(
-    (entry) => entry.isOverdue || entry.isDueSoon
-  );
+  const topProducts: ProductRankingItem[] = topProductRows.map((item) => ({
+    key: item.key,
+    productId: item.productId,
+    description: item.description,
+    unitsSold: Number(item.unitsSold),
+    totalRef: centsToNumber(BigInt(item.totalCents)),
+  }));
 
-  const alerts: CollectionAlertItem[] = alertCandidates
-    .slice(0, MAX_ALERTS_IN_DASHBOARD)
-    .map((entry) => {
-      const clientOpen = clientOpenMap.get(entry.clientKey)!;
-      return {
-        noteId: entry.note.id,
-        noteNumber: entry.note.noteNumber,
-        clientId: entry.note.clientId,
-        clientName: entry.note.clientNameSnapshot,
-        clientPhone: entry.note.client?.phone ?? entry.note.clientPhoneSnapshot,
-        dueDate: entry.note.dueDate,
-        daysRemaining: entry.daysRemaining,
-        isOverdue: entry.isOverdue,
-        pendingRefBalance: centsToNumber(entry.pendingRefCents),
-        pendingDivisas: centsToNumber(entry.pendingDivisasCents),
-        openNotesForClient: clientOpen.openNotesForClient,
-        clientPendingRef: centsToNumber(clientOpen.clientPendingRefCents),
-        clientPendingDivisas: centsToNumber(clientOpen.clientPendingDivisasCents),
-        clientOpenNotes: clientOpen.clientOpenNotes,
-      };
-    });
+  const topClients: ClientRankingItem[] = topClientRows.map((item) => ({
+    key: item.key,
+    clientId: item.clientId,
+    clientName: item.clientName,
+    notesCount: Number(item.notesCount),
+    totalRef: centsToNumber(BigInt(item.totalCents)),
+  }));
 
-  const topProducts: ProductRankingItem[] = Array.from(productMap.values())
-    .sort((a, b) => {
-      if (b.unitsSold !== a.unitsSold) return b.unitsSold - a.unitsSold;
-      if (b.totalCents !== a.totalCents) return b.totalCents > a.totalCents ? 1 : -1;
-      return a.description.localeCompare(b.description, "es");
-    })
-    .slice(0, MAX_RANKING_ITEMS)
-    .map((item) => ({
-      key: item.key,
-      productId: item.productId,
-      description: item.description,
-      unitsSold: item.unitsSold,
-      totalRef: centsToNumber(item.totalCents),
-    }));
-
-  const topClients: ClientRankingItem[] = Array.from(clientMap.values())
-    .sort((a, b) => {
-      if (b.totalCents !== a.totalCents) return b.totalCents > a.totalCents ? 1 : -1;
-      if (b.notesCount !== a.notesCount) return b.notesCount - a.notesCount;
-      return a.clientName.localeCompare(b.clientName, "es");
-    })
-    .slice(0, MAX_RANKING_ITEMS)
-    .map((item) => ({
-      key: item.key,
-      clientId: item.clientId,
-      clientName: item.clientName,
-      notesCount: item.notesCount,
-      totalRef: centsToNumber(item.totalCents),
-    }));
-
-  const salesByWorker: WorkerRankingItem[] = Array.from(workerMap.values())
-    .sort((a, b) => {
-      if (b.totalCents !== a.totalCents) return b.totalCents > a.totalCents ? 1 : -1;
-      if (b.notesCount !== a.notesCount) return b.notesCount - a.notesCount;
-      return a.workerName.localeCompare(b.workerName, "es");
-    })
-    .slice(0, MAX_RANKING_ITEMS)
-    .map((item) => ({
-      key: item.key,
-      workerId: item.workerId,
-      workerName: item.workerName,
-      notesCount: item.notesCount,
-      totalRef: centsToNumber(item.totalCents),
-    }));
+  const salesByWorker: WorkerRankingItem[] = topWorkerRows.map((item) => ({
+    key: item.key,
+    workerId: item.workerId,
+    workerName: item.workerName,
+    notesCount: Number(item.notesCount),
+    totalRef: centsToNumber(BigInt(item.totalCents)),
+  }));
 
   return {
     filters,
@@ -853,14 +925,14 @@ export async function getDashboardStats(
     kpis: {
       totalSoldRef: centsToNumber(soldCents),
       totalCollectedRef: centsToNumber(collectedCents),
-      validNotesCount: periodNotes.length,
+      validNotesCount,
       convertedQuotesCount: periodConvertedQuotesCount,
       comparison: {
         label: prevRange.label,
         hasPreviousData,
         previousSoldRef: centsToNumber(prevSoldCents),
         previousCollectedRef: centsToNumber(prevCollectedCents),
-        previousNotesCount: prevNotes.length,
+        previousNotesCount: prevNotesCount,
         previousConvertedQuotesCount: prevConvertedQuotesCount,
         soldDeltaPct: hasPreviousData
           ? computeDeltaPercent(soldCents, prevSoldCents)
@@ -891,11 +963,11 @@ export async function getDashboardStats(
       totalOverdueDivisas: centsToNumber(totalOverdueDivisasCents),
       totalDueSoonRef: centsToNumber(totalDueSoonRefCents),
       totalDueSoonDivisas: centsToNumber(totalDueSoonDivisasCents),
-      openCount: openNotes.length,
+      openCount,
       overdueCount,
       dueSoonCount,
     },
     alerts,
-    totalAlertsCount: alertCandidates.length,
+    totalAlertsCount,
   };
 }

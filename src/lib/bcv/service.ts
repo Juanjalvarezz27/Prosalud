@@ -7,6 +7,7 @@ import {
   getCaracasCalendarDate,
   parseIsoDateString,
 } from "../dates.ts";
+import { parseRate } from "../money.ts";
 import { prisma } from "../prisma.ts";
 import { getTargetBcvEffectiveDate } from "./dates.ts";
 import { fetchBcvRateWithFallback } from "./providers.ts";
@@ -215,7 +216,10 @@ export async function syncAutomaticBcvRate(
       };
     }
 
-    if (latestForDate && Number(latestForDate.value.toString()) === Number(normalizedValue)) {
+    if (
+      latestForDate &&
+      parseRate(latestForDate.value.toString()) === parseRate(normalizedValue)
+    ) {
       return {
         status: "unchanged" as const,
         rate: mapRow(latestForDate),
@@ -397,30 +401,32 @@ export async function setManualBcvRate(params: {
   const normalizedValue = normalizeRateValue(params.value);
   parseIsoDateString(params.effectiveDate);
 
-  const latestOverall = await prisma.bcvRate.findFirst({
-    orderBy: [{ effectiveDate: "desc" }, { createdAt: "desc" }],
-    select: { value: true },
+  return prisma.$transaction(async (tx) => {
+    const latestOverall = await tx.bcvRate.findFirst({
+      orderBy: [{ effectiveDate: "desc" }, { createdAt: "desc" }],
+      select: { value: true },
+    });
+
+    const variation = checkBcvVariation(
+      normalizedValue,
+      latestOverall?.value.toString() ?? null
+    );
+
+    if (variation.exceedsThreshold && !params.confirmLargeVariation) {
+      return { status: "confirmation_required", variation };
+    }
+
+    const row = await tx.bcvRate.create({
+      data: {
+        value: normalizedValue,
+        effectiveDate: params.effectiveDate,
+        source: "MANUAL",
+        createdById: params.actor.id,
+      },
+      include: { createdBy: { select: { name: true } } },
+    });
+
+    const created = mapRow(row);
+    return { status: "created", rate: created, variation };
   });
-
-  const variation = checkBcvVariation(
-    normalizedValue,
-    latestOverall?.value.toString() ?? null
-  );
-
-  if (variation.exceedsThreshold && !params.confirmLargeVariation) {
-    return { status: "confirmation_required", variation };
-  }
-
-  const row = await prisma.bcvRate.create({
-    data: {
-      value: normalizedValue,
-      effectiveDate: params.effectiveDate,
-      source: "MANUAL",
-      createdById: params.actor.id,
-    },
-    include: { createdBy: { select: { name: true } } },
-  });
-
-  const created = mapRow(row);
-  return { status: "created", rate: created, variation };
 }

@@ -6,7 +6,3 @@ self.addEventListener("install", () => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
 });
-
-self.addEventListener("fetch", () => {
-  // Delegamos las peticiones a la red para garantizar datos y tasa BCV en tiempo real
-});

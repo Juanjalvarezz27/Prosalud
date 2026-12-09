@@ -9,7 +9,6 @@ import {
   downloadPdfFromUrl,
   fetchPdfBlobCached,
   openPdfPreview,
-  prefetchPdfBlob,
   triggerPdfBlobDownload,
 } from "@/src/lib/pdf/client-download";
 import {
@@ -102,11 +101,6 @@ export function DocumentPdfActions({
     phoneOverride?.key === phoneScopeKey ? phoneOverride.phone : null;
 
   const activeRequestKey = `${pdfUrl}::${cacheKey ?? ""}::${reloadTick}`;
-
-  // Precalienta el PDF en segundo plano al abrir el detalle para que descarga/impresión sea inmediata
-  React.useEffect(() => {
-    prefetchPdfBlob(pdfUrl, cacheKey);
-  }, [pdfUrl, cacheKey]);
 
   React.useEffect(() => {
     if (!previewOpen) return;

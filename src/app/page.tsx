@@ -17,12 +17,14 @@ interface HomePageProps {
 }
 
 async function AuthenticatedHome({ searchParams }: HomePageProps) {
-  const [{ user, allowed, deniedMessage }, bcvIndicator, resolvedParams] =
-    await Promise.all([
-      checkPagePermission("/", "stats:read"),
-      getBcvIndicatorData(),
-      searchParams,
-    ]);
+  const { user, allowed, deniedMessage } = await checkPagePermission(
+    "/",
+    "stats:read"
+  );
+  const [bcvIndicator, resolvedParams] = await Promise.all([
+    getBcvIndicatorData(),
+    searchParams,
+  ]);
 
   const isAdmin = user.role === "ADMIN";
   const userRole = isAdmin ? "admin" : "trabajador";

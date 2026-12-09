@@ -25,6 +25,7 @@ import {
 import { getDeliveryNoteStatusMeta } from "@/src/components/delivery-notes/delivery-note-detail-view";
 import { DeliveryNoteDetailModal } from "@/src/components/delivery-notes/delivery-note-detail-modal";
 import { WhatsAppPhoneModal } from "@/src/components/whatsapp/whatsapp-phone-modal";
+import type { BcvIndicatorData } from "@/src/lib/bcv/labels";
 import { formatPhoneDisplay } from "@/src/lib/clients/normalize";
 import type { ClientDetailItem } from "@/src/lib/clients/queries";
 import { formatDateVe } from "@/src/lib/dates";
@@ -42,7 +43,9 @@ export interface ClientDetailViewProps {
   client: ClientDetailItem;
   accountSummary?: ClientAccountSummary;
   bcvRate?: number | string | null;
+  bcvIndicator?: BcvIndicatorData;
   canManage: boolean;
+  canCreatePayment?: boolean;
   inModal?: boolean;
   onEditFromModal?: (client: ClientDetailItem) => void;
   onOpenNote?: (noteId: string) => void;
@@ -81,7 +84,9 @@ export function ClientDetailView({
   client,
   accountSummary,
   bcvRate,
+  bcvIndicator,
   canManage,
+  canCreatePayment,
   inModal = false,
   onEditFromModal,
   onOpenNote,
@@ -560,7 +565,8 @@ export function ClientDetailView({
           key={selectedNoteId}
           noteId={selectedNoteId}
           canVoid={canManage}
-          canCreatePayment
+          canCreatePayment={Boolean(canCreatePayment)}
+          bcvIndicator={bcvIndicator}
           backLabel="Volver al cliente"
           onBack={() => {
             setSelectedNoteId(null);

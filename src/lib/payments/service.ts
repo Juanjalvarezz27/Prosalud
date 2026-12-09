@@ -1,4 +1,4 @@
-import type { PaymentMethodType, PaymentMode, Prisma } from "../../generated/prisma/client.js";
+import { Prisma, type PaymentMethodType, type PaymentMode } from "../../generated/prisma/client.ts";
 import { getActiveBcvRate } from "../bcv/service.ts";
 import { centsToDecimalString, parseCents, parseRate } from "../money.ts";
 import { prisma } from "../prisma.ts";
@@ -318,16 +318,20 @@ export async function applyValidatedPaymentInTx(params: {
     select: { id: true },
   });
 
-  await Promise.all(
-    calc.lineApplications.map((app) =>
-      tx.deliveryNoteItem.update({
-        where: { id: app.deliveryNoteItemId },
-        data: {
-          pendingRefBalance: centsToDecimalString(app.newPendingRefCents),
-        },
-      })
-    )
-  );
+  if (calc.lineApplications.length > 0) {
+    const valuesSql = Prisma.join(
+      calc.lineApplications.map(
+        (app) =>
+          Prisma.sql`(${app.deliveryNoteItemId}, ${centsToDecimalString(app.newPendingRefCents)})`
+      )
+    );
+    await tx.$executeRaw`
+      UPDATE "DeliveryNoteItem" AS i
+      SET "pendingRefBalance" = v.bal::numeric(14, 2)
+      FROM (VALUES ${valuesSql}) AS v(id, bal)
+      WHERE i."id" = v.id
+    `;
+  }
 
   const nextStatus: "PENDING" | "PAID" =
     calc.newNotePendingRefCents === 0n ? "PAID" : "PENDING";

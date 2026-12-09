@@ -272,13 +272,13 @@ export function CategoriesManager({
         body: JSON.stringify(payload),
       });
 
-      const data = (await res.json()) as {
+      const data = (await res.json().catch(() => null)) as {
         category?: CategoryManageItem;
         error?: string;
-      };
+      } | null;
 
-      if (!res.ok || !data.category) {
-        setFormError(data.error ?? "No se pudo guardar la categoría.");
+      if (!res.ok || !data?.category) {
+        setFormError(data?.error ?? "No se pudo guardar la categoría.");
         return;
       }
 
@@ -312,13 +312,13 @@ export function CategoriesManager({
         body: JSON.stringify({ action: "toggle_status", isActive: nextActive }),
       });
 
-      const data = (await res.json()) as {
+      const data = (await res.json().catch(() => null)) as {
         category?: CategoryManageItem;
         error?: string;
-      };
+      } | null;
 
-      if (!res.ok || !data.category) {
-        notify.error(data.error ?? "No se pudo cambiar el estado.");
+      if (!res.ok || !data?.category) {
+        notify.error(data?.error ?? "No se pudo cambiar el estado.");
         return;
       }
 

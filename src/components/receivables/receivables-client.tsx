@@ -521,7 +521,9 @@ export function ReceivablesClient({
       <ClientDetailModal
         clientId={detailClientId}
         canManage={userRole === "admin"}
+        canCreatePayment={canCreatePayment}
         bcvRate={activeRateValue}
+        bcvIndicator={bcvIndicator}
         backLabel={returnToCollectionKey ? "Volver a cobrar" : undefined}
         onBack={
           returnToCollectionKey

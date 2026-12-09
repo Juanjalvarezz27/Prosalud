@@ -51,7 +51,7 @@ export type CompanyValidationResult =
     };
 
 const VALID_LOGO_DATA_URL_RE =
-  /^data:image\/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i;
+  /^data:image\/(?:png|jpeg|jpg);base64,[A-Za-z0-9+/=]+$/i;
 
 // Normaliza uno o varios teléfonos venezolanos separados por "/" o ","
 export function normalizeCompanyPhones(

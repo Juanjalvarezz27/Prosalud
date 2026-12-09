@@ -249,6 +249,20 @@ export async function createDirectDeliveryNote(
     return { ok: true, data: created };
   } catch (err) {
     const msg = err instanceof Error ? err.message : "";
+    if (msg === "CLIENT_INACTIVE") {
+      return {
+        ok: false,
+        error: "El cliente seleccionado no existe o está inactivo.",
+        status: 400,
+      };
+    }
+    if (msg === "RATE_CHANGED_CONCURRENTLY") {
+      return {
+        ok: false,
+        error: "La tasa BCV cambió durante la emisión. Confirma nuevamente el monto en Bs.",
+        status: 409,
+      };
+    }
     if (msg.startsWith("CALC_ERROR:")) {
       return { ok: false, error: msg.slice("CALC_ERROR:".length), status: 400 };
     }
@@ -464,10 +478,27 @@ export async function convertQuoteToDeliveryNote(
       // Lock exclusivo sobre la cotización antes de tomar la secuencia global de notas
       await tx.$queryRaw`SELECT "id" FROM "Quote" WHERE "id" = ${quoteId} FOR UPDATE`;
 
-      const quote = await tx.quote.findUnique({
-        where: { id: quoteId },
-        include: { items: { orderBy: { lineOrder: "asc" } } },
-      });
+      const [quote, latestClient, latestRate] = await Promise.all([
+        tx.quote.findUnique({
+          where: { id: quoteId },
+          include: { items: { orderBy: { lineOrder: "asc" } } },
+        }),
+        tx.client.findUnique({
+          where: { id: finalClientId },
+          select: {
+            id: true,
+            name: true,
+            rif: true,
+            address: true,
+            phone: true,
+            isActive: true,
+          },
+        }),
+        tx.bcvRate.findFirst({
+          orderBy: [{ effectiveDate: "desc" }, { createdAt: "desc" }],
+          select: { value: true, effectiveDate: true },
+        }),
+      ]);
 
       if (!quote) {
         throw new Error("QUOTE_NOT_FOUND");
@@ -475,6 +506,26 @@ export async function convertQuoteToDeliveryNote(
       if (quote.convertedAt) {
         throw new Error(`ALREADY_CONVERTED:${quote.convertedToNoteNumber ?? ""}`);
       }
+      if (!latestClient || !latestClient.isActive) {
+        throw new Error("CLIENT_INACTIVE");
+      }
+
+      const activeRateValue = latestRate?.value.toString() ?? preview.currentBcvRate;
+      const activeRateDate = latestRate?.effectiveDate ?? preview.currentBcvRateDate;
+      if (
+        activeRateValue !== preview.currentBcvRate &&
+        payload.confirmRateChange === false
+      ) {
+        throw new Error("RATE_CHANGED_CONCURRENTLY");
+      }
+
+      const activeRateScaled = parseRate(activeRateValue);
+      const totalBsCents =
+        activeRateValue === preview.currentBcvRate
+          ? parseCents(preview.newTotalBs)
+          : (parseCents(quote.totalRef.toString()) * activeRateScaled + 50_000_000n) /
+            100_000_000n;
+      const totalBsStr = centsToDecimalString(totalBsCents);
 
       const totalsForAllocation: CalculatedQuoteTotals = {
         lines: quote.items.map((item) => ({
@@ -497,8 +548,8 @@ export async function convertQuoteToDeliveryNote(
         globalDiscountRefCents: parseCents(quote.discountTotalRef.toString()),
         totalDivisasCents: parseCents(quote.totalDivisas.toString()),
         totalRefCents: parseCents(quote.totalRef.toString()),
-        totalBsCents: parseCents(preview.newTotalBs),
-        rateScaled: parseRate(preview.currentBcvRate),
+        totalBsCents,
+        rateScaled: activeRateScaled,
         isValidTotal: true,
       };
 
@@ -518,11 +569,11 @@ export async function convertQuoteToDeliveryNote(
       }
 
       const clientSnapshot = {
-        clientId: targetClient.id,
-        clientNameSnapshot: targetClient.name,
-        clientRifSnapshot: targetClient.rif,
-        clientAddressSnapshot: targetClient.address,
-        clientPhoneSnapshot: targetClient.phone,
+        clientId: latestClient.id,
+        clientNameSnapshot: latestClient.name,
+        clientRifSnapshot: latestClient.rif,
+        clientAddressSnapshot: latestClient.address,
+        clientPhoneSnapshot: latestClient.phone,
       };
 
       const note = await tx.deliveryNote.create({
@@ -532,8 +583,8 @@ export async function convertQuoteToDeliveryNote(
           quoteId: quote.id,
           quoteNumberSnapshot: quote.quoteNumber,
           ...clientSnapshot,
-          bcvRateSnapshot: preview.currentBcvRate,
-          bcvRateDateSnapshot: preview.currentBcvRateDate,
+          bcvRateSnapshot: activeRateValue,
+          bcvRateDateSnapshot: activeRateDate,
           discountType: quote.discountType as DiscountType | null,
           discountValue: quote.discountValue ? quote.discountValue.toString() : null,
           discountTotalRef: quote.discountTotalRef.toString(),
@@ -541,7 +592,7 @@ export async function convertQuoteToDeliveryNote(
           subtotalDivisas: quote.subtotalDivisas.toString(),
           totalRef: quote.totalRef.toString(),
           totalDivisas: quote.totalDivisas.toString(),
-          totalBs: preview.newTotalBs,
+          totalBs: totalBsStr,
           pendingRefBalance: quote.totalRef.toString(),
           status: "PENDING",
           dueDate,
@@ -635,6 +686,20 @@ export async function convertQuoteToDeliveryNote(
         error: existingNote
           ? `Esta cotización ya fue convertida en Nota N° ${existingNote}.`
           : "Esta cotización ya fue convertida en nota de entrega.",
+        status: 409,
+      };
+    }
+    if (msg === "CLIENT_INACTIVE") {
+      return {
+        ok: false,
+        error: "El cliente seleccionado no existe o está inactivo.",
+        status: 400,
+      };
+    }
+    if (msg === "RATE_CHANGED_CONCURRENTLY") {
+      return {
+        ok: false,
+        error: "La tasa BCV cambió durante la emisión. Confirma nuevamente el monto en Bs.",
         status: 409,
       };
     }

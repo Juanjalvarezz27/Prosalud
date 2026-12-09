@@ -110,7 +110,7 @@ export function CollectionAlertsCard({
             <ul className="mt-4 space-y-2.5">
               {alerts.map((alert) => {
                 const targetHref = alert.clientId
-                  ? `/clientes?clientId=${encodeURIComponent(alert.clientId)}`
+                  ? `/clientes/${encodeURIComponent(alert.clientId)}`
                   : `/cobranza?bucket=${alert.isOverdue ? "overdue" : "due_soon"}`;
 
                 return (

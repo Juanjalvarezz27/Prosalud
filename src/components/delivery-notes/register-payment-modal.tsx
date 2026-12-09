@@ -170,6 +170,8 @@ export function PaymentCollectionForm({
     [draftKey]
   );
 
+  const submitIdempotencyKeyRef = React.useRef<string | null>(null);
+
   const setMode = React.useCallback(
     (u: React.SetStateAction<PaymentMode>) => updateDraftField("mode", u),
     [updateDraftField]
@@ -355,9 +357,15 @@ export function PaymentCollectionForm({
     setSubmitting(true);
 
     try {
+      if (!submitIdempotencyKeyRef.current) {
+        submitIdempotencyKeyRef.current = crypto.randomUUID();
+      }
       const res = await fetch(`/api/delivery-notes/${note.id}/payments`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": submitIdempotencyKeyRef.current,
+        },
         body: JSON.stringify({
           mode,
           methods: preview.methods,
@@ -374,9 +382,13 @@ export function PaymentCollectionForm({
       } | null;
 
       if (!res.ok || !data?.payment) {
+        if (res.status >= 400 && res.status < 500) {
+          submitIdempotencyKeyRef.current = null;
+        }
         notify.error(data?.error ?? "No se pudo registrar el pago.");
         return;
       }
+      submitIdempotencyKeyRef.current = null;
 
       notify.success(
         data.payment.status === "PAID"

@@ -103,7 +103,7 @@ export function RankingsSection({
                   </span>
                   {item.clientId ? (
                     <Link
-                      href={`/clientes?clientId=${encodeURIComponent(item.clientId)}`}
+                      href={`/clientes/${encodeURIComponent(item.clientId)}`}
                       className="truncate text-sm font-medium text-[var(--ps-text)] hover:text-[var(--ps-green-700)] hover:underline"
                     >
                       {item.clientName}

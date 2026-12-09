@@ -1,5 +1,6 @@
 const WINDOW_MS = 15 * 60 * 1000;
 const MAX_ATTEMPTS_PER_PAIR = 10;
+const MAX_ATTEMPTS_PER_EMAIL = 15;
 const MAX_ATTEMPTS_PER_IP = 30;
 const MAX_ENTRIES = 2_000;
 
@@ -43,17 +44,22 @@ function incrementBucket(key: string, nowMs: number) {
 }
 
 export function extractClientIp(request: Request): string {
+  // Prioriza cabeceras inyectadas por la plataforma antes que x-forwarded-for falsificable
+  const vercelIp = request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
+  if (vercelIp) return vercelIp.slice(0, 64);
+
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp.slice(0, 64);
+
   const fwd = request.headers.get("x-forwarded-for");
   if (fwd) {
     const first = fwd.split(",")[0]?.trim();
     if (first) return first.slice(0, 64);
   }
-  const realIp = request.headers.get("x-real-ip")?.trim();
-  if (realIp) return realIp.slice(0, 64);
   return "local";
 }
 
-// Limita intentos fallidos en memoria por IP+correo e IP (protección anti fuerza bruta en instancia)
+// Limita intentos fallidos en memoria por IP+correo, correo e IP (protección anti fuerza bruta en instancia)
 export function checkLoginRateLimit(
   ip: string,
   email: string,
@@ -64,6 +70,13 @@ export function checkLoginRateLimit(
     return {
       allowed: false,
       retryAfterSeconds: Math.max(1, Math.ceil((pair.resetAt - nowMs) / 1000)),
+    };
+  }
+  const emailBucket = getActiveBucket(`email:${email}`, nowMs);
+  if (emailBucket && emailBucket.count >= MAX_ATTEMPTS_PER_EMAIL) {
+    return {
+      allowed: false,
+      retryAfterSeconds: Math.max(1, Math.ceil((emailBucket.resetAt - nowMs) / 1000)),
     };
   }
   const ipBucket = getActiveBucket(`ip:${ip}`, nowMs);
@@ -78,9 +91,11 @@ export function checkLoginRateLimit(
 
 export function recordLoginFailure(ip: string, email: string, nowMs = Date.now()) {
   incrementBucket(`pair:${ip}:${email}`, nowMs);
+  incrementBucket(`email:${email}`, nowMs);
   incrementBucket(`ip:${ip}`, nowMs);
 }
 
 export function clearLoginFailures(ip: string, email: string) {
   buckets.delete(`pair:${ip}:${email}`);
+  buckets.delete(`email:${email}`);
 }

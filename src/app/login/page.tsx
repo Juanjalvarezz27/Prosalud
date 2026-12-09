@@ -26,6 +26,7 @@ export default function LoginPage() {
             height={184}
             className="h-auto w-56 max-w-full object-contain sm:w-64"
             priority
+            unoptimized
           />
           <h1 className="sr-only">Iniciar sesión en ProSalud</h1>
           <p className="mt-4 text-xs font-medium text-[var(--ps-text-secondary)] sm:text-sm">

@@ -13,10 +13,11 @@ interface CotizacionesPageProps {
 }
 
 async function AuthorizedQuotesContent({ searchParams }: CotizacionesPageProps) {
-  const [{ user, allowed, deniedMessage }, bcvIndicator] = await Promise.all([
-    checkPagePermission("/cotizaciones", "quotes:read"),
-    getBcvIndicatorData(),
-  ]);
+  const { user, allowed, deniedMessage } = await checkPagePermission(
+    "/cotizaciones",
+    "quotes:read"
+  );
+  const bcvIndicator = await getBcvIndicatorData();
 
   const userRole = user.role === "ADMIN" ? "admin" : "trabajador";
 

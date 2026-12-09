@@ -93,6 +93,9 @@ export interface QuoteListResponse extends PaginatedResult<QuoteListItem> {
   creators: QuoteCreatorOption[];
 }
 
+const QUOTE_PURGE_COOLDOWN_MS = 10 * 60 * 1000;
+let lastPurgeAtMs = 0;
+
 // Limpieza perezosa D1 / R3 / S17: elimina cotizaciones no convertidas al vencer
 export async function purgeExpiredQuotes(
   now: Date = new Date(),
@@ -113,7 +116,16 @@ export async function purgeExpiredQuotes(
     },
   });
 
+  lastPurgeAtMs = Date.now();
   return deleted.count;
+}
+
+// Evita lanzar DELETE en cada petición GET manteniendo la limpieza periódica
+async function purgeExpiredQuotesThrottled(now: Date = new Date()): Promise<void> {
+  if (Date.now() - lastPurgeAtMs < QUOTE_PURGE_COOLDOWN_MS) {
+    return;
+  }
+  await purgeExpiredQuotes(now);
 }
 
 export function parseQuoteListFilters(searchParams?: RawSearchParams) {
@@ -232,8 +244,8 @@ export async function listQuotes(
   searchParams?: RawSearchParams,
   now: Date = new Date()
 ): Promise<QuoteListResponse> {
-  // Ejecuta primero limpieza perezosa de cotizaciones vencidas no convertidas (D1 / S17)
-  await purgeExpiredQuotes(now);
+  // Ejecuta limpieza periódica sin lanzar DELETE en cada petición GET
+  await purgeExpiredQuotesThrottled(now);
 
   const { pagination, where, filters } = parseQuoteListFilters(searchParams);
   const { skip, take } = getPrismaPagination(pagination);
@@ -249,7 +261,7 @@ export async function listQuotes(
     orderBy = { createdAt: pagination.order };
   }
 
-  const [total, rows, creators, activeRate] = await Promise.all([
+  const [total, rows, activeRate] = await Promise.all([
     prisma.quote.count({ where }),
     prisma.quote.findMany({
       where,
@@ -262,13 +274,9 @@ export async function listQuotes(
         },
       },
     }),
-    prisma.user.findMany({
-      where: { isActive: true },
-      select: { id: true, name: true },
-      orderBy: { name: "asc" },
-    }),
     getActiveBcvRate(now),
   ]);
+  const creators: QuoteCreatorOption[] = [];
 
   const items: QuoteListItem[] = rows.map((row) => {
     const bcvMetrics = resolveQuoteBcvMetrics(row, activeRate);

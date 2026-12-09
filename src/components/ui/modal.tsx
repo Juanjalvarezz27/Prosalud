@@ -40,10 +40,12 @@ function useDialogPresence(open: boolean, onExitComplete?: () => void) {
     onExitCompleteRef.current = onExitComplete;
   }, [onExitComplete]);
 
-  if (open && !isPresent) setIsPresent(true);
-
   React.useEffect(() => {
-    if (open || !isPresent) return;
+    if (open) {
+      setIsPresent(true);
+      return;
+    }
+    if (!isPresent) return;
 
     const delay = window.matchMedia("(prefers-reduced-motion: reduce)").matches
       ? 0
@@ -56,7 +58,7 @@ function useDialogPresence(open: boolean, onExitComplete?: () => void) {
     return () => window.clearTimeout(timeout);
   }, [open, isPresent]);
 
-  return isPresent;
+  return open || isPresent;
 }
 
 // Modal flotante centrado (Capa 3) con cierre por Escape y clic externo

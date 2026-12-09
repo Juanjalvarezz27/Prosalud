@@ -207,7 +207,7 @@ export async function applyProductsImportFromBuffer(params: {
 
       return report;
     },
-    { timeout: 30_000 }
+    { timeout: 9_000 }
   );
 
   return { ok: true, report: result };

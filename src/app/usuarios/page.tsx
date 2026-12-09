@@ -11,10 +11,11 @@ interface UsersPageProps {
 }
 
 async function AuthorizedUsersContent({ searchParams }: UsersPageProps) {
-  const [{ user, allowed, deniedMessage }, bcvIndicator] = await Promise.all([
-    checkPagePermission("/usuarios", "users:manage"),
-    getBcvIndicatorData(),
-  ]);
+  const { user, allowed, deniedMessage } = await checkPagePermission(
+    "/usuarios",
+    "users:manage"
+  );
+  const bcvIndicator = await getBcvIndicatorData();
 
   if (!allowed) {
     return (

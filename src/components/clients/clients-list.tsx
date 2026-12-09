@@ -20,6 +20,7 @@ import {
 } from "@/src/components/ui";
 import { useUrlSearchFilters } from "@/src/hooks/use-url-filters";
 import { formatPhoneDisplay } from "@/src/lib/clients/normalize";
+import type { BcvIndicatorData } from "@/src/lib/bcv/labels";
 import type { ClientListItem, ClientListResponse } from "@/src/lib/clients/queries";
 import { formatNumberVe } from "@/src/lib/format";
 import { ClientFormModal } from "./client-form-modal";
@@ -29,7 +30,9 @@ export interface ClientsListProps {
   initialData: ClientListResponse;
   canCreate: boolean;
   canManage: boolean;
+  canCreatePayment?: boolean;
   bcvRate?: number | string | null;
+  bcvIndicator?: BcvIndicatorData;
 }
 
 function getClientInitials(name: string) {
@@ -83,7 +86,9 @@ export function ClientsList({
   initialData,
   canCreate,
   canManage,
+  canCreatePayment,
   bcvRate,
+  bcvIndicator,
 }: ClientsListProps) {
   const { query, setQuery, isPending, refresh } =
     useUrlSearchFilters(initialData.filters.q);
@@ -234,7 +239,9 @@ export function ClientsList({
       <ClientDetailModal
         clientId={detailClientId}
         canManage={canManage}
+        canCreatePayment={canCreatePayment}
         bcvRate={bcvRate}
+        bcvIndicator={bcvIndicator}
         onClose={() => setDetailClientId(null)}
         onEdit={(client) => {
           setDetailClientId(null);

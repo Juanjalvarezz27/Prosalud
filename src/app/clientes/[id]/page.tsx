@@ -18,17 +18,15 @@ interface ClienteDetailPageProps {
 
 async function AuthorizedClientDetailContent({ params }: ClienteDetailPageProps) {
   const { id } = await params;
-  const [{ user, allowed, deniedMessage }, bcvIndicator, client, accountSummary] =
-    await Promise.all([
-      checkPagePermission(`/clientes/${id}`, "clients:read"),
-      getBcvIndicatorData(),
-      getClientById(id),
-      getClientAccountSummary(id),
-    ]);
+  const { user, allowed, deniedMessage } = await checkPagePermission(
+    `/clientes/${id}`,
+    "clients:read"
+  );
 
   const userRole = user.role === "ADMIN" ? "admin" : "trabajador";
 
   if (!allowed) {
+    const bcvIndicator = await getBcvIndicatorData();
     return (
       <AppShell
         title="Ficha de cliente"
@@ -41,6 +39,12 @@ async function AuthorizedClientDetailContent({ params }: ClienteDetailPageProps)
       </AppShell>
     );
   }
+
+  const [bcvIndicator, client, accountSummary] = await Promise.all([
+    getBcvIndicatorData(),
+    getClientById(id),
+    getClientAccountSummary(id),
+  ]);
 
   if (!client) {
     notFound();
@@ -58,7 +62,9 @@ async function AuthorizedClientDetailContent({ params }: ClienteDetailPageProps)
         client={client}
         accountSummary={accountSummary}
         bcvRate={bcvIndicator.hasRate ? bcvIndicator.value : null}
+        bcvIndicator={bcvIndicator}
         canManage={hasPermission(user.role, "clients:manage")}
+        canCreatePayment={hasPermission(user.role, "payments:create")}
       />
     </AppShell>
   );

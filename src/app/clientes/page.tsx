@@ -13,10 +13,11 @@ interface ClientesPageProps {
 }
 
 async function AuthorizedClientsContent({ searchParams }: ClientesPageProps) {
-  const [{ user, allowed, deniedMessage }, bcvIndicator] = await Promise.all([
-    checkPagePermission("/clientes", "clients:read"),
-    getBcvIndicatorData(),
-  ]);
+  const { user, allowed, deniedMessage } = await checkPagePermission(
+    "/clientes",
+    "clients:read"
+  );
+  const bcvIndicator = await getBcvIndicatorData();
 
   const userRole = user.role === "ADMIN" ? "admin" : "trabajador";
 
@@ -42,6 +43,7 @@ async function AuthorizedClientsContent({ searchParams }: ClientesPageProps) {
       initialData={initialData}
       canCreate={hasPermission(user.role, "clients:create")}
       canManage={hasPermission(user.role, "clients:manage")}
+      canCreatePayment={hasPermission(user.role, "payments:create")}
       bcvIndicator={bcvIndicator}
       userName={user.name}
       userRole={userRole}

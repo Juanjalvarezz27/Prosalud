@@ -9,10 +9,11 @@ import { checkPagePermission } from "@/src/lib/auth/current-user";
 import { getBcvIndicatorData } from "@/src/lib/bcv/queries";
 
 async function AuthorizedClientImportContent() {
-  const [{ user, allowed, deniedMessage }, bcvIndicator] = await Promise.all([
-    checkPagePermission("/clientes/importar", "clients:manage"),
-    getBcvIndicatorData(),
-  ]);
+  const { user, allowed, deniedMessage } = await checkPagePermission(
+    "/clientes/importar",
+    "clients:manage"
+  );
+  const bcvIndicator = await getBcvIndicatorData();
 
   const userRole = user.role === "ADMIN" ? "admin" : "trabajador";
 

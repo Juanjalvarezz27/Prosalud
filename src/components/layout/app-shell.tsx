@@ -115,13 +115,17 @@ export function AppShell({
     indicatorRef.current = indicator;
   }, [indicator]);
 
-  const indicatorNeedsSync = !indicator || !indicator.hasRate || indicator.isOutdated;
+  const indicatorNeedsSync = !indicator;
 
-  // Refresco automático de tasa BCV al montar (si falta o está desactualizada), al volver a la app o cada 15 min
+  // Refresco automático de tasa BCV al volver a la app o cada 15 min (el SSR ya sincronizó al cargar)
   React.useEffect(() => {
     const controller = new AbortController();
     const MIN_CLIENT_CHECK_INTERVAL_MS = 2 * 60 * 1000;
     const PERIODIC_CHECK_MS = 15 * 60 * 1000;
+
+    if (lastAutoSyncCheckRef.current === 0 && bcvIndicator) {
+      lastAutoSyncCheckRef.current = Date.now();
+    }
 
     async function syncBcvAutomatically(forceImmediate = false) {
       if (controller.signal.aborted) return;
@@ -189,7 +193,7 @@ export function AppShell({
       window.removeEventListener("focus", handleVisibilityOrFocus);
       document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
     };
-  }, [indicatorNeedsSync, router, setClientIndicator]);
+  }, [bcvIndicator, indicatorNeedsSync, router, setClientIndicator]);
 
   // El scroll vive dentro de <main>, así que cada cambio de ruta debe volver arriba
   React.useEffect(() => {
@@ -237,7 +241,7 @@ export function AppShell({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           value: trimmed,
-          confirmVariation,
+          confirmLargeVariation: confirmVariation,
         }),
       });
       const data = (await res.json().catch(() => null)) as {
@@ -319,6 +323,7 @@ export function AppShell({
                 width={634}
                 height={184}
                 priority
+                unoptimized
                 className="h-10 w-auto object-contain"
               />
             </Link>
@@ -427,6 +432,7 @@ export function AppShell({
                 width={634}
                 height={184}
                 priority
+                unoptimized
                 className="h-full w-auto object-contain"
               />
             </Link>
@@ -575,6 +581,7 @@ export function AppShell({
                       alt="ProSalud Servicios Integrales"
                       width={634}
                       height={184}
+                      unoptimized
                       className="h-full w-auto object-contain"
                     />
                   </div>

@@ -107,6 +107,9 @@ export function QuoteBuilder({
 
   const draftStorageKey = mode === "create" ? "prosalud:draft:quote" : null;
   const restoredRef = React.useRef(false);
+  const submitIdempotencyKeyRef = React.useRef<string | null>(null);
+
+  const { setLines, setGlobalDiscountType, setGlobalDiscountValue } = draft;
 
   React.useEffect(() => {
     if (!draftStorageKey || restoredRef.current) return;
@@ -117,7 +120,7 @@ export function QuoteBuilder({
       lines?: QuoteDraftLine[];
       selectedClient?: ClientListItem | null;
       quickClientName?: string;
-      globalDiscountType?: Parameters<typeof draft.setGlobalDiscountType>[0];
+      globalDiscountType?: Parameters<typeof setGlobalDiscountType>[0];
       globalDiscountValue?: string;
     }>(draftStorageKey);
 
@@ -131,17 +134,25 @@ export function QuoteBuilder({
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
-      if (saved.lines?.length) draft.setLines(saved.lines);
+      if (saved.lines?.length) setLines(saved.lines);
       if (saved.selectedClient) setSelectedClient(saved.selectedClient);
       if (saved.quickClientName) setQuickClientName(saved.quickClientName);
-      if (saved.globalDiscountType) draft.setGlobalDiscountType(saved.globalDiscountType);
-      if (saved.globalDiscountValue) draft.setGlobalDiscountValue(saved.globalDiscountValue);
+      if (saved.globalDiscountType) setGlobalDiscountType(saved.globalDiscountType);
+      if (saved.globalDiscountValue) setGlobalDiscountValue(saved.globalDiscountValue);
       notify.info("Se recuperó el borrador de cotización guardado localmente.");
     });
     return () => {
       cancelled = true;
     };
-  }, [draft, draftStorageKey, initialClient, initialLines.length, initialQuickClientName]);
+  }, [
+    draftStorageKey,
+    initialClient,
+    initialLines.length,
+    initialQuickClientName,
+    setGlobalDiscountType,
+    setGlobalDiscountValue,
+    setLines,
+  ]);
 
   React.useEffect(() => {
     if (!draftStorageKey) return;
@@ -222,10 +233,18 @@ export function QuoteBuilder({
       const isEditing = mode === "edit" && Boolean(quoteId);
       const url = isEditing ? `/api/quotes/${quoteId}` : "/api/quotes";
       const method = isEditing ? "PATCH" : "POST";
+      if (!isEditing && !submitIdempotencyKeyRef.current) {
+        submitIdempotencyKeyRef.current = crypto.randomUUID();
+      }
 
       const res = await fetch(url, {
         method,
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(!isEditing && submitIdempotencyKeyRef.current
+            ? { "Idempotency-Key": submitIdempotencyKeyRef.current }
+            : {}),
+        },
         body: JSON.stringify(payload),
       });
 
@@ -235,9 +254,13 @@ export function QuoteBuilder({
       } | null;
 
       if (!res.ok || !data?.quote) {
+        if (res.status >= 400 && res.status < 500) {
+          submitIdempotencyKeyRef.current = null;
+        }
         notify.error(data?.error ?? "No se pudo guardar la cotización.");
         return;
       }
+      submitIdempotencyKeyRef.current = null;
 
       if (draftStorageKey) {
         clearLocalDraft(draftStorageKey);

@@ -19,11 +19,14 @@ function createPrismaClient() {
       ? rawUrl.replace("sslmode=require", "sslmode=verify-full")
       : rawUrl;
 
+  const maxPoolConnections = Number(
+    process.env.PG_POOL_MAX ?? (process.env.NODE_ENV === "production" ? 3 : 5)
+  );
   const adapter = new PrismaPg({
     connectionString,
-    max: 10,
-    idleTimeoutMillis: 20_000,
-    connectionTimeoutMillis: 20_000,
+    max: Number.isFinite(maxPoolConnections) && maxPoolConnections > 0 ? maxPoolConnections : 3,
+    idleTimeoutMillis: 15_000,
+    connectionTimeoutMillis: 10_000,
     keepAlive: true,
     keepAliveInitialDelayMillis: 10_000,
   });
@@ -43,6 +46,4 @@ if (isStaleClient) {
 
 export const prisma = !isStaleClient && cachedPrisma ? cachedPrisma : createPrismaClient();
 
-if (process.env.NODE_ENV !== "production") {
-  globalForPrisma.prisma = prisma;
-}
+globalForPrisma.prisma = prisma;

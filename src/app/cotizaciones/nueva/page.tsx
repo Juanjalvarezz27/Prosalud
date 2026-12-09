@@ -18,12 +18,14 @@ interface NuevaCotizacionPageProps {
 async function AuthorizedNewQuoteContent({
   searchParams,
 }: NuevaCotizacionPageProps) {
-  const [{ user, allowed, deniedMessage }, bcvIndicator, resolvedSearch] =
-    await Promise.all([
-      checkPagePermission("/cotizaciones/nueva", "quotes:create_edit"),
-      getBcvIndicatorData(),
-      searchParams,
-    ]);
+  const { user, allowed, deniedMessage } = await checkPagePermission(
+    "/cotizaciones/nueva",
+    "quotes:create_edit"
+  );
+  const [bcvIndicator, resolvedSearch] = await Promise.all([
+    getBcvIndicatorData(),
+    searchParams,
+  ]);
 
   const userRole = user.role === "ADMIN" ? "admin" : "trabajador";
 

@@ -42,6 +42,8 @@ model User {
   payments            Payment[]      @relation("PaymentCreatedBy")
 
   @@index([role, isActive])
+  @@index([isActive])
+  @@index([createdAt])
   @@index([name])
 }
 
@@ -86,6 +88,7 @@ model Product {
   deliveryNoteItems     DeliveryNoteItem[]
 
   @@unique([categoryId, normalizedDescription])
+  @@index([normalizedDescription])
   @@index([isActive, priceStatus])
   @@index([categoryId, isActive])
   @@index([description])
@@ -259,6 +262,7 @@ model DeliveryNoteItem {
 
   @@index([deliveryNoteId, lineOrder])
   @@index([productId])
+  @@index([pendingRefBalance])
 }
 
 enum PaymentMethodType {
@@ -291,6 +295,7 @@ model Payment {
   allocations         PaymentAllocation[]
 
   @@index([deliveryNoteId, paidAt])
+  @@index([paidAt])
   @@index([createdById])
 }
 

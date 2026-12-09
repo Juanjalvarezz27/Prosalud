@@ -87,13 +87,13 @@ function ProductFormBody({
         }),
       });
 
-      const data = (await res.json()) as {
+      const data = (await res.json().catch(() => null)) as {
         product?: ProductListItem;
         error?: string;
-      };
+      } | null;
 
-      if (!res.ok || !data.product) {
-        setFormError(data.error ?? "No se pudo guardar el producto.");
+      if (!res.ok || !data?.product) {
+        setFormError(data?.error ?? "No se pudo guardar el producto.");
         return;
       }
 

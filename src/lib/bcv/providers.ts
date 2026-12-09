@@ -18,7 +18,7 @@ export interface BcvFallbackFetchResult {
 
 const PRIMARY_BCV_URL = "https://ve.dolarapi.com/v1/dolares/oficial";
 const FALLBACK_BCV_URL = "https://open.er-api.com/v6/latest/USD";
-const FETCH_TIMEOUT_MS = 8_000;
+const FETCH_TIMEOUT_MS = 3_500;
 
 function validatePositiveRateString(rawRate: unknown, sourceLabel: string): string {
   if (typeof rawRate !== "number" && typeof rawRate !== "string") {

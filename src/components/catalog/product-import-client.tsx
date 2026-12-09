@@ -166,13 +166,16 @@ export function ProductImportClient({
         method: "POST",
         body: formData,
       });
-      const data = (await res.json()) as PreviewResponse | { error?: string };
+      const data = (await res.json().catch(() => null)) as
+        | PreviewResponse
+        | { error?: string }
+        | null;
 
       if (requestId !== previewRequestId.current) return;
 
-      if (!res.ok || !("ok" in data)) {
+      if (!res.ok || !data || !("ok" in data)) {
         const msg =
-          "error" in data && data.error
+          data && "error" in data && data.error
             ? data.error
             : "No se pudo analizar el archivo Excel.";
         setErrorMessage(msg);
@@ -224,11 +227,14 @@ export function ProductImportClient({
         method: "POST",
         body: formData,
       });
-      const data = (await res.json()) as ApplyResponse | { error?: string };
+      const data = (await res.json().catch(() => null)) as
+        | ApplyResponse
+        | { error?: string }
+        | null;
 
-      if (!res.ok || !("ok" in data)) {
+      if (!res.ok || !data || !("ok" in data)) {
         const msg =
-          "error" in data && data.error
+          data && "error" in data && data.error
             ? data.error
             : "No se pudo aplicar la importación.";
         setErrorMessage(msg);

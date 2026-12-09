@@ -18,10 +18,11 @@ interface EditarCotizacionPageProps {
 
 async function AuthorizedEditQuote({ params }: EditarCotizacionPageProps) {
   const { id } = await params;
-  const [{ user, allowed, deniedMessage }, bcvIndicator] = await Promise.all([
-    checkPagePermission(`/cotizaciones/${id}/editar`, "quotes:create_edit"),
-    getBcvIndicatorData(),
-  ]);
+  const { user, allowed, deniedMessage } = await checkPagePermission(
+    `/cotizaciones/${id}/editar`,
+    "quotes:create_edit"
+  );
+  const bcvIndicator = await getBcvIndicatorData();
 
   const userRole = user.role === "ADMIN" ? "admin" : "trabajador";
 

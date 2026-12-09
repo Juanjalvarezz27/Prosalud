@@ -19,10 +19,11 @@ async function AuthorizedCategoriesContent({
 }: {
   initialSearch: string;
 }) {
-  const [{ user, allowed, deniedMessage }, bcvIndicator] = await Promise.all([
-    checkPagePermission("/productos/categorias", "products:manage"),
-    getBcvIndicatorData(),
-  ]);
+  const { user, allowed, deniedMessage } = await checkPagePermission(
+    "/productos/categorias",
+    "products:manage"
+  );
+  const bcvIndicator = await getBcvIndicatorData();
 
   const userRole = user.role === "ADMIN" ? "admin" : "trabajador";
 

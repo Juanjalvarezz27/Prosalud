@@ -6,6 +6,7 @@ import { Building2, RotateCcw, Upload } from "lucide-react";
 import { Button, Input, Modal, Skeleton, SkeletonField, Textarea } from "@/src/components/ui";
 import {
   COMPANY_LOGO_MAX_BYTES,
+  COMPANY_LOGO_MAX_DATA_URL_LEN,
   DEFAULT_COMPANY_SETTINGS,
   type CompanySettingsData,
 } from "@/src/lib/company/validation";
@@ -118,12 +119,20 @@ function CompanySettingsForm({
         }
         ctx.drawImage(img, 0, 0);
         const pngDataUrl = canvas.toDataURL("image/png");
+        if (pngDataUrl.length > COMPANY_LOGO_MAX_DATA_URL_LEN) {
+          const message =
+            "El logo convertido a PNG supera el límite permitido (512 KB). Usa una imagen más pequeña o en formato JPG.";
+          setFieldErrors((prev) => ({ ...prev, logoDataUrl: message }));
+          notify.warning(message);
+          return;
+        }
         setLogoDataUrl(pngDataUrl);
         clearFieldError("logoDataUrl");
       };
       img.onerror = () => {
-        setLogoDataUrl(rawDataUrl);
-        clearFieldError("logoDataUrl");
+        const message = "No se pudo convertir el archivo WEBP. Sube un PNG o JPG.";
+        setFieldErrors((prev) => ({ ...prev, logoDataUrl: message }));
+        notify.error(message);
       };
       img.src = rawDataUrl;
     };
@@ -186,7 +195,7 @@ function CompanySettingsForm({
                 alt="Logo de la empresa"
                 width={200}
                 height={56}
-                unoptimized={Boolean(logoDataUrl)}
+                unoptimized
                 className="h-10 w-auto max-w-full object-contain"
               />
             </div>

@@ -8,7 +8,7 @@ export interface DownloadPdfOptions {
 }
 
 const pdfBlobCache = new Map<string, Promise<Blob>>();
-const MAX_PDF_CACHE_ENTRIES = 20;
+const MAX_PDF_CACHE_ENTRIES = 5;
 
 // Obtiene el Blob del PDF reutilizando caché por clave de estado para respuesta instantánea (8.4)
 export function fetchPdfBlobCached(url: string, cacheKey?: string): Promise<Blob> {

@@ -55,6 +55,9 @@ export function DeliveryNoteBuilder({
 
   const draftStorageKey = "prosalud:draft:delivery-note";
   const restoredRef = React.useRef(false);
+  const submitIdempotencyKeyRef = React.useRef<string | null>(null);
+
+  const { setLines, setGlobalDiscountType, setGlobalDiscountValue } = draft;
 
   React.useEffect(() => {
     if (restoredRef.current) return;
@@ -62,10 +65,10 @@ export function DeliveryNoteBuilder({
     if (initialClient) return;
 
     const saved = loadLocalDraft<{
-      lines?: Parameters<typeof draft.setLines>[0];
+      lines?: Parameters<typeof setLines>[0];
       selectedClient?: ClientListItem | null;
       notes?: string;
-      globalDiscountType?: Parameters<typeof draft.setGlobalDiscountType>[0];
+      globalDiscountType?: Parameters<typeof setGlobalDiscountType>[0];
       globalDiscountValue?: string;
     }>(draftStorageKey);
 
@@ -79,17 +82,17 @@ export function DeliveryNoteBuilder({
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
-      if (saved.lines?.length) draft.setLines(saved.lines);
+      if (saved.lines?.length) setLines(saved.lines);
       if (saved.selectedClient) setSelectedClient(saved.selectedClient);
       if (saved.notes) setNotes(saved.notes);
-      if (saved.globalDiscountType) draft.setGlobalDiscountType(saved.globalDiscountType);
-      if (saved.globalDiscountValue) draft.setGlobalDiscountValue(saved.globalDiscountValue);
+      if (saved.globalDiscountType) setGlobalDiscountType(saved.globalDiscountType);
+      if (saved.globalDiscountValue) setGlobalDiscountValue(saved.globalDiscountValue);
       notify.info("Se recuperó el borrador de nota guardado localmente.");
     });
     return () => {
       cancelled = true;
     };
-  }, [draft, initialClient]);
+  }, [initialClient, setGlobalDiscountType, setGlobalDiscountValue, setLines]);
 
   React.useEffect(() => {
     const hasContent =
@@ -179,9 +182,15 @@ export function DeliveryNoteBuilder({
 
     setSubmitting(true);
     try {
+      if (!submitIdempotencyKeyRef.current) {
+        submitIdempotencyKeyRef.current = crypto.randomUUID();
+      }
       const res = await fetch("/api/delivery-notes", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": submitIdempotencyKeyRef.current,
+        },
         body: JSON.stringify({
           clientId: selectedClient.id,
           lines: draft.lines.map((line) => ({
@@ -206,9 +215,13 @@ export function DeliveryNoteBuilder({
       } | null;
 
       if (!res.ok || !data?.deliveryNote) {
+        if (res.status >= 400 && res.status < 500) {
+          submitIdempotencyKeyRef.current = null;
+        }
         notify.error(data?.error ?? "No se pudo emitir la nota de entrega.");
         return;
       }
+      submitIdempotencyKeyRef.current = null;
 
       clearLocalDraft(draftStorageKey);
       notify.success(`Nota de entrega N° ${data.deliveryNote.noteNumber} emitida`);

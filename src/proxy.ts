@@ -9,6 +9,8 @@ function isPublicAsset(pathname: string): boolean {
   return (
     pathname.startsWith("/_next") ||
     pathname === "/favicon.ico" ||
+    pathname === "/manifest.webmanifest" ||
+    pathname === "/sw.js" ||
     /\.(?:png|jpg|jpeg|svg|webp|ico|css|js|woff2?)$/i.test(pathname)
   );
 }
@@ -57,6 +59,6 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon\\.ico|icon\\.png|.*\\.(?:png|jpg|jpeg|svg|webp|ico|css|js|woff2?)$).*)",
+    "/((?!_next/static|_next/image|favicon\\.ico|icon\\.png|manifest\\.webmanifest|sw\\.js|.*\\.(?:png|jpg|jpeg|svg|webp|ico|css|js|woff2?)$).*)",
   ],
 };

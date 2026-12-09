@@ -135,36 +135,45 @@ export interface ClientAccountSummary {
   }>;
 }
 
-// Calcula exactamente por línea el saldo total y vencido en efectivo $ de las notas abiertas (5.6 / R16)
+// Calcula exactamente por línea el saldo total y vencido en efectivo $ de las notas abiertas en SQL (5.6 / R16)
 async function getOpenReceivablesDivisasTotals(todayIso: string): Promise<{
   totalReceivableDivisas: number;
   totalOverdueDivisas: number;
 }> {
-  const openItems = await prisma.deliveryNoteItem.findMany({
-    where: {
-      pendingRefBalance: { gt: 0 },
-      deliveryNote: {
-        status: { not: "VOIDED" },
-        pendingRefBalance: { gt: 0 },
-      },
-    },
-    select: {
-      totalRef: true,
-      totalDivisas: true,
-      pendingRefBalance: true,
-      deliveryNote: { select: { dueDate: true } },
-    },
-  });
+  const rows = await prisma.$queryRaw<
+    Array<{
+      totalCents: string;
+      overdueCents: string;
+    }>
+  >(Prisma.sql`
+    WITH item_divisas AS (
+      SELECT
+        dn."dueDate",
+        CASE
+          WHEN i."pendingRefBalance" <= 0 OR i."totalRef" <= 0 THEN 0::numeric
+          ELSE FLOOR(
+            (
+              ((i."pendingRefBalance" * 100)::numeric(30, 0) * (i."totalDivisas" * 100)::numeric(30, 0) * 2)
+              + (i."totalRef" * 100)::numeric(30, 0)
+            ) / ((i."totalRef" * 100)::numeric(30, 0) * 2)
+          )
+        END AS "pendingDivisasCents"
+      FROM "DeliveryNoteItem" i
+      INNER JOIN "DeliveryNote" dn ON dn."id" = i."deliveryNoteId"
+      WHERE i."pendingRefBalance" > 0
+        AND dn."status" <> 'VOIDED'::"DeliveryNoteStatus"
+        AND dn."pendingRefBalance" > 0
+    )
+    SELECT
+      COALESCE(SUM("pendingDivisasCents"), 0)::bigint::text AS "totalCents",
+      COALESCE(SUM("pendingDivisasCents") FILTER (WHERE "dueDate" < ${todayIso}), 0)::bigint::text AS "overdueCents"
+    FROM item_divisas
+  `);
 
-  const activeItems = openItems.filter((item) => item.deliveryNote !== null);
-  const totalCents = sumPendingDivisasCents(activeItems);
-  const overdueCents = sumPendingDivisasCents(
-    activeItems.filter((item) => item.deliveryNote!.dueDate < todayIso)
-  );
-
+  const row = rows[0];
   return {
-    totalReceivableDivisas: Number(totalCents) / 100,
-    totalOverdueDivisas: Number(overdueCents) / 100,
+    totalReceivableDivisas: Number(BigInt(row?.totalCents ?? "0")) / 100,
+    totalOverdueDivisas: Number(BigInt(row?.overdueCents ?? "0")) / 100,
   };
 }
 
@@ -249,12 +258,6 @@ export async function listReceivables(
             totalRef: true,
             totalDivisas: true,
             pendingRefBalance: true,
-          },
-        },
-        payments: {
-          select: {
-            totalCashUsd: true,
-            totalBs: true,
           },
         },
       },
@@ -506,12 +509,6 @@ export async function listClientReceivables(
             totalRef: true,
             totalDivisas: true,
             pendingRefBalance: true,
-          },
-        },
-        payments: {
-          select: {
-            totalCashUsd: true,
-            totalBs: true,
           },
         },
       },

@@ -15,6 +15,7 @@ interface ClientsPageClientProps {
   initialData: ClientListResponse;
   canCreate: boolean;
   canManage: boolean;
+  canCreatePayment?: boolean;
   bcvIndicator?: BcvIndicatorData;
   userName: string;
   userRole: "admin" | "trabajador";
@@ -24,6 +25,7 @@ export function ClientsPageClient({
   initialData,
   canCreate,
   canManage,
+  canCreatePayment,
   bcvIndicator,
   userName,
   userRole,
@@ -79,7 +81,9 @@ export function ClientsPageClient({
         initialData={initialData}
         canCreate={canCreate}
         canManage={canManage}
+        canCreatePayment={canCreatePayment}
         bcvRate={bcvIndicator?.hasRate ? bcvIndicator.value : null}
+        bcvIndicator={bcvIndicator}
       />
 
       {canCreate ? (

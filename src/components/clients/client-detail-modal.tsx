@@ -3,6 +3,7 @@
 import * as React from "react";
 import { ArrowLeft, UserRound } from "lucide-react";
 import { Button, Modal, Skeleton } from "@/src/components/ui";
+import type { BcvIndicatorData } from "@/src/lib/bcv/labels";
 import type { ClientDetailItem } from "@/src/lib/clients/queries";
 import type { ClientAccountSummary } from "@/src/lib/payments/queries";
 import { DeliveryNoteDetailModal } from "@/src/components/delivery-notes/delivery-note-detail-modal";
@@ -11,7 +12,9 @@ import { ClientDetailView } from "./client-detail-view";
 interface ClientDetailModalProps {
   clientId: string | null;
   canManage: boolean;
+  canCreatePayment?: boolean;
   bcvRate?: number | string | null;
+  bcvIndicator?: BcvIndicatorData;
   backLabel?: string;
   onBack?: () => void;
   onClose: () => void;
@@ -30,7 +33,9 @@ type ClientFetchState =
 export function ClientDetailModal({
   clientId,
   canManage,
+  canCreatePayment,
   bcvRate,
+  bcvIndicator,
   backLabel,
   onBack,
   onClose,
@@ -144,7 +149,9 @@ export function ClientDetailModal({
           client={activeReady.client}
           accountSummary={activeReady.accountSummary}
           bcvRate={bcvRate}
+          bcvIndicator={bcvIndicator}
           canManage={canManage}
+          canCreatePayment={canCreatePayment}
           inModal
           onEditFromModal={onEdit}
           onOpenNote={(noteId) => setSelectedNoteId(noteId)}
@@ -163,7 +170,8 @@ export function ClientDetailModal({
           key={selectedNoteId}
           noteId={selectedNoteId}
           canVoid={canManage}
-          canCreatePayment
+          canCreatePayment={Boolean(canCreatePayment)}
+          bcvIndicator={bcvIndicator}
           backLabel="Volver al cliente"
           onBack={() => {
             setSelectedNoteId(null);

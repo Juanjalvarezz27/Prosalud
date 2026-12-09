@@ -18,10 +18,11 @@ interface NotaDetallePageProps {
 
 async function AuthorizedNoteDetail({ params }: NotaDetallePageProps) {
   const { id } = await params;
-  const [{ user, allowed, deniedMessage }, bcvIndicator] = await Promise.all([
-    checkPagePermission(`/notas/${id}`, "notes:read"),
-    getBcvIndicatorData(),
-  ]);
+  const { user, allowed, deniedMessage } = await checkPagePermission(
+    `/notas/${id}`,
+    "notes:read"
+  );
+  const bcvIndicator = await getBcvIndicatorData();
 
   const userRole = user.role === "ADMIN" ? "admin" : "trabajador";
 
