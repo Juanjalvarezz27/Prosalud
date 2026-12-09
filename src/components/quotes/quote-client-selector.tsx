@@ -113,7 +113,7 @@ export function QuoteClientSelector({
       try {
         const params = new URLSearchParams({
           page: String(targetPage),
-          pageSize: "8",
+          pageSize: "10",
           activeOnly: "true",
         });
         if (searchText.trim()) {
@@ -424,27 +424,45 @@ export function QuoteClientSelector({
             ))}
           </div>
 
-          {hasNextPage ? (
-            <div className="flex items-center justify-between pt-1">
+          {page > 1 || hasNextPage ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <span className="text-xs text-[var(--ps-text-secondary)]">
-                Mostrando {results.length} de {total} clientes
+                Página {page} de {Math.max(1, Math.ceil(total / 10))} ({total} clientes)
               </span>
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                disabled={loadingMore}
-                onClick={() =>
-                  void fetchClients(
-                    query,
-                    page + 1,
-                    true,
-                    searchRequestId.current
-                  )
-                }
-              >
-                {loadingMore ? "Cargando…" : "Cargar más clientes"}
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={page <= 1 || loading}
+                  onClick={() =>
+                    void fetchClients(
+                      query,
+                      page - 1,
+                      false,
+                      searchRequestId.current
+                    )
+                  }
+                >
+                  Anterior
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={!hasNextPage || loading}
+                  onClick={() =>
+                    void fetchClients(
+                      query,
+                      page + 1,
+                      false,
+                      searchRequestId.current
+                    )
+                  }
+                >
+                  Siguiente
+                </Button>
+              </div>
             </div>
           ) : null}
         </div>

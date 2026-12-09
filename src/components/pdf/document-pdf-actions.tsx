@@ -209,7 +209,16 @@ export function DocumentPdfActions({
         size="sm"
         variant="secondary"
         className="gap-1.5"
-        onClick={() => setPreviewOpen(true)}
+        onClick={() => {
+          if (
+            typeof window !== "undefined" &&
+            window.matchMedia("(max-width: 639px)").matches
+          ) {
+            openPdfPreview(pdfUrl);
+            return;
+          }
+          setPreviewOpen(true);
+        }}
       >
         <Printer className="h-4 w-4" aria-hidden="true" />
         <span>Ver / Imprimir</span>

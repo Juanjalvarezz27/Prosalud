@@ -47,7 +47,7 @@ export interface QuoteBuilderProps {
 export function QuoteBuilderSkeleton() {
   return (
     <div className="space-y-5" aria-busy="true" aria-label="Cargando constructor de cotización">
-      <div className="ps-layer-1 rounded-[var(--ps-radius-lg)] p-4 sm:p-5 space-y-4">
+      <div className="space-y-4 sm:ps-layer-1 sm:rounded-[var(--ps-radius-lg)] sm:p-5">
         <div className="flex items-center justify-between gap-3">
           <Skeleton className="h-5 w-44" />
           <Skeleton rounded="lg" className="h-9 w-32" />
@@ -59,7 +59,7 @@ export function QuoteBuilderSkeleton() {
         </div>
       </div>
 
-      <div className="ps-layer-1 rounded-[var(--ps-radius-lg)] p-4 sm:p-5 space-y-3">
+      <div className="space-y-3 sm:ps-layer-1 sm:rounded-[var(--ps-radius-lg)] sm:p-5">
         <Skeleton className="h-5 w-48" />
         <Skeleton rounded="lg" className="h-11 w-full" />
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -372,7 +372,7 @@ export function QuoteBuilder({
         className={cn(
           "rounded-[var(--ps-radius-xl)] border border-[var(--ps-border)] bg-[#edf4f6]/95 p-4 shadow-lg backdrop-blur-xl",
           inModal
-            ? "sticky bottom-0 z-20"
+            ? "lg:sticky lg:bottom-0 lg:z-20"
             : "fixed inset-x-3 bottom-3 z-30 lg:static lg:inset-auto"
         )}
       >

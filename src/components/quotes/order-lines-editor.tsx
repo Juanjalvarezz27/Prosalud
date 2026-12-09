@@ -505,7 +505,8 @@ export function OrderLinesEditor({
                         </div>
                       </div>
 
-                      <div className="border-t border-[var(--ps-border)] pt-3 md:border-l md:border-t-0 md:pl-4 md:pt-0">
+                      <div className="flex items-center justify-between gap-3 border-t border-[var(--ps-border)] pt-2.5 md:contents">
+                      <div className="md:border-l md:border-[var(--ps-border)] md:pl-4">
                         <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-wide text-[var(--ps-text-secondary)]">
                           Cantidad
                         </span>
@@ -544,7 +545,7 @@ export function OrderLinesEditor({
                         </div>
                       </div>
 
-                      <div className="border-t border-[var(--ps-border)] pt-3 md:border-l md:border-t-0 md:pl-4 md:pt-0">
+                      <div className="md:border-l md:border-[var(--ps-border)] md:pl-4">
                         <p className="mb-1 text-[10px] font-medium uppercase tracking-wide text-[var(--ps-text-secondary)]">
                           Total
                         </p>
@@ -568,6 +569,7 @@ export function OrderLinesEditor({
                             </div>
                           </div>
                         ) : null}
+                      </div>
                       </div>
                     </div>
                   </div>
@@ -593,11 +595,11 @@ export function OrderLinesEditor({
                   ) : null}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                   <div
                     role="group"
                     aria-label="Tipo de descuento global"
-                    className="inline-flex rounded-lg border border-[var(--ps-border)] bg-white p-1"
+                    className="grid grid-cols-2 rounded-lg border border-[var(--ps-border)] bg-white p-1 sm:inline-flex"
                   >
                     <button
                       type="button"
@@ -625,7 +627,7 @@ export function OrderLinesEditor({
                     </button>
                   </div>
 
-                  <label className="relative block w-36">
+                  <label className="relative block w-full sm:w-36">
                     <span className="sr-only">Valor del descuento global</span>
                     <input
                       type="text"

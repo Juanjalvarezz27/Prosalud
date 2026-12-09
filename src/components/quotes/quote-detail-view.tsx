@@ -156,8 +156,8 @@ export function QuoteDetailView({
         </section>
 
         {/* Líneas con precios congelados (R2 / R3 / 5.7) */}
-        <section className="ps-layer-1 rounded-[var(--ps-radius-lg)] p-4 sm:p-5 space-y-3">
-          <div className="flex items-center justify-between">
+        <section className="space-y-3 sm:ps-layer-1 sm:rounded-[var(--ps-radius-lg)] sm:p-5">
+          <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between">
             <h3 className="text-base font-semibold text-[var(--ps-text)]">
               Productos ({quote.items.length})
             </h3>
@@ -226,27 +226,27 @@ export function QuoteDetailView({
 
         {/* Totales dobles congelados y tasa BCV original (R2 / R3 / R16) */}
         <section className="ps-layer-2 rounded-[var(--ps-radius-xl)] border border-[var(--ps-border)] p-4 sm:p-5 space-y-3">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="text-center">
-              <p className="text-xs text-[var(--ps-text-secondary)]">
-                Total pagando en efectivo $
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+            <div className="text-left sm:text-center">
+              <p className="text-[11px] sm:text-xs text-[var(--ps-text-secondary)]">
+                Total en efectivo $
               </p>
-              <p className="mt-0.5 text-2xl font-bold tabular-nums text-[var(--ps-green-800)]">
+              <p className="mt-0.5 text-xl sm:text-2xl font-bold tabular-nums text-[var(--ps-green-800)]">
                 ${formatNumberVe(quote.totalDivisas)}
               </p>
             </div>
 
-            <div className="text-center">
-              <p className="text-xs text-[var(--ps-text-secondary)]">
-                Total pagando en Bs (${formatNumberVe(quote.totalRef)} ref.)
+            <div className="text-left sm:text-center">
+              <p className="text-[11px] sm:text-xs text-[var(--ps-text-secondary)]">
+                Total en Bs (${formatNumberVe(quote.totalRef)} ref.)
               </p>
-              <p className="mt-0.5 text-2xl font-bold tabular-nums text-[var(--ps-teal-700)]">
+              <p className="mt-0.5 text-xl sm:text-2xl font-bold tabular-nums text-[var(--ps-teal-700)]">
                 {formatNumberVe(quote.totalBs)} Bs.
               </p>
             </div>
 
-            <div className="text-center">
-              <p className="flex flex-wrap items-baseline justify-center gap-x-1.5 text-xs font-medium text-[var(--ps-text-secondary)]">
+            <div className="col-span-2 border-t border-[var(--ps-border)] pt-2.5 text-left sm:col-span-1 sm:border-t-0 sm:pt-0 sm:text-center">
+              <p className="flex flex-wrap items-baseline justify-start sm:justify-center gap-x-1.5 text-xs font-medium text-[var(--ps-text-secondary)]">
                 <span>Tasa BCV</span>
                 <span className="text-[11px] font-normal tabular-nums">
                   · {formatDateVe(getCaracasDayStartUtc(quote.bcvRateDate))}
