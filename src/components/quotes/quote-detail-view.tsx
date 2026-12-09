@@ -134,11 +134,16 @@ export function QuoteDetailView({
                 <Badge variant="info">
                   Convertida en Nota N° {quote.convertedToNoteNumber ?? "—"}
                 </Badge>
-                <span className="text-[11px] font-medium tabular-nums text-[var(--ps-text-secondary)]">
-                  Válida hasta el {formatDateVe(getQuoteValidUntil(quote.createdAt))}
-                </span>
-              </>
-            )}
+              ) : (
+                <>
+                  <Badge variant={quote.validity.badgeVariant as BadgeVariant}>
+                    {quote.validity.label}
+                  </Badge>
+                  <span className="text-[11px] font-medium tabular-nums text-[var(--ps-text-secondary)]">
+                    Válida hasta el {formatDateVe(getQuoteValidUntil(quote.createdAt))}
+                  </span>
+                </>
+              )}
             <span className="flex items-center gap-1.5 text-xs text-[var(--ps-text-secondary)]">
               <User className="h-3.5 w-3.5 text-[var(--ps-teal-700)]" />
               {quote.creatorName}
