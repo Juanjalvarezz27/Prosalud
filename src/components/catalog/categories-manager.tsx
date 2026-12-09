@@ -15,7 +15,6 @@ import {
   Skeleton,
   SkeletonTable,
 } from "@/src/components/ui";
-import { useUrlSearchFilters } from "@/src/hooks/use-url-filters";
 import { ProductDetailModal } from "./product-detail-modal";
 import { ProductFormModal } from "./product-form-modal";
 import {
@@ -83,8 +82,7 @@ export function CategoriesManager({
   const router = useRouter();
   const [categories, setCategories] =
     React.useState<CategoryManageItem[]>(initialCategories);
-  const { query: search, setQuery: setSearch } =
-    useUrlSearchFilters(initialSearch);
+  const [search, setSearch] = React.useState(initialSearch);
   const [modalOpen, setModalOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<CategoryManageItem | null>(null);
   const [nameInput, setNameInput] = React.useState("");

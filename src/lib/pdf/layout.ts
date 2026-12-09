@@ -101,6 +101,30 @@ export function wrapText(
   return lines;
 }
 
+// Trunca texto a un ancho máximo en puntos PDF agregando elipsis si desborda
+export function truncateTextToWidth(
+  text: string,
+  font: PDFFont,
+  size: number,
+  maxWidth: number
+): string {
+  const safe = safePdfText(text, font).trim();
+  if (!safe || maxWidth <= 0) return "";
+  if (font.widthOfTextAtSize(safe, size) <= maxWidth) return safe;
+
+  const ellipsis = "…";
+  const ellipsisW = font.widthOfTextAtSize(ellipsis, size);
+  let out = "";
+  for (const ch of safe) {
+    const next = out + ch;
+    if (font.widthOfTextAtSize(next, size) + ellipsisW > maxWidth) {
+      break;
+    }
+    out = next;
+  }
+  return out ? `${out}${ellipsis}` : ellipsis;
+}
+
 export function drawRightAlignedText(
   page: PDFPage,
   text: string,
@@ -189,22 +213,30 @@ export function drawCompanyDocumentHeader(
   let cursorY = topY - 10;
 
   if (compact) {
-    drawRightAlignedText(page, company.businessName, {
-      rightX: rightEdge,
-      y: cursorY,
-      font: fonts.bold,
-      size: 9.5,
-      color: PDF_COLORS.text,
-    });
-    cursorY -= 12;
-    if (compactRightLabel) {
-      drawRightAlignedText(page, compactRightLabel, {
+    drawRightAlignedText(
+      page,
+      truncateTextToWidth(company.businessName, fonts.bold, 9.5, infoMaxW),
+      {
         rightX: rightEdge,
         y: cursorY,
-        font: fonts.semiBold,
-        size: 8.5,
-        color: PDF_COLORS.tealDark,
-      });
+        font: fonts.bold,
+        size: 9.5,
+        color: PDF_COLORS.text,
+      }
+    );
+    cursorY -= 12;
+    if (compactRightLabel) {
+      drawRightAlignedText(
+        page,
+        truncateTextToWidth(compactRightLabel, fonts.semiBold, 8.5, infoMaxW),
+        {
+          rightX: rightEdge,
+          y: cursorY,
+          font: fonts.semiBold,
+          size: 8.5,
+          color: PDF_COLORS.tealDark,
+        }
+      );
       cursorY -= 11;
     }
   } else {
@@ -288,10 +320,15 @@ export function drawPageFooters(
       color: PDF_COLORS.border,
     });
 
+    const rightFooter = `${documentLabel} · Página ${index + 1} de ${total}`;
+    const safeRightFooter = safePdfText(rightFooter, fonts.medium);
+    const rightFooterW = fonts.medium.widthOfTextAtSize(safeRightFooter, 7.2);
+    const leftMaxW = Math.max(40, PDF_LETTER.contentWidth - rightFooterW - 12);
+
     const leftFooter = [company.businessName, `RIF ${company.rif}`, company.phones]
       .filter(Boolean)
       .join(" · ");
-    page.drawText(safePdfText(leftFooter, fonts.regular), {
+    page.drawText(truncateTextToWidth(leftFooter, fonts.regular, 7.2, leftMaxW), {
       x: PDF_LETTER.marginX,
       y: 22,
       size: 7.2,
@@ -299,7 +336,7 @@ export function drawPageFooters(
       color: PDF_COLORS.textSecondary,
     });
 
-    drawRightAlignedText(page, `${documentLabel} · Página ${index + 1} de ${total}`, {
+    drawRightAlignedText(page, rightFooter, {
       rightX: PDF_LETTER.width - PDF_LETTER.marginX,
       y: 22,
       font: fonts.medium,

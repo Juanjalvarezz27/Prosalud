@@ -52,7 +52,7 @@ export async function GET(request: NextRequest, { params }: PublicDocPdfParams) 
         headers: {
           "Content-Type": "application/pdf",
           "Content-Disposition": `${download ? "attachment" : "inline"}; filename="${safeFilename}.pdf"`,
-          "Cache-Control": "no-store",
+          "Cache-Control": "private, max-age=60",
         },
       });
     }
@@ -77,7 +77,7 @@ export async function GET(request: NextRequest, { params }: PublicDocPdfParams) 
       headers: {
         "Content-Type": "application/pdf",
         "Content-Disposition": `${download ? "attachment" : "inline"}; filename="Nota-${safeNumber}.pdf"`,
-        "Cache-Control": "no-store",
+        "Cache-Control": "private, max-age=60",
       },
     });
   });

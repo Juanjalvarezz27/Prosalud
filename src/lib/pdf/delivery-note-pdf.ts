@@ -19,6 +19,7 @@ import {
   PDF_COLORS,
   PDF_LETTER,
   safePdfText,
+  truncateTextToWidth,
   wrapText,
 } from "./layout.ts";
 
@@ -638,15 +639,18 @@ export async function buildDeliveryNotePdf(
         color: PDF_COLORS.surfaceSubtle,
       });
 
+      const amountLabel = `-$${formatNumberVe(payment.totalRefCanceled)} ref.`;
+      const amountW = fonts.semiBold.widthOfTextAtSize(safePdfText(amountLabel, fonts.semiBold), 8.1);
+      const headerMaxW = Math.max(60, PDF_LETTER.contentWidth - 20 - amountW - 12);
       const headerLine = `${formatDateTimeVe(payment.paidAt)} · Tasa ${formatNumberVe(payment.bcvRate, 2)} Bs/$ · ${payment.creatorName}`;
-      page.drawText(safePdfText(headerLine, fonts.medium), {
+      page.drawText(truncateTextToWidth(headerLine, fonts.medium, 7.8, headerMaxW), {
         x: PDF_LETTER.marginX + 10,
         y: cursorY - 8,
         size: 7.8,
         font: fonts.medium,
         color: PDF_COLORS.text,
       });
-      drawRightAlignedText(page, `-$${formatNumberVe(payment.totalRefCanceled)} ref.`, {
+      drawRightAlignedText(page, amountLabel, {
         rightX: rightEdge - 10,
         y: cursorY - 8,
         font: fonts.semiBold,

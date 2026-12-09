@@ -105,7 +105,6 @@ export function QuotesList({
     data.filters.q
   );
 
-  const activeStatus = data.filters.status;
   const activeCreatorId = data.filters.createdById ?? "";
   const activeDate = data.filters.date ?? "";
   const hasActiveFilters = Boolean(

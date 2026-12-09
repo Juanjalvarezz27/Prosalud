@@ -12,7 +12,7 @@ import {
   type DeliveryNoteEffectiveStatus,
   type PaidBreakdown,
 } from "../delivery-notes/queries.ts";
-import { sumPendingDivisasCents, sumPendingDivisasNumber } from "../delivery-notes/balances.ts";
+import { sumPendingDivisasNumber } from "../delivery-notes/balances.ts";
 import {
   calculateCashUsdNeededForRemainingRef,
   parseCents,

@@ -115,22 +115,36 @@ export function AppShell({
     indicatorRef.current = indicator;
   }, [indicator]);
 
-  const indicatorNeedsSync = !indicator;
+  const hasBcvProp = Boolean(bcvIndicator);
+  const indicatorNeedsSync = Boolean(
+    bcvIndicator && (!bcvIndicator.hasRate || bcvIndicator.isOutdated)
+  );
 
-  // Refresco automático de tasa BCV al volver a la app o cada 15 min (el SSR ya sincronizó al cargar)
+  // Refresco controlado de tasa BCV (solo cuando está desactualizada/ausente o cada 30 min)
   React.useEffect(() => {
-    const controller = new AbortController();
-    const MIN_CLIENT_CHECK_INTERVAL_MS = 2 * 60 * 1000;
-    const PERIODIC_CHECK_MS = 15 * 60 * 1000;
+    if (!hasBcvProp) return;
 
-    if (lastAutoSyncCheckRef.current === 0 && bcvIndicator) {
+    const controller = new AbortController();
+    const MIN_CLIENT_CHECK_INTERVAL_MS = 15 * 60 * 1000;
+    const PERIODIC_CHECK_MS = 30 * 60 * 1000;
+
+    if (lastAutoSyncCheckRef.current === 0) {
       lastAutoSyncCheckRef.current = Date.now();
     }
 
     async function syncBcvAutomatically(forceImmediate = false) {
       if (controller.signal.aborted) return;
+      const prev = indicatorRef.current;
+      const isCurrentlyStale = !prev?.hasRate || prev.isOutdated;
       const now = Date.now();
-      if (!forceImmediate && now - lastAutoSyncCheckRef.current < MIN_CLIENT_CHECK_INTERVAL_MS) {
+      if (
+        !forceImmediate &&
+        !isCurrentlyStale &&
+        now - lastAutoSyncCheckRef.current < MIN_CLIENT_CHECK_INTERVAL_MS
+      ) {
+        return;
+      }
+      if (!forceImmediate && now - lastAutoSyncCheckRef.current < 2 * 60 * 1000) {
         return;
       }
 
@@ -150,7 +164,6 @@ export function AppShell({
         if (!data?.indicator || controller.signal.aborted) return;
 
         const next = data.indicator;
-        const prev = indicatorRef.current;
         setClientIndicator(next);
 
         const changed =
@@ -193,7 +206,7 @@ export function AppShell({
       window.removeEventListener("focus", handleVisibilityOrFocus);
       document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
     };
-  }, [bcvIndicator, indicatorNeedsSync, router, setClientIndicator]);
+  }, [hasBcvProp, ssrBcvKey, indicatorNeedsSync, router, setClientIndicator]);
 
   // El scroll vive dentro de <main>, así que cada cambio de ruta debe volver arriba
   React.useEffect(() => {

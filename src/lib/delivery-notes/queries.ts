@@ -456,14 +456,14 @@ export async function listDeliveryNotes(
   };
 }
 
-// Consulta de detalle completo de nota de entrega (6.5)
-export async function getDeliveryNoteDetail(
-  id: string,
+// Consulta de detalle completo de nota de entrega en 1 sola query (6.5)
+async function getDeliveryNoteDetailByWhere(
+  where: Prisma.DeliveryNoteWhereUniqueInput,
   now: Date = new Date()
 ): Promise<DeliveryNoteDetail | null> {
   const [row, activeRate] = await Promise.all([
     prisma.deliveryNote.findUnique({
-      where: { id },
+      where,
       include: {
         items: { orderBy: { lineOrder: "asc" } },
         payments: {
@@ -561,14 +561,16 @@ export async function getDeliveryNoteDetail(
   };
 }
 
+export async function getDeliveryNoteDetail(
+  id: string,
+  now: Date = new Date()
+): Promise<DeliveryNoteDetail | null> {
+  return getDeliveryNoteDetailByWhere({ id }, now);
+}
+
 export async function getDeliveryNoteDetailByNumber(
   noteNumber: string,
   now: Date = new Date()
 ): Promise<DeliveryNoteDetail | null> {
-  const found = await prisma.deliveryNote.findUnique({
-    where: { noteNumber },
-    select: { id: true },
-  });
-  if (!found) return null;
-  return getDeliveryNoteDetail(found.id, now);
+  return getDeliveryNoteDetailByWhere({ noteNumber }, now);
 }

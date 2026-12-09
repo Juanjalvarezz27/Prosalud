@@ -27,15 +27,19 @@ const MONTH_OPTIONS = [
   { value: "12", label: "Diciembre" },
 ];
 
-const YEAR_OPTIONS = [
-  { value: "2026", label: "2026" },
-  { value: "2027", label: "2027" },
-  { value: "2028", label: "2028" },
-];
+const MAX_DASHBOARD_YEAR = Math.max(2028, new Date().getFullYear() + 1);
+const YEAR_OPTIONS = Array.from(
+  { length: MAX_DASHBOARD_YEAR - 2026 + 1 },
+  (_, idx) => {
+    const year = String(2026 + idx);
+    return { value: year, label: year };
+  }
+);
 
 function parseYearMonth(fromIso: string): { year: string; month: string } {
   const [y, m] = fromIso.split("-").map(Number);
-  const clampedYear = Number.isFinite(y) && y >= 2026 && y <= 2028 ? y : 2026;
+  const clampedYear =
+    Number.isFinite(y) && y >= 2026 && y <= MAX_DASHBOARD_YEAR ? y : 2026;
   const clampedMonth = Number.isFinite(m) && m >= 1 && m <= 12 ? m : 1;
   return {
     year: String(clampedYear),

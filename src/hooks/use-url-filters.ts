@@ -11,6 +11,13 @@ export function useUrlSearchFilters(initialQuery: string, debounceMs = 300) {
   const searchParams = useSearchParams();
   const [isPending, startTransition] = React.useTransition();
   const [query, setQuery] = React.useState(initialQuery);
+  const [prevInitialQuery, setPrevInitialQuery] = React.useState(initialQuery);
+
+  // Sincroniza el input si la URL cambia externamente (ej. botones Atrás/Adelante)
+  if (initialQuery !== prevInitialQuery) {
+    setPrevInitialQuery(initialQuery);
+    setQuery(initialQuery);
+  }
 
   const applyFilter = React.useCallback(
     (updates: Record<string, string | null>) => {

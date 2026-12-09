@@ -61,6 +61,16 @@ function useDialogPresence(open: boolean, onExitComplete?: () => void) {
   return open || isPresent;
 }
 
+const emptySubscribe = () => () => {};
+
+function useIsClient(): boolean {
+  return React.useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+}
+
 // Modal flotante centrado (Capa 3) con cierre por Escape y clic externo
 export function Modal({
   open,
@@ -74,6 +84,7 @@ export function Modal({
   size = "md",
 }: ModalProps) {
   const isPresent = useDialogPresence(open, onExitComplete);
+  const isClient = useIsClient();
 
   React.useEffect(() => {
     if (!open) return;
@@ -84,7 +95,7 @@ export function Modal({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, onClose]);
 
-  if (!isPresent || typeof document === "undefined") return null;
+  if (!isPresent || !isClient) return null;
 
   return createPortal(
     <div
@@ -174,6 +185,7 @@ export function BottomSheet({
   footer,
 }: BottomSheetProps) {
   const isPresent = useDialogPresence(open, onExitComplete);
+  const isClient = useIsClient();
 
   React.useEffect(() => {
     if (!open) return;
@@ -184,7 +196,7 @@ export function BottomSheet({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, onClose]);
 
-  if (!isPresent || typeof document === "undefined") return null;
+  if (!isPresent || !isClient) return null;
 
   return createPortal(
     <div

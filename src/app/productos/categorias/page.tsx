@@ -15,10 +15,13 @@ interface CategoriasPageProps {
 }
 
 async function AuthorizedCategoriesContent({
-  initialSearch,
+  searchParams,
 }: {
-  initialSearch: string;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const resolvedParams = searchParams ? await searchParams : undefined;
+  const initialSearch = getSearchParam(resolvedParams, "q");
+
   const { user, allowed, deniedMessage } = await checkPagePermission(
     "/productos/categorias",
     "products:manage"
@@ -60,12 +63,9 @@ async function AuthorizedCategoriesContent({
 }
 
 // Vista de gestión de categorías protegida para administrador (3.4)
-export default async function CategoriasPage({
+export default function CategoriasPage({
   searchParams,
 }: CategoriasPageProps) {
-  const resolvedParams = searchParams ? await searchParams : undefined;
-  const initialSearch = getSearchParam(resolvedParams, "q");
-
   return (
     <React.Suspense
       fallback={
@@ -74,7 +74,7 @@ export default async function CategoriasPage({
         </div>
       }
     >
-      <AuthorizedCategoriesContent initialSearch={initialSearch} />
+      <AuthorizedCategoriesContent searchParams={searchParams} />
     </React.Suspense>
   );
 }

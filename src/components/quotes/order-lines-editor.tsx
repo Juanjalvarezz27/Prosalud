@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { createPortal } from "react-dom";
 import { Minus, PackagePlus, Percent, Plus, Trash2, X } from "lucide-react";
 import { Badge, Button, EmptyState, Modal } from "@/src/components/ui";
 import type { DiscountType } from "@/src/generated/prisma/client";
@@ -93,7 +92,7 @@ export function useOrderLinesDraft({
       map.set(item.productId, item);
     }
     return map;
-  }, [totals.lines]);
+  }, [totals]);
 
   function clearQuantityDraft(productId: string) {
     setQuantityDrafts((prev) => {
@@ -289,12 +288,10 @@ export function OrderLinesEditor({
     ? lineTotalsMap.get(discountModalLine.productId)
     : undefined;
   const discountModalType = discountModalLine?.discount?.type ?? "PERCENTAGE";
-  const portalTarget = typeof document === "undefined" ? null : document.body;
 
-  const discountModal = portalTarget
-    ? createPortal(
-        <Modal
-          open={Boolean(discountModalLine)}
+  const discountModal = (
+    <Modal
+      open={Boolean(discountModalLine)}
           onClose={() => setDiscountModalProductId(null)}
           title="Descuento del producto"
           description={discountModalLine?.description}
@@ -413,10 +410,8 @@ export function OrderLinesEditor({
               ) : null}
             </div>
           ) : null}
-        </Modal>,
-          portalTarget
-        )
-    : null;
+    </Modal>
+  );
 
   return (
     <>

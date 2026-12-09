@@ -337,16 +337,16 @@ export async function listQuotes(
   };
 }
 
-// Consulta de detalle completo de una cotización (5.7 / R3)
-export async function getQuoteDetail(
-  id: string,
+// Consulta de detalle completo de una cotización en 1 sola query (5.7 / R3)
+async function getQuoteDetailByWhere(
+  where: Prisma.QuoteWhereUniqueInput,
   now: Date = new Date()
 ): Promise<QuoteDetail | null> {
   const cutoffStartUtc = getExpiredQuotesCutoffUtc(now);
 
   const [row, activeRate] = await Promise.all([
     prisma.quote.findUnique({
-      where: { id },
+      where,
       include: {
         items: {
           orderBy: { lineOrder: "asc" },
@@ -406,14 +406,16 @@ export async function getQuoteDetail(
   };
 }
 
+export async function getQuoteDetail(
+  id: string,
+  now: Date = new Date()
+): Promise<QuoteDetail | null> {
+  return getQuoteDetailByWhere({ id }, now);
+}
+
 export async function getQuoteDetailByNumber(
   quoteNumber: string,
   now: Date = new Date()
 ): Promise<QuoteDetail | null> {
-  const found = await prisma.quote.findUnique({
-    where: { quoteNumber },
-    select: { id: true },
-  });
-  if (!found) return null;
-  return getQuoteDetail(found.id, now);
+  return getQuoteDetailByWhere({ quoteNumber }, now);
 }

@@ -156,7 +156,6 @@ export function Select({
           disabled={disabled}
           aria-haspopup="listbox"
           aria-expanded={open}
-          aria-invalid={Boolean(error) || undefined}
           onClick={() => {
             if (disabled) return;
             if (!open) setSearch("");

@@ -143,7 +143,7 @@ export function DocumentPdfActions({
     setDownloading(true);
     try {
       await downloadPdfFromUrl({
-        url: `${pdfUrl}${pdfUrl.includes("?") ? "&" : "?"}download=1`,
+        url: pdfUrl,
         filename,
         cacheKey,
         successMessage: successMessage ?? `PDF ${filename} descargado.`,

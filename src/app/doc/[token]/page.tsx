@@ -109,7 +109,7 @@ async function PublicDocContent({ params }: PublicDocPageProps) {
     Promise.resolve(verifyPublicDocToken(token)),
     getCompanySettings(),
   ]);
-  const logoSrc = company.logoDataUrl || "/logo.png";
+  const logoSrc = company.logoDataUrl ? "/api/company/logo" : "/logo.png";
 
   if (!payload) {
     return (

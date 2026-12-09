@@ -240,6 +240,9 @@ export function calculateCashUsdNeededForRemainingRef(params: {
   const { lineRemainingRefCents, lineTotalRefCents, lineTotalDivisasCents } =
     params;
   if (lineRemainingRefCents <= 0n) return 0n;
+  if (lineTotalRefCents <= 0n || lineTotalDivisasCents <= 0n) {
+    throw new RangeError("Los totales de línea deben ser positivos");
+  }
   return roundHalfUp(
     lineRemainingRefCents * lineTotalDivisasCents,
     lineTotalRefCents,

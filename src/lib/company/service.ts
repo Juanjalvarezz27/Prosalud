@@ -9,6 +9,10 @@ import {
 export type { CompanySettingsData };
 
 const COMPANY_SINGLETON_ID = "default";
+const COMPANY_CACHE_TAG = "company-settings";
+const COMPANY_MEMORY_TTL_MS = 5 * 60 * 1000;
+
+let memoryCompanyCache: { data: CompanySettingsData; expiresAt: number } | null = null;
 
 function mapCompanyRow(row: {
   id: string;
@@ -30,8 +34,7 @@ function mapCompanyRow(row: {
   };
 }
 
-// Obtiene la configuración de empresa precargándola automáticamente si aún no existe (8.1)
-export async function getCompanySettings(): Promise<CompanySettingsData> {
+async function fetchCompanySettingsFromDb(): Promise<CompanySettingsData> {
   const existing = await prisma.companySettings.findUnique({
     where: { id: COMPANY_SINGLETON_ID },
   });
@@ -54,6 +57,32 @@ export async function getCompanySettings(): Promise<CompanySettingsData> {
   });
 
   return mapCompanyRow(created);
+}
+
+// Obtiene la configuración de empresa cacheada en servidor (8.1)
+export async function getCompanySettings(): Promise<CompanySettingsData> {
+  if (memoryCompanyCache && memoryCompanyCache.expiresAt > Date.now()) {
+    return memoryCompanyCache.data;
+  }
+
+  let data: CompanySettingsData;
+  try {
+    const nextCache = await import("next/cache.js");
+    const getCached = nextCache.unstable_cache(
+      fetchCompanySettingsFromDb,
+      [COMPANY_CACHE_TAG],
+      { tags: [COMPANY_CACHE_TAG], revalidate: 3600 }
+    );
+    data = await getCached();
+  } catch {
+    data = await fetchCompanySettingsFromDb();
+  }
+
+  memoryCompanyCache = {
+    data,
+    expiresAt: Date.now() + COMPANY_MEMORY_TTL_MS,
+  };
+  return data;
 }
 
 // Actualiza los datos de empresa (solo ADMIN desde API / modal)
@@ -88,5 +117,18 @@ export async function updateCompanySettings(
     },
   });
 
-  return { ok: true, data: mapCompanyRow(updated) };
+  const mapped = mapCompanyRow(updated);
+  memoryCompanyCache = {
+    data: mapped,
+    expiresAt: Date.now() + COMPANY_MEMORY_TTL_MS,
+  };
+
+  try {
+    const nextCache = await import("next/cache.js");
+    nextCache.revalidateTag(COMPANY_CACHE_TAG, "max");
+  } catch {
+    // Ignora fuera de contexto Next.js
+  }
+
+  return { ok: true, data: mapped };
 }

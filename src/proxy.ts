@@ -3,7 +3,12 @@ import { sanitizeNextPath, SESSION_COOKIE_NAME } from "@/src/lib/auth/session";
 
 const PUBLIC_PATHS = ["/login"];
 const PUBLIC_PREFIXES = ["/doc/"];
-const PUBLIC_API_PREFIXES = ["/api/auth/login", "/api/auth/logout", "/api/public/"];
+const PUBLIC_API_PREFIXES = [
+  "/api/auth/login",
+  "/api/auth/logout",
+  "/api/public/",
+  "/api/company/logo",
+];
 const MUTATING_METHODS = new Set(["POST", "PATCH", "PUT", "DELETE"]);
 
 function isPublicAsset(pathname: string): boolean {
