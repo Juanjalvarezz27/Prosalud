@@ -19,7 +19,7 @@ import { formatCaracasIsoDate, formatDateVe } from "@/src/lib/dates";
 
 const QUICK_LINKS = [
   {
-    href: "/cotizaciones/nueva",
+    href: "/cotizaciones?new=1",
     title: "Nueva cotización",
     description: "Prepara un presupuesto rápido o para un cliente registrado.",
     icon: ClipboardList,

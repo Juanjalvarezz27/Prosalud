@@ -7,11 +7,14 @@ import { Button, Modal } from "@/src/components/ui";
 import { QuoteBuilder } from "./quote-builder";
 import { QuotesList } from "./quotes-list";
 import type { QuoteListResponse } from "@/src/lib/quotes/queries";
+import type { ClientListItem } from "@/src/lib/clients/queries";
 import type { BcvIndicatorData } from "@/src/lib/bcv/labels";
 
 export interface QuotesPageClientProps {
   initialData: QuoteListResponse;
   initialSelectedQuoteId?: string | null;
+  initialClient?: ClientListItem | null;
+  initialOpenCreate?: boolean;
   canCreateQuote: boolean;
   canDeleteQuote: boolean;
   canCreateClient: boolean;
@@ -23,6 +26,8 @@ export interface QuotesPageClientProps {
 export function QuotesPageClient({
   initialData,
   initialSelectedQuoteId = null,
+  initialClient = null,
+  initialOpenCreate = false,
   canCreateQuote,
   canDeleteQuote,
   canCreateClient,
@@ -30,11 +35,16 @@ export function QuotesPageClient({
   userName,
   userRole = "admin",
 }: QuotesPageClientProps) {
-  const [createQuoteOpen, setCreateQuoteOpen] = React.useState(false);
+  const canOpenCreateModal = Boolean(canCreateQuote && bcvIndicator);
+  const [preselectedClient, setPreselectedClient] = React.useState<ClientListItem | null>(
+    initialClient
+  );
+  const [createQuoteOpen, setCreateQuoteOpen] = React.useState(
+    Boolean((initialOpenCreate || initialClient) && canOpenCreateModal)
+  );
   const [selectedQuoteId, setSelectedQuoteId] = React.useState<string | null>(
     initialSelectedQuoteId
   );
-  const canOpenCreateModal = Boolean(canCreateQuote && bcvIndicator);
 
   return (
     <AppShell
@@ -75,7 +85,10 @@ export function QuotesPageClient({
       {canOpenCreateModal && bcvIndicator ? (
         <Modal
           open={createQuoteOpen}
-          onClose={() => setCreateQuoteOpen(false)}
+          onClose={() => {
+            setCreateQuoteOpen(false);
+            setPreselectedClient(null);
+          }}
           title="Nueva cotización"
           description="Agrega productos, selecciona un cliente y revisa los totales antes de guardarla."
           titleIcon={<FileText className="h-5 w-5" aria-hidden="true" />}
@@ -84,11 +97,16 @@ export function QuotesPageClient({
           <QuoteBuilder
             mode="create"
             inModal
+            initialClient={preselectedClient}
             onSaved={(quote) => {
               setCreateQuoteOpen(false);
+              setPreselectedClient(null);
               setSelectedQuoteId(quote.id);
             }}
-            onCreated={() => setCreateQuoteOpen(false)}
+            onCreated={() => {
+              setCreateQuoteOpen(false);
+              setPreselectedClient(null);
+            }}
             canCreateClient={canCreateClient}
             bcvIndicator={bcvIndicator}
             userName={userName}

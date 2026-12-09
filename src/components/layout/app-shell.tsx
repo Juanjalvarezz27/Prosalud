@@ -490,7 +490,7 @@ export function AppShell({
               className="ps-route-enter flex min-w-0 flex-1 flex-col gap-4 pb-6"
             >
               {/* Título de la página: encabezado limpio sin caja pesada para reducir ruido visual */}
-              <div className="flex items-center justify-between gap-2.5 border-b border-[var(--ps-border)] pb-3.5 pt-0.5 sm:gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--ps-border)] pb-3.5 pt-0.5 sm:gap-3">
                 <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--ps-radius-sm)] border border-[var(--ps-teal-border)] bg-white/80 text-[var(--ps-teal-700)] shadow-xs sm:h-10 sm:w-10">
                     <PageTitleIcon
@@ -517,7 +517,7 @@ export function AppShell({
                 </div>
 
                 {headerActions ? (
-                  <div className="flex shrink-0 items-center justify-end gap-2">
+                  <div className="flex flex-wrap items-center justify-end gap-2">
                     {headerActions}
                   </div>
                 ) : null}

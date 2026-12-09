@@ -6,6 +6,7 @@ import { QuotesPageClient } from "@/src/components/quotes/quotes-page-client";
 import { checkPagePermission } from "@/src/lib/auth/current-user";
 import { hasPermission } from "@/src/lib/auth/permissions";
 import { getBcvIndicatorData } from "@/src/lib/bcv/queries";
+import { getClientById } from "@/src/lib/clients/queries";
 import { listQuotes } from "@/src/lib/quotes/queries";
 
 interface CotizacionesPageProps {
@@ -38,15 +39,27 @@ async function AuthorizedQuotesContent({ searchParams }: CotizacionesPageProps) 
   const resolvedParams = await searchParams;
   const canCreateQuote = hasPermission(user.role, "quotes:create_edit");
   const canDeleteQuote = hasPermission(user.role, "quotes:delete");
-  const initialData = await listQuotes(resolvedParams);
   const rawQuoteId = resolvedParams.quoteId;
   const initialSelectedQuoteId =
     typeof rawQuoteId === "string" ? rawQuoteId.trim() || null : null;
+  const rawNewForClient = resolvedParams.newForClient;
+  const newForClientId =
+    typeof rawNewForClient === "string" ? rawNewForClient.trim() || null : null;
+  const openCreateOnLoad = resolvedParams.new === "1";
+
+  const [initialData, preselectedClient] = await Promise.all([
+    listQuotes(resolvedParams),
+    newForClientId ? getClientById(newForClientId) : Promise.resolve(null),
+  ]);
+  const initialClient =
+    preselectedClient && preselectedClient.isActive ? preselectedClient : null;
 
   return (
     <QuotesPageClient
       initialData={initialData}
       initialSelectedQuoteId={initialSelectedQuoteId}
+      initialClient={initialClient}
+      initialOpenCreate={openCreateOnLoad}
       canCreateQuote={canCreateQuote}
       canDeleteQuote={canDeleteQuote}
       canCreateClient={hasPermission(user.role, "clients:create")}
