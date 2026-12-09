@@ -86,6 +86,7 @@ describe("7.8 y 7.9 Estado de cuenta del cliente y panel de cuentas por cobrar",
 
   after(async () => {
     if (createdNoteIds.length > 0) {
+      await prisma.payment.deleteMany({ where: { deliveryNoteId: { in: createdNoteIds } } });
       await prisma.deliveryNote.deleteMany({ where: { id: { in: createdNoteIds } } });
     }
     const remainingNotes = await prisma.deliveryNote.count();

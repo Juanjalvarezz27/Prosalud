@@ -1,7 +1,5 @@
 import {
   AlertTriangle,
-  ArrowDownRight,
-  ArrowUpRight,
   Clock,
   DollarSign,
   FileCheck2,
@@ -20,42 +18,6 @@ interface DashboardKpisProps {
   receivables: DashboardReceivablesSnapshot;
 }
 
-function DeltaBadge({
-  deltaPct,
-  label,
-}: {
-  deltaPct: number | null;
-  label: string;
-}) {
-  if (deltaPct === null) {
-    return (
-      <Badge variant="neutral" title={label}>
-        Sin datos previos
-      </Badge>
-    );
-  }
-
-  const isPositive = deltaPct > 0;
-  const isNegative = deltaPct < 0;
-  const sign = isPositive ? "+" : "";
-
-  return (
-    <Badge
-      variant={isPositive ? "success" : isNegative ? "warning" : "neutral"}
-      title={label}
-      className="gap-0.5 ps-tabular"
-    >
-      {isPositive ? (
-        <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
-      ) : isNegative ? (
-        <ArrowDownRight className="h-3 w-3" aria-hidden="true" />
-      ) : null}
-      {sign}
-      {formatNumberVe(deltaPct, 1)}% {label}
-    </Badge>
-  );
-}
-
 export function DashboardKpisGrid({ kpis, receivables }: DashboardKpisProps) {
   return (
     <section
@@ -66,21 +28,25 @@ export function DashboardKpisGrid({ kpis, receivables }: DashboardKpisProps) {
         <div className="flex items-start justify-between gap-2">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-[var(--ps-text-secondary)]">
-              Vendido (ref.)
+              Facturado en notas
             </p>
             <p className="mt-1.5 text-2xl font-bold tracking-tight text-[var(--ps-text)] ps-tabular">
               ${formatNumberVe(kpis.totalSoldRef)}
             </p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs ps-tabular">
+              <span className="inline-flex items-center gap-1 rounded-md bg-[var(--ps-green-soft)] px-1.5 py-0.5 font-medium text-[var(--ps-green-700)] whitespace-nowrap">
+                Divisas: ${formatNumberVe(kpis.totalSoldDivisas)}
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-md bg-sky-50 px-1.5 py-0.5 font-medium text-sky-700 whitespace-nowrap">
+                Ref.: ${formatNumberVe(kpis.totalSoldRef)}
+              </span>
+            </div>
           </div>
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--ps-green-soft)] text-[var(--ps-green-700)]">
             <DollarSign className="h-4 w-4" aria-hidden="true" />
           </span>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <DeltaBadge
-            deltaPct={kpis.comparison.soldDeltaPct}
-            label={kpis.comparison.label}
-          />
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <span className="inline-flex items-center gap-1 text-xs text-[var(--ps-text-secondary)] ps-tabular">
             <Receipt className="h-3.5 w-3.5" aria-hidden="true" />
             {kpis.validNotesCount} {kpis.validNotesCount === 1 ? "nota" : "notas"}
@@ -92,21 +58,25 @@ export function DashboardKpisGrid({ kpis, receivables }: DashboardKpisProps) {
         <div className="flex items-start justify-between gap-2">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-[var(--ps-text-secondary)]">
-              Cobrado (ref.)
+              Cobrado (real)
             </p>
             <p className="mt-1.5 text-2xl font-bold tracking-tight text-[var(--ps-text)] ps-tabular">
               ${formatNumberVe(kpis.totalCollectedRef)}
             </p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs ps-tabular">
+              <span className="inline-flex items-center gap-1 rounded-md bg-[var(--ps-green-soft)] px-1.5 py-0.5 font-medium text-[var(--ps-green-700)] whitespace-nowrap">
+                Divisas: ${formatNumberVe(kpis.totalCollectedDivisas)}
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-md bg-sky-50 px-1.5 py-0.5 font-medium text-sky-700 whitespace-nowrap">
+                Ref.: ${formatNumberVe(kpis.totalCollectedRefBs)}
+              </span>
+            </div>
           </div>
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
             <Wallet className="h-4 w-4" aria-hidden="true" />
           </span>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <DeltaBadge
-            deltaPct={kpis.comparison.collectedDeltaPct}
-            label={kpis.comparison.label}
-          />
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <span className="inline-flex items-center gap-1 text-xs text-[var(--ps-text-secondary)] ps-tabular">
             <FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
             {kpis.convertedQuotesCount}{" "}
@@ -124,18 +94,20 @@ export function DashboardKpisGrid({ kpis, receivables }: DashboardKpisProps) {
             <p className="mt-1.5 text-2xl font-bold tracking-tight text-[var(--ps-text)] ps-tabular">
               ${formatNumberVe(receivables.totalReceivableRef)}
             </p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs ps-tabular">
+              <span className="inline-flex items-center gap-1 rounded-md bg-[var(--ps-green-soft)] px-1.5 py-0.5 font-medium text-[var(--ps-green-700)] whitespace-nowrap">
+                Divisas: ${formatNumberVe(receivables.totalReceivableDivisas)}
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-md bg-sky-50 px-1.5 py-0.5 font-medium text-sky-700 whitespace-nowrap">
+                Ref.: ${formatNumberVe(receivables.totalReceivableRef)}
+              </span>
+            </div>
           </div>
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
             <Clock className="h-4 w-4" aria-hidden="true" />
           </span>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ps-text-secondary)]">
-          <span className="ps-tabular">
-            Divisas:{" "}
-            <strong className="font-semibold text-[var(--ps-text)]">
-              ${formatNumberVe(receivables.totalReceivableDivisas)}
-            </strong>
-          </span>
+        <div className="flex flex-wrap items-center justify-end gap-2 text-xs text-[var(--ps-text-secondary)]">
           <span className="ps-tabular">
             {receivables.openCount}{" "}
             {receivables.openCount === 1 ? "nota abierta" : "notas abiertas"}
@@ -158,6 +130,12 @@ export function DashboardKpisGrid({ kpis, receivables }: DashboardKpisProps) {
             >
               ${formatNumberVe(receivables.totalOverdueRef)}
             </p>
+            <p className="mt-0.5 text-xs text-[var(--ps-text-secondary)] ps-tabular">
+              Divisas:{" "}
+              <strong className="font-semibold text-[var(--ps-text)]">
+                ${formatNumberVe(receivables.totalOverdueDivisas)}
+              </strong>
+            </p>
           </div>
           <span
             className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
@@ -178,6 +156,7 @@ export function DashboardKpisGrid({ kpis, receivables }: DashboardKpisProps) {
           </span>
           <Badge
             variant={receivables.overdueCount > 0 ? "danger" : "success"}
+            hideDefaultIcon
             className="ps-tabular"
           >
             {receivables.overdueCount}{" "}

@@ -155,20 +155,26 @@ export async function applyClientsImportFromBuffer(params: {
     };
   }
 
-  const created = await prisma.client.createMany({
-    data: toCreate.map((row) => ({
-      name: row.name,
-      rif: row.rif,
-      normalizedRif: row.normalizedRif,
-      address: row.address,
-      phone: row.phone,
-      isActive: true,
-      createdById: params.createdById,
-    })),
-    skipDuplicates: true,
-  });
+  const CREATE_BATCH_SIZE = 1_000;
+  let createdCount = 0;
+  for (let i = 0; i < toCreate.length; i += CREATE_BATCH_SIZE) {
+    const batch = toCreate.slice(i, i + CREATE_BATCH_SIZE);
+    const created = await prisma.client.createMany({
+      data: batch.map((row) => ({
+        name: row.name,
+        rif: row.rif,
+        normalizedRif: row.normalizedRif,
+        address: row.address,
+        phone: row.phone,
+        isActive: true,
+        createdById: params.createdById,
+      })),
+      skipDuplicates: true,
+    });
+    createdCount += created.count;
+  }
 
-  const concurrentDuplicates = Math.max(0, toCreate.length - created.count);
+  const concurrentDuplicates = Math.max(0, toCreate.length - createdCount);
 
   return {
     ok: true,
@@ -176,7 +182,7 @@ export async function applyClientsImportFromBuffer(params: {
       fileName,
       sheetName,
       summary: plan.summary,
-      createdCount: created.count,
+      createdCount,
       duplicatesSkipped: plan.summary.duplicate + concurrentDuplicates,
       errorsSkipped: plan.summary.error,
     },

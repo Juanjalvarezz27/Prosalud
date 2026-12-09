@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import type { Prisma } from "../../generated/prisma/client.js";
+import { prisma } from "../prisma.ts";
 
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -34,7 +36,10 @@ export async function withApiErrorHandling(
   try {
     return await handler();
   } catch (err) {
-    console.error(`[${context}] Error inesperado:`, err);
+    console.error(
+      `[${context}] Error inesperado:`,
+      err instanceof Error ? err.message : "unknown"
+    );
     return NextResponse.json(
       { error: "Ocurrió un error interno del servidor. Intenta de nuevo." },
       { status: 500 }
@@ -42,30 +47,10 @@ export async function withApiErrorHandling(
   }
 }
 
-interface IdempotencyEntry {
-  status: number;
-  body: unknown;
-  expiresAt: number;
-}
-
 const IDEMPOTENCY_TTL_MS = 5 * 60 * 1000;
-const MAX_IDEMPOTENCY_ENTRIES = 500;
-const completedIdempotency = new Map<string, IdempotencyEntry>();
 const inFlightIdempotency = new Map<string, Promise<{ status: number; body: unknown }>>();
 
-function pruneIdempotencyStore(now: number) {
-  if (completedIdempotency.size < MAX_IDEMPOTENCY_ENTRIES) return;
-  for (const [key, entry] of completedIdempotency) {
-    if (entry.expiresAt <= now) completedIdempotency.delete(key);
-  }
-  while (completedIdempotency.size >= MAX_IDEMPOTENCY_ENTRIES) {
-    const oldest = completedIdempotency.keys().next().value;
-    if (!oldest) break;
-    completedIdempotency.delete(oldest);
-  }
-}
-
-// Deduplica reintentos o doble clic cuando el cliente envía encabezado Idempotency-Key
+// Deduplica reintentos o doble clic entre instancias serverless usando PostgreSQL (solo respuestas 2xx)
 export async function withIdempotency(
   request: Request,
   scope: string,
@@ -77,14 +62,22 @@ export async function withIdempotency(
     return handler();
   }
 
-  const cacheKey = `${scope}:${actorId}:${rawKey}`;
-  const now = Date.now();
-  const cached = completedIdempotency.get(cacheKey);
-  if (cached && cached.expiresAt > now) {
-    return NextResponse.json(cached.body, { status: cached.status });
-  }
-  if (cached) {
-    completedIdempotency.delete(cacheKey);
+  const cacheKey = `${scope}:${actorId}:${rawKey}`.slice(0, 255);
+  const now = new Date();
+
+  try {
+    const cached = await prisma.idempotencyRecord.findUnique({
+      where: { id: cacheKey },
+      select: { status: true, body: true, expiresAt: true },
+    });
+    if (cached) {
+      if (cached.expiresAt > now) {
+        return NextResponse.json(cached.body, { status: cached.status });
+      }
+      void prisma.idempotencyRecord.deleteMany({ where: { id: cacheKey } }).catch(() => {});
+    }
+  } catch {
+    // Si la consulta de idempotencia falla, no bloqueamos la operación principal
   }
 
   const pending = inFlightIdempotency.get(cacheKey);
@@ -97,13 +90,33 @@ export async function withIdempotency(
     const response = await handler();
     const cloned = response.clone();
     const body = (await cloned.json().catch(() => null)) as unknown;
-    if (response.status >= 200 && response.status < 500 && body !== null) {
-      pruneIdempotencyStore(Date.now());
-      completedIdempotency.set(cacheKey, {
-        status: response.status,
-        body,
-        expiresAt: Date.now() + IDEMPOTENCY_TTL_MS,
-      });
+    // Solo cachea respuestas exitosas (2xx) para no congelar errores transitorios 4xx/5xx
+    if (response.status >= 200 && response.status < 300 && body !== null) {
+      const expiresAt = new Date(Date.now() + IDEMPOTENCY_TTL_MS);
+      const jsonBody = body as Prisma.InputJsonValue;
+      try {
+        await prisma.idempotencyRecord.upsert({
+          where: { id: cacheKey },
+          create: {
+            id: cacheKey,
+            status: response.status,
+            body: jsonBody,
+            expiresAt,
+          },
+          update: {
+            status: response.status,
+            body: jsonBody,
+            expiresAt,
+          },
+        });
+        if (Math.random() < 0.05) {
+          void prisma.idempotencyRecord
+            .deleteMany({ where: { expiresAt: { lte: new Date() } } })
+            .catch(() => {});
+        }
+      } catch {
+        // Ignora errores de escritura en caché para no romper la respuesta ya confirmada
+      }
     }
     return { status: response.status, body };
   })();

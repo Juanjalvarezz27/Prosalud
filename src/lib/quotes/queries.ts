@@ -93,19 +93,18 @@ export interface QuoteListResponse extends PaginatedResult<QuoteListItem> {
   creators: QuoteCreatorOption[];
 }
 
-const QUOTE_PURGE_COOLDOWN_MS = 10 * 60 * 1000;
-let lastPurgeAtMs = 0;
+// Fecha de corte UTC para cotizaciones no convertidas vencidas (R3: 7 días calendario Caracas)
+export function getExpiredQuotesCutoffUtc(now: Date = new Date()): Date {
+  const todayCal = getCaracasCalendarDate(now);
+  return getCaracasDayStartUtc(addCaracasDays(todayCal, -QUOTE_VALIDITY_DAYS));
+}
 
-// Limpieza perezosa D1 / R3 / S17: elimina cotizaciones no convertidas al vencer
+// Limpieza explícita D1 / R3 / S17: elimina cotizaciones no convertidas al vencer (invocable en cron o mantenimiento)
 export async function purgeExpiredQuotes(
   now: Date = new Date(),
   client: Pick<Prisma.TransactionClient, "quote"> = prisma
 ): Promise<number> {
-  // La cotización vence al final del día 7; se elimina desde el día 8.
-  const todayCal = getCaracasCalendarDate(now);
-  const cutoffStartUtc = getCaracasDayStartUtc(
-    addCaracasDays(todayCal, -QUOTE_VALIDITY_DAYS)
-  );
+  const cutoffStartUtc = getExpiredQuotesCutoffUtc(now);
 
   const deleted = await client.quote.deleteMany({
     where: {
@@ -116,16 +115,7 @@ export async function purgeExpiredQuotes(
     },
   });
 
-  lastPurgeAtMs = Date.now();
   return deleted.count;
-}
-
-// Evita lanzar DELETE en cada petición GET manteniendo la limpieza periódica
-async function purgeExpiredQuotesThrottled(now: Date = new Date()): Promise<void> {
-  if (Date.now() - lastPurgeAtMs < QUOTE_PURGE_COOLDOWN_MS) {
-    return;
-  }
-  await purgeExpiredQuotes(now);
 }
 
 export function parseQuoteListFilters(searchParams?: RawSearchParams) {
@@ -244,11 +234,19 @@ export async function listQuotes(
   searchParams?: RawSearchParams,
   now: Date = new Date()
 ): Promise<QuoteListResponse> {
-  // Ejecuta limpieza periódica sin lanzar DELETE en cada petición GET
-  await purgeExpiredQuotesThrottled(now);
-
-  const { pagination, where, filters } = parseQuoteListFilters(searchParams);
+  const { pagination, where: baseWhere, filters } = parseQuoteListFilters(searchParams);
   const { skip, take } = getPrismaPagination(pagination);
+  const cutoffStartUtc = getExpiredQuotesCutoffUtc(now);
+
+  // Filtra cotizaciones vencidas no convertidas en lectura sin disparar DELETE en GET
+  const where: Prisma.QuoteWhereInput = {
+    AND: [
+      baseWhere,
+      {
+        OR: [{ convertedAt: { not: null } }, { createdAt: { gte: cutoffStartUtc } }],
+      },
+    ],
+  };
 
   let orderBy: Prisma.QuoteOrderByWithRelationInput = { createdAt: "desc" };
   if (pagination.sort === "quoteNumber") {
@@ -268,7 +266,27 @@ export async function listQuotes(
       skip,
       take,
       orderBy,
-      include: {
+      select: {
+        id: true,
+        quoteNumber: true,
+        sequenceNumber: true,
+        clientId: true,
+        clientNameSnapshot: true,
+        clientRifSnapshot: true,
+        subtotalRef: true,
+        subtotalDivisas: true,
+        discountTotalRef: true,
+        totalRef: true,
+        totalDivisas: true,
+        totalBs: true,
+        bcvRateSnapshot: true,
+        bcvRateDateSnapshot: true,
+        convertedAt: true,
+        convertedToDeliveryNoteId: true,
+        convertedToNoteNumber: true,
+        createdById: true,
+        creatorNameSnapshot: true,
+        createdAt: true,
         _count: {
           select: { items: true },
         },
@@ -324,7 +342,7 @@ export async function getQuoteDetail(
   id: string,
   now: Date = new Date()
 ): Promise<QuoteDetail | null> {
-  await purgeExpiredQuotes(now);
+  const cutoffStartUtc = getExpiredQuotesCutoffUtc(now);
 
   const [row, activeRate] = await Promise.all([
     prisma.quote.findUnique({
@@ -338,7 +356,7 @@ export async function getQuoteDetail(
     getActiveBcvRate(now),
   ]);
 
-  if (!row) return null;
+  if (!row || (!row.convertedAt && row.createdAt < cutoffStartUtc)) return null;
 
   const bcvMetrics = resolveQuoteBcvMetrics(row, activeRate);
 

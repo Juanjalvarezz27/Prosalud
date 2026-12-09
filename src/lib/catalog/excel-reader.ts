@@ -108,6 +108,20 @@ function isRowEmpty(row: unknown[]): boolean {
   );
 }
 
+const ZIP_MAGIC = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
+
+export function isValidZipBuffer(buffer: Buffer): boolean {
+  return buffer.length >= 4 && buffer.subarray(0, 4).equals(ZIP_MAGIC);
+}
+
+// Rechaza peticiones multipart sobredimensionadas antes de cargar formData en memoria
+export function isMultipartPayloadTooLarge(request: Request): boolean {
+  const raw = request.headers.get("content-length");
+  if (!raw) return false;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed > MAX_EXCEL_FILE_BYTES + 256 * 1024;
+}
+
 export function validateExcelFileMeta(file: {
   name?: string;
   size: number;
@@ -144,6 +158,13 @@ export async function readProductsExcelBuffer(
   const metaCheck = validateExcelFileMeta({ name: fileName, size: buffer.length });
   if (!metaCheck.ok) {
     return metaCheck;
+  }
+  if (!isValidZipBuffer(buffer)) {
+    return {
+      ok: false,
+      error: "El archivo no corresponde a un formato .xlsx válido.",
+      status: 400,
+    };
   }
 
   let parsedRaw: unknown;

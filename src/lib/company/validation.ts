@@ -171,15 +171,19 @@ export function validateCompanyInput(
       };
     }
     const trimmedLogo = input.logoDataUrl.trim();
+    const base64Part = trimmedLogo.split(",")[1] ?? "";
+    const paddingChars = base64Part.endsWith("==") ? 2 : base64Part.endsWith("=") ? 1 : 0;
+    const decodedBytes = Math.floor((base64Part.length * 3) / 4) - paddingChars;
     if (
       trimmedLogo.length > COMPANY_LOGO_MAX_DATA_URL_LEN ||
+      decodedBytes > COMPANY_LOGO_MAX_BYTES ||
       !VALID_LOGO_DATA_URL_RE.test(trimmedLogo)
     ) {
       return {
         ok: false,
         field: "logoDataUrl",
         error:
-          "El logo debe ser una imagen PNG, JPG o WEBP válida de máximo 512 KB.",
+          "El logo debe ser una imagen PNG o JPG válida de máximo 512 KB.",
       };
     }
     logoDataUrl = trimmedLogo;

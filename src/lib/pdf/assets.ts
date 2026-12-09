@@ -20,23 +20,24 @@ interface RawFontBuffers {
 let cachedFontsPromise: Promise<RawFontBuffers> | null = null;
 let cachedDefaultLogoPromise: Promise<Uint8Array> | null = null;
 
-function resolveFontPath(fileName: string) {
-  return path.join(process.cwd(), "src", "lib", "pdf", "fonts", fileName);
-}
-
 async function loadRawFontBuffers(): Promise<RawFontBuffers> {
   if (!cachedFontsPromise) {
     cachedFontsPromise = Promise.all([
-      readFile(resolveFontPath("Poppins-Regular.ttf")),
-      readFile(resolveFontPath("Poppins-Medium.ttf")),
-      readFile(resolveFontPath("Poppins-SemiBold.ttf")),
-      readFile(resolveFontPath("Poppins-Bold.ttf")),
-    ]).then(([regular, medium, semiBold, bold]) => ({
-      regular: new Uint8Array(regular),
-      medium: new Uint8Array(medium),
-      semiBold: new Uint8Array(semiBold),
-      bold: new Uint8Array(bold),
-    }));
+      readFile(path.join(process.cwd(), "src", "lib", "pdf", "fonts", "Poppins-Regular.ttf")),
+      readFile(path.join(process.cwd(), "src", "lib", "pdf", "fonts", "Poppins-Medium.ttf")),
+      readFile(path.join(process.cwd(), "src", "lib", "pdf", "fonts", "Poppins-SemiBold.ttf")),
+      readFile(path.join(process.cwd(), "src", "lib", "pdf", "fonts", "Poppins-Bold.ttf")),
+    ])
+      .then(([regular, medium, semiBold, bold]) => ({
+        regular: new Uint8Array(regular),
+        medium: new Uint8Array(medium),
+        semiBold: new Uint8Array(semiBold),
+        bold: new Uint8Array(bold),
+      }))
+      .catch((err) => {
+        cachedFontsPromise = null;
+        throw err;
+      });
   }
   return cachedFontsPromise;
 }
@@ -45,7 +46,12 @@ async function loadDefaultLogoBytes(): Promise<Uint8Array> {
   if (!cachedDefaultLogoPromise) {
     cachedDefaultLogoPromise = readFile(
       path.join(process.cwd(), "public", "logo.png")
-    ).then((buf) => new Uint8Array(buf));
+    )
+      .then((buf) => new Uint8Array(buf))
+      .catch((err) => {
+        cachedDefaultLogoPromise = null;
+        throw err;
+      });
   }
   return cachedDefaultLogoPromise;
 }

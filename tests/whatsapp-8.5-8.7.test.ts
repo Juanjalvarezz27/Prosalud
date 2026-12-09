@@ -357,7 +357,7 @@ describe("8.5 - 8.7 WhatsApp y recordatorios de cobro", () => {
     process.env.AUTH_SECRET = "prosalud-test-secret-key-123456";
     try {
       const notaToken = signPrettyPublicDocToken("delivery_note", "52");
-      assert.match(notaToken, /^nota-52-[0-9a-f]{16}$/);
+      assert.match(notaToken, /^nota-52-[0-9a-f]{32}$/);
 
       const verifiedNota = verifyPublicDocToken(notaToken);
       assert.deepEqual(verifiedNota, {
@@ -371,7 +371,7 @@ describe("8.5 - 8.7 WhatsApp y recordatorios de cobro", () => {
 
       const cotPath = trySignPublicDocPath("quote", "COT-00012");
       assert.ok(cotPath);
-      assert.match(cotPath, /^\/doc\/cot-00012-[0-9a-f]{16}$/);
+      assert.match(cotPath, /^\/doc\/cot-00012-[0-9a-f]{32}$/);
 
       const verifiedCot = verifyPublicDocToken(cotPath.slice("/doc/".length));
       assert.deepEqual(verifiedCot, {

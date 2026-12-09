@@ -451,6 +451,9 @@ describe("Fase 9 — Estadísticas y alertas de cobro (9.1–9.6 / Anexo A.2 / R
 
   after(async () => {
     if (createdNoteIds.length > 0) {
+      await prisma.payment.deleteMany({
+        where: { deliveryNoteId: { in: createdNoteIds } },
+      });
       await prisma.deliveryNote.deleteMany({
         where: { id: { in: createdNoteIds } },
       });

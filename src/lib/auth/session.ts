@@ -90,9 +90,19 @@ export function verifySessionToken(token: string): SessionPayload | null {
 export function sanitizeNextPath(nextPath?: string | null): string {
   if (!nextPath) return "/";
   const trimmed = nextPath.trim();
-  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.startsWith("/\\")) {
+  if (
+    !trimmed.startsWith("/") ||
+    trimmed.startsWith("//") ||
+    /[\u0000-\u001F\u007F\\]/.test(trimmed)
+  ) {
     return "/";
   }
-  if (trimmed.startsWith("/login")) return "/";
-  return trimmed;
+  if (trimmed.startsWith("/login") || trimmed.startsWith("/api/")) return "/";
+  try {
+    const parsed = new URL(trimmed, "http://localhost");
+    if (parsed.origin !== "http://localhost") return "/";
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return "/";
+  }
 }

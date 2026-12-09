@@ -57,7 +57,8 @@ model BcvRate {
   createdAt     DateTime      @default(now())
 
   @@index([effectiveDate, createdAt])
-  @@index([createdAt, id])
+  @@index([source, effectiveDate])
+  @@index([createdById])
 }
 
 model Category {
@@ -112,6 +113,7 @@ model Client {
   @@index([isActive, name])
   @@index([name])
   @@index([phone])
+  @@index([createdById])
 }
 
 enum DiscountType {
@@ -160,7 +162,6 @@ model Quote {
   @@index([convertedAt, createdAt])
   @@index([clientId, createdAt])
   @@index([createdById])
-  @@index([convertedAt])
 }
 
 model QuoteItem {
@@ -238,6 +239,7 @@ model DeliveryNote {
   @@index([status, dueDate])
   @@index([clientId, issuedAt])
   @@index([createdById])
+  @@index([voidedById])
 }
 
 model DeliveryNoteItem {
@@ -279,7 +281,7 @@ enum PaymentMode {
 model Payment {
   id                  String               @id @default(cuid())
   deliveryNoteId      String
-  deliveryNote        DeliveryNote         @relation(fields: [deliveryNoteId], references: [id], onDelete: Cascade)
+  deliveryNote        DeliveryNote         @relation(fields: [deliveryNoteId], references: [id], onDelete: Restrict)
   mode                PaymentMode
   bcvRateSnapshot     Decimal              @db.Decimal(18, 8)
   bcvRateDateSnapshot String               @db.VarChar(10)
@@ -334,4 +336,22 @@ model CompanySettings {
   logoDataUrl  String?  @db.Text
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+}
+
+model IdempotencyRecord {
+  id        String   @id @db.VarChar(255)
+  status    Int
+  body      Json
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
+}
+
+model LoginRateLimit {
+  key     String   @id @db.VarChar(255)
+  count   Int      @default(1)
+  resetAt DateTime
+
+  @@index([resetAt])
 }

@@ -402,6 +402,9 @@ export async function setManualBcvRate(params: {
   parseIsoDateString(params.effectiveDate);
 
   return prisma.$transaction(async (tx) => {
+    // Mismo lock por fecha valor que syncAutomaticBcvRate para evitar race conditions
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`bcv_sync:${params.effectiveDate}`}))`;
+
     const latestOverall = await tx.bcvRate.findFirst({
       orderBy: [{ effectiveDate: "desc" }, { createdAt: "desc" }],
       select: { value: true },

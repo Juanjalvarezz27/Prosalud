@@ -1,112 +1,205 @@
 import * as React from "react";
-import { AccessDenied } from "@/src/components/auth/access-denied";
-import { CollectionAlertsCard } from "@/src/components/dashboard/collection-alerts-card";
-import { DashboardFiltersBar } from "@/src/components/dashboard/dashboard-filters-bar";
-import { DashboardKpisGrid } from "@/src/components/dashboard/dashboard-kpis";
-import { DashboardSkeleton } from "@/src/components/dashboard/dashboard-skeleton";
-import { MonthlySalesChart } from "@/src/components/dashboard/monthly-sales-chart";
-import { PaymentMethodsCard } from "@/src/components/dashboard/payment-methods-card";
-import { RankingsSection } from "@/src/components/dashboard/rankings-section";
+import Link from "next/link";
+import {
+  ArrowRight,
+  BarChart3,
+  Calendar,
+  ClipboardList,
+  FileText,
+  Package,
+  TrendingUp,
+  Users,
+  Wallet,
+} from "lucide-react";
 import { AppShell } from "@/src/components/layout/app-shell";
-import { checkPagePermission } from "@/src/lib/auth/current-user";
+import { Badge, Card, CardDescription, CardHeader, CardTitle, Skeleton } from "@/src/components/ui";
+import { requireUser } from "@/src/lib/auth/current-user";
 import { getBcvIndicatorData } from "@/src/lib/bcv/queries";
-import { getDashboardStats } from "@/src/lib/dashboard/queries";
+import { formatCaracasIsoDate, formatDateVe } from "@/src/lib/dates";
 
-interface HomePageProps {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+const QUICK_LINKS = [
+  {
+    href: "/cotizaciones/nueva",
+    title: "Nueva cotización",
+    description: "Prepara un presupuesto rápido o para un cliente registrado.",
+    icon: ClipboardList,
+    accent: "bg-[var(--ps-green-soft)] text-[var(--ps-green-700)]",
+  },
+  {
+    href: "/notas?new=1",
+    title: "Nueva nota de entrega",
+    description: "Emite una nota directa a crédito o contado.",
+    icon: FileText,
+    accent: "bg-sky-50 text-sky-700",
+  },
+  {
+    href: "/cobranza",
+    title: "Cobranza",
+    description: "Revisa saldos pendientes y registra abonos en $ o Bs.",
+    icon: Wallet,
+    accent: "bg-amber-50 text-amber-700",
+  },
+  {
+    href: "/estadisticas",
+    title: "Estadísticas",
+    description: "Consulta ventas, cobros mensuales, alertas y rankings.",
+    icon: BarChart3,
+    accent: "bg-indigo-50 text-indigo-700",
+  },
+  {
+    href: "/productos",
+    title: "Productos",
+    description: "Consulta precios en divisas, referencial y Bs.",
+    icon: Package,
+    accent: "bg-emerald-50 text-emerald-700",
+  },
+  {
+    href: "/clientes",
+    title: "Clientes",
+    description: "Directorio, RIF, teléfonos y estado de cuenta.",
+    icon: Users,
+    accent: "bg-slate-100 text-slate-700",
+  },
+];
+
+function HomeWelcomeSkeleton() {
+  return (
+    <div className="ps-canvas min-h-screen w-full p-4 sm:p-6">
+      <div className="mx-auto max-w-6xl space-y-4">
+        <Skeleton className="h-36 w-full rounded-[var(--ps-radius-xl)]" />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <Skeleton className="h-28 w-full rounded-[var(--ps-radius-xl)]" />
+          <Skeleton className="h-28 w-full rounded-[var(--ps-radius-xl)]" />
+          <Skeleton className="h-28 w-full rounded-[var(--ps-radius-xl)]" />
+        </div>
+      </div>
+    </div>
+  );
 }
 
-async function AuthenticatedHome({ searchParams }: HomePageProps) {
-  const { user, allowed, deniedMessage } = await checkPagePermission(
-    "/",
-    "stats:read"
-  );
-  const [bcvIndicator, resolvedParams] = await Promise.all([
-    getBcvIndicatorData(),
-    searchParams,
-  ]);
+async function AuthenticatedWelcome() {
+  const user = await requireUser("/");
+  const bcvIndicator = await getBcvIndicatorData();
 
   const isAdmin = user.role === "ADMIN";
   const userRole = isAdmin ? "admin" : "trabajador";
   const roleLabel = isAdmin ? "Administrador" : "Trabajador";
-
-  if (!allowed) {
-    return (
-      <AppShell
-        title="Panel Principal"
-        subtitle={`Sesión activa: ${user.name} · ${roleLabel}`}
-        bcvIndicator={bcvIndicator}
-        userName={user.name}
-        userRole={userRole}
-      >
-        <AccessDenied message={deniedMessage} />
-      </AppShell>
-    );
-  }
-
-  const stats = await getDashboardStats(resolvedParams);
-  const numericBcvRate = bcvIndicator.value
-    ? Number(bcvIndicator.value)
-    : null;
+  const todayLabel = formatDateVe(formatCaracasIsoDate(new Date()));
 
   return (
     <AppShell
-      title="Panel Principal"
-      subtitle={`Sesión activa: ${user.name} · ${roleLabel}${
-        isAdmin ? "" : " · Estadísticas en solo lectura"
-      }`}
+      title="Inicio"
+      subtitle={`Sesión activa: ${user.name} · ${roleLabel}`}
       bcvIndicator={bcvIndicator}
       userName={user.name}
       userRole={userRole}
     >
-      <div className="space-y-4">
-        <DashboardFiltersBar
-          key={`${stats.filters.from}:${stats.filters.to}`}
-          filters={stats.filters}
-          bcvIndicator={bcvIndicator}
-        />
-
-        <DashboardKpisGrid
-          kpis={stats.kpis}
-          receivables={stats.receivables}
-        />
-
-        <section
-          aria-label="Evolución y alertas de cobro"
-          className="grid grid-cols-1 gap-4 lg:grid-cols-12"
-        >
-          <div className="lg:col-span-7">
-            <MonthlySalesChart data={stats.monthlySales} />
+      <div className="space-y-6">
+        <Card layer={2} padding="lg" className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ps-text-secondary)]">
+              <Calendar className="h-3.5 w-3.5 text-[var(--ps-green-700)]" aria-hidden="true" />
+              <span>{todayLabel} · Venezuela</span>
+            </div>
+            <h2 className="text-xl font-bold tracking-tight text-[var(--ps-text)] sm:text-2xl">
+              Bienvenido, {user.name}
+            </h2>
+            <p className="max-w-xl text-sm text-[var(--ps-text-secondary)]">
+              Gestiona cotizaciones, notas de entrega, cobranza y catálogo desde los accesos directos o el menú lateral.
+            </p>
           </div>
-          <div className="lg:col-span-5">
-            <CollectionAlertsCard
-              alerts={stats.alerts}
-              totalAlertsCount={stats.totalAlertsCount}
-              bcvRate={numericBcvRate}
-            />
+
+          <div className="flex shrink-0 flex-col gap-2 rounded-2xl border border-[var(--ps-border)] bg-white/85 px-5 py-4 shadow-xs sm:min-w-64">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--ps-text-secondary)]">
+                <TrendingUp className="h-3.5 w-3.5 text-[var(--ps-green-700)]" aria-hidden="true" />
+                Tasa BCV del día
+              </span>
+              <Badge
+                variant={
+                  !bcvIndicator.hasRate
+                    ? "danger"
+                    : bcvIndicator.isOutdated
+                      ? "warning"
+                      : "success"
+                }
+                hideDefaultIcon
+              >
+                {!bcvIndicator.hasRate
+                  ? "Sin tasa"
+                  : bcvIndicator.isOutdated
+                    ? "Desactualizada"
+                    : "Vigente"}
+              </Badge>
+            </div>
+            <p className="text-2xl font-bold tracking-tight text-[var(--ps-text)] ps-tabular">
+              {bcvIndicator.formattedValue}
+            </p>
+            {bcvIndicator.effectiveDate ? (
+              <p className="text-xs text-[var(--ps-text-secondary)]">
+                Fecha valor: {formatDateVe(bcvIndicator.effectiveDate)}
+              </p>
+            ) : null}
+          </div>
+        </Card>
+
+        <section aria-label="Accesos directos" className="space-y-3">
+          <CardHeader>
+            <CardTitle>Accesos directos</CardTitle>
+            <CardDescription>
+              Elige una sección para comenzar a trabajar
+            </CardDescription>
+          </CardHeader>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {QUICK_LINKS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className="group block rounded-[var(--ps-radius-xl)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ps-green-700)]"
+                >
+                  <Card
+                    layer={1}
+                    padding="md"
+                    className="flex h-full items-start justify-between gap-3 transition-transform duration-150 group-hover:-translate-y-0.5"
+                  >
+                    <div className="flex items-start gap-3">
+                      <span
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${item.accent}`}
+                      >
+                        <Icon className="h-5 w-5" aria-hidden="true" />
+                      </span>
+                      <div className="space-y-1">
+                        <p className="text-sm font-semibold text-[var(--ps-text)] group-hover:text-[var(--ps-green-700)]">
+                          {item.title}
+                        </p>
+                        <p className="text-xs leading-relaxed text-[var(--ps-text-secondary)]">
+                          {item.description}
+                        </p>
+                      </div>
+                    </div>
+                    <ArrowRight
+                      className="mt-1 h-4 w-4 shrink-0 text-[var(--ps-text-secondary)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--ps-green-700)]"
+                      aria-hidden="true"
+                    />
+                  </Card>
+                </Link>
+              );
+            })}
           </div>
         </section>
-
-        <PaymentMethodsCard
-          paymentMethods={stats.paymentMethods}
-          receivables={stats.receivables}
-        />
-
-        <RankingsSection
-          topProducts={stats.rankings.topProducts}
-          topClients={stats.rankings.topClients}
-          salesByWorker={stats.rankings.salesByWorker}
-        />
       </div>
     </AppShell>
   );
 }
 
-// Panel principal autenticado (sin sesión redirige a /login)
-export default function Home({ searchParams }: HomePageProps) {
+// Pantalla inicial ligera de bienvenida, tasa BCV y accesos directos
+export default function Home() {
   return (
-    <React.Suspense fallback={<DashboardSkeleton />}>
-      <AuthenticatedHome searchParams={searchParams} />
+    <React.Suspense fallback={<HomeWelcomeSkeleton />}>
+      <AuthenticatedWelcome />
     </React.Suspense>
   );
 }

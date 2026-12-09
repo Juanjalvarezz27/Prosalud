@@ -82,6 +82,7 @@ describe("6.6 Anulación de notas de entrega (R11 / R12)", () => {
 
   after(async () => {
     if (createdNoteIds.length > 0) {
+      await prisma.payment.deleteMany({ where: { deliveryNoteId: { in: createdNoteIds } } });
       await prisma.deliveryNote.deleteMany({ where: { id: { in: createdNoteIds } } });
     }
     const remainingNotes = await prisma.deliveryNote.count();

@@ -1,5 +1,5 @@
 import { prisma } from "@/src/lib/prisma";
-import { Prisma } from "@/src/generated/prisma/client";
+import type { Prisma } from "@/src/generated/prisma/client";
 import { readProductsExcelBuffer, type RawExcelProductRow } from "./excel-reader";
 import {
   paginateImportPlanRows,
@@ -159,10 +159,12 @@ export async function applyProductsImportFromBuffer(params: {
         }
       }
 
-      // 2. Crear productos nuevos en lote (incluyendo incompletos y sin precio según S1)
-      if (createRows.length > 0) {
+      // 2. Crear productos nuevos en lotes de 1.000 (evita límite de parámetros de PostgreSQL)
+      const CREATE_BATCH_SIZE = 1_000;
+      for (let i = 0; i < createRows.length; i += CREATE_BATCH_SIZE) {
+        const batch = createRows.slice(i, i + CREATE_BATCH_SIZE);
         await tx.product.createMany({
-          data: createRows.map((row) => ({
+          data: batch.map((row) => ({
             categoryId: catIdByKey.get(row.normalizedCategoryName)!,
             description: row.description,
             normalizedDescription: row.normalizedDescription,
@@ -175,17 +177,13 @@ export async function applyProductsImportFromBuffer(params: {
         });
       }
 
-      // 3. Actualizar solo productos con cambio de precio mediante lote SQL parametrizado
-      const BATCH_SIZE = 400;
+      // 3. Actualizar solo productos con cambio de precio mediante UNNEST (4 parámetros totales)
+      if (updateRows.length > 0) {
+        const ids = updateRows.map((row) => row.existingProductId!);
+        const pdList = updateRows.map((row) => row.priceDivisas);
+        const prList = updateRows.map((row) => row.priceReferencial);
+        const psList = updateRows.map((row) => row.priceStatus);
 
-      for (let i = 0; i < updateRows.length; i += BATCH_SIZE) {
-        const batch = updateRows.slice(i, i + BATCH_SIZE);
-        const valuesSql = Prisma.join(
-          batch.map(
-            (row) =>
-              Prisma.sql`(${row.existingProductId!}, ${row.priceDivisas}, ${row.priceReferencial}, ${row.priceStatus})`
-          )
-        );
         await tx.$executeRaw`
           UPDATE "Product" AS p
           SET
@@ -193,7 +191,12 @@ export async function applyProductsImportFromBuffer(params: {
             "priceReferencial" = v.pr::numeric(14, 2),
             "priceStatus" = v.ps::"ProductPriceStatus",
             "updatedAt" = NOW()
-          FROM (VALUES ${valuesSql}) AS v(id, pd, pr, ps)
+          FROM UNNEST(
+            ${ids}::text[],
+            ${pdList}::text[],
+            ${prList}::text[],
+            ${psList}::text[]
+          ) AS v(id, pd, pr, ps)
           WHERE p."id" = v.id
         `;
       }

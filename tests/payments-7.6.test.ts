@@ -84,6 +84,7 @@ describe("7.6 Pago al emitir, contado y crédito (R8 / S4 / Anexo A.3)", () => {
 
   after(async () => {
     if (createdNoteIds.length > 0) {
+      await prisma.payment.deleteMany({ where: { deliveryNoteId: { in: createdNoteIds } } });
       await prisma.deliveryNote.deleteMany({ where: { id: { in: createdNoteIds } } });
     }
     if (createdQuoteIds.length > 0) {

@@ -170,7 +170,7 @@ export function PaymentCollectionForm({
     [draftKey]
   );
 
-  const submitIdempotencyKeyRef = React.useRef<string | null>(null);
+  const [submitIdempotencyKey, setSubmitIdempotencyKey] = React.useState<string | null>(null);
 
   const setMode = React.useCallback(
     (u: React.SetStateAction<PaymentMode>) => updateDraftField("mode", u),
@@ -352,19 +352,20 @@ export function PaymentCollectionForm({
       ? preview.calc
       : null;
 
-  async function handleSubmit() {
+  const handleSubmit = React.useCallback(async () => {
     if (!preview.ok || submitting) return;
     setSubmitting(true);
 
     try {
-      if (!submitIdempotencyKeyRef.current) {
-        submitIdempotencyKeyRef.current = crypto.randomUUID();
+      const idempotencyKey = submitIdempotencyKey ?? crypto.randomUUID();
+      if (!submitIdempotencyKey) {
+        setSubmitIdempotencyKey(idempotencyKey);
       }
       const res = await fetch(`/api/delivery-notes/${note.id}/payments`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Idempotency-Key": submitIdempotencyKeyRef.current,
+          "Idempotency-Key": idempotencyKey,
         },
         body: JSON.stringify({
           mode,
@@ -383,12 +384,12 @@ export function PaymentCollectionForm({
 
       if (!res.ok || !data?.payment) {
         if (res.status >= 400 && res.status < 500) {
-          submitIdempotencyKeyRef.current = null;
+          setSubmitIdempotencyKey(null);
         }
         notify.error(data?.error ?? "No se pudo registrar el pago.");
         return;
       }
-      submitIdempotencyKeyRef.current = null;
+      setSubmitIdempotencyKey(null);
 
       notify.success(
         data.payment.status === "PAID"
@@ -401,7 +402,23 @@ export function PaymentCollectionForm({
     } finally {
       setSubmitting(false);
     }
-  }
+  }, [
+    bsLineIds,
+    cashLineIds,
+    manualCashOrder,
+    mode,
+    note.id,
+    note.noteNumber,
+    onPaid,
+    preview,
+    selectedCashLineIds,
+    submitIdempotencyKey,
+    submitting,
+  ]);
+
+  const handleSubmitAction = React.useCallback(() => {
+    void handleSubmit();
+  }, [handleSubmit]);
 
   const content = (
     <div className="space-y-5">
@@ -1016,7 +1033,7 @@ export function PaymentCollectionForm({
         {renderContainer(content, {
           canSubmit: preview.ok,
           submitting,
-          submit: () => void handleSubmit(),
+          submit: handleSubmitAction,
         })}
       </>
     );

@@ -4,6 +4,9 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: false,
+  outputFileTracingIncludes: {
+    "/api/**": ["./src/lib/pdf/fonts/*.ttf", "./public/logo.png"],
+  },
   turbopack: {
     rules: {
       "*.css": {

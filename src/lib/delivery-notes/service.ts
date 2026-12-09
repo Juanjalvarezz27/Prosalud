@@ -1,4 +1,5 @@
 import type { DiscountType } from "../../generated/prisma/client.js";
+import { getTargetBcvEffectiveDate } from "../bcv/dates.ts";
 import { getActiveBcvRate } from "../bcv/service.ts";
 import {
   addCaracasDays,
@@ -18,7 +19,7 @@ import {
   type InitialPaymentPayload,
 } from "../payments/service.ts";
 import { prisma } from "../prisma.ts";
-import { purgeExpiredQuotes } from "../quotes/queries.ts";
+import { getExpiredQuotesCutoffUtc } from "../quotes/queries.ts";
 import {
   prepareValidatedQuote,
   type QuoteActor,
@@ -152,17 +153,35 @@ export async function createDirectDeliveryNote(
 
   try {
     const created = await prisma.$transaction(async (tx) => {
+      if (!client.id) {
+        throw new Error("CLIENT_INACTIVE");
+      }
+      const latestClient = await tx.client.findUnique({
+        where: { id: client.id },
+        select: {
+          id: true,
+          name: true,
+          rif: true,
+          address: true,
+          phone: true,
+          isActive: true,
+        },
+      });
+      if (!latestClient || !latestClient.isActive) {
+        throw new Error("CLIENT_INACTIVE");
+      }
+
       const seq = await getNextDeliveryNoteSequence(tx);
 
       const note = await tx.deliveryNote.create({
         data: {
           sequenceNumber: seq.sequenceNumber,
           noteNumber: seq.noteNumber,
-          clientId: client.id,
-          clientNameSnapshot: client.name,
-          clientRifSnapshot: client.rif,
-          clientAddressSnapshot: client.address,
-          clientPhoneSnapshot: client.phone,
+          clientId: latestClient.id,
+          clientNameSnapshot: latestClient.name,
+          clientRifSnapshot: latestClient.rif,
+          clientAddressSnapshot: latestClient.address,
+          clientPhoneSnapshot: latestClient.phone,
           bcvRateSnapshot: bcvRateValue,
           bcvRateDateSnapshot: bcvRateDate,
           discountType: globalDiscount?.type ?? null,
@@ -274,7 +293,8 @@ export async function createDirectDeliveryNote(
 export async function getQuoteConversionPreview(
   quoteId: string
 ): Promise<ServiceResult<QuoteConversionPreview>> {
-  await purgeExpiredQuotes();
+  const now = new Date();
+  const cutoffStartUtc = getExpiredQuotesCutoffUtc(now);
 
   const quote = await prisma.quote.findUnique({
     where: { id: quoteId },
@@ -293,6 +313,7 @@ export async function getQuoteConversionPreview(
       totalRef: true,
       totalDivisas: true,
       totalBs: true,
+      createdAt: true,
       convertedAt: true,
       convertedToNoteNumber: true,
       items: {
@@ -311,7 +332,7 @@ export async function getQuoteConversionPreview(
     },
   });
 
-  if (!quote) {
+  if (!quote || (!quote.convertedAt && quote.createdAt < cutoffStartUtc)) {
     return {
       ok: false,
       error: "La cotización no existe o venció su vigencia de 7 días.",
@@ -427,7 +448,7 @@ export async function convertQuoteToDeliveryNote(
   if (initialPayment) {
     const resolvedPreview = resolveInitialPaymentPayload(
       initialPayment,
-      Array.from({ length: 100 }, (_, idx) => `idx_${idx}`)
+      Array.from({ length: preview.lines.length }, (_, idx) => `idx_${idx}`)
     );
     if (!resolvedPreview.ok) {
       return { ok: false, error: resolvedPreview.error, status: 400 };
@@ -472,6 +493,7 @@ export async function convertQuoteToDeliveryNote(
 
   const emissionNow = options?.issuedAt ?? new Date();
   const dueDate = computeDueDateIso(emissionNow);
+  const targetEffectiveDate = getTargetBcvEffectiveDate(emissionNow);
 
   try {
     const created = await prisma.$transaction(async (tx) => {
@@ -495,6 +517,7 @@ export async function convertQuoteToDeliveryNote(
           },
         }),
         tx.bcvRate.findFirst({
+          where: { effectiveDate: { lte: targetEffectiveDate } },
           orderBy: [{ effectiveDate: "desc" }, { createdAt: "desc" }],
           select: { value: true, effectiveDate: true },
         }),
@@ -512,19 +535,17 @@ export async function convertQuoteToDeliveryNote(
 
       const activeRateValue = latestRate?.value.toString() ?? preview.currentBcvRate;
       const activeRateDate = latestRate?.effectiveDate ?? preview.currentBcvRateDate;
-      if (
-        activeRateValue !== preview.currentBcvRate &&
-        payload.confirmRateChange === false
-      ) {
+      const activeRateScaled = parseRate(activeRateValue);
+      const previewRateScaled = parseRate(preview.currentBcvRate);
+      const rateChangedInTx = activeRateScaled !== previewRateScaled;
+      if (rateChangedInTx && payload.confirmRateChange === false) {
         throw new Error("RATE_CHANGED_CONCURRENTLY");
       }
 
-      const activeRateScaled = parseRate(activeRateValue);
-      const totalBsCents =
-        activeRateValue === preview.currentBcvRate
-          ? parseCents(preview.newTotalBs)
-          : (parseCents(quote.totalRef.toString()) * activeRateScaled + 50_000_000n) /
-            100_000_000n;
+      const totalBsCents = !rateChangedInTx
+        ? parseCents(preview.newTotalBs)
+        : (parseCents(quote.totalRef.toString()) * activeRateScaled + 50_000_000n) /
+          100_000_000n;
       const totalBsStr = centsToDecimalString(totalBsCents);
 
       const totalsForAllocation: CalculatedQuoteTotals = {
@@ -641,8 +662,8 @@ export async function convertQuoteToDeliveryNote(
           tx,
           noteId: note.id,
           validated: validated.data,
-          bcvRateValue: preview.currentBcvRate,
-          bcvRateDate: preview.currentBcvRateDate,
+          bcvRateValue: activeRateValue,
+          bcvRateDate: activeRateDate,
           actor,
           paidAt: emissionNow,
         });
@@ -710,6 +731,10 @@ export async function convertQuoteToDeliveryNote(
         status: 400,
       };
     }
+    console.error(
+      "[delivery-notes/convert] Error inesperado:",
+      err instanceof Error ? err.message : "unknown"
+    );
     return { ok: false, error: "Error al convertir cotización.", status: 500 };
   }
 }

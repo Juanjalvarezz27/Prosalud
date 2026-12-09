@@ -43,15 +43,28 @@ export function parseDecimalToScaled(
     return input * 10n ** BigInt(scale);
   }
 
-  const raw = typeof input === "number" ? input.toString() : input.trim();
+  let raw: string;
+  if (typeof input === "number") {
+    if (!Number.isFinite(input)) {
+      throw new Error(`Valor decimal inválido: "${input}"`);
+    }
+    // Evita notación científica (p. ej. 1e-7) preservando escala exacta
+    raw = input.toFixed(scale).replace(/\.?0+$/, "") || "0";
+  } else {
+    raw = input.trim();
+  }
   if (!raw) {
     throw new Error("Valor decimal vacío");
   }
 
-  // Soporta formato estándar ("1234.56") o venezolano ("1.234,56")
+  // Soporta formato estándar ("1,234.56" / "1234.56") y venezolano ("1.234,56" / "1234,56")
   let normalized = raw.replace(/\s+/g, "");
   if (normalized.includes(",") && normalized.includes(".")) {
-    normalized = normalized.replace(/\./g, "").replace(",", ".");
+    if (normalized.lastIndexOf(".") > normalized.lastIndexOf(",")) {
+      normalized = normalized.replace(/,/g, "");
+    } else {
+      normalized = normalized.replace(/\./g, "").replace(",", ".");
+    }
   } else if (normalized.includes(",")) {
     normalized = normalized.replace(",", ".");
   }

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { connection } from "next/server";
+import { after, connection } from "next/server";
 import type { BcvRateSource, Prisma } from "@/src/generated/prisma/client";
 import { prisma } from "@/src/lib/prisma";
 import {
@@ -36,14 +36,23 @@ const VALID_SOURCES = new Set<BcvRateSource>([
   "MANUAL",
 ]);
 
-// Obtiene el indicador global de tasa BCV con captura bajo demanda (D1, deduplicado por request)
+// Obtiene el indicador global de tasa BCV desde BD sin bloquear el SSR (D1, deduplicado por request)
 export const getBcvIndicatorData = React.cache(
   async (sync = true): Promise<BcvIndicatorData> => {
     await connection();
     const now = new Date();
-    const active = sync
-      ? (await ensureFreshBcvRate(now)).active
-      : await getActiveBcvRate(now);
+    const active = await getActiveBcvRate(now);
+
+    // Solo sincroniza en segundo plano si falta la tasa vigente o está desactualizada
+    if (sync && (!active || active.isOutdated)) {
+      try {
+        after(async () => {
+          await ensureFreshBcvRate(new Date()).catch(() => {});
+        });
+      } catch {
+        // Fuera de contexto de request de Next.js (p. ej. scripts/tests)
+      }
+    }
 
     return buildBcvIndicatorData(active, now);
   }

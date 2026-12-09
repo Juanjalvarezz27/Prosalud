@@ -22,12 +22,17 @@ function createPrismaClient() {
   const maxPoolConnections = Number(
     process.env.PG_POOL_MAX ?? (process.env.NODE_ENV === "production" ? 3 : 5)
   );
+  const clampedMax =
+    Number.isFinite(maxPoolConnections) && maxPoolConnections > 0
+      ? Math.min(Math.floor(maxPoolConnections), 20)
+      : 3;
   const adapter = new PrismaPg({
     connectionString,
-    max: Number.isFinite(maxPoolConnections) && maxPoolConnections > 0 ? maxPoolConnections : 3,
-    idleTimeoutMillis: 15_000,
+    max: clampedMax,
+    idleTimeoutMillis: 5_000,
     connectionTimeoutMillis: 10_000,
-    keepAlive: true,
+    allowExitOnIdle: true,
+    keepAlive: process.env.NODE_ENV !== "production",
     keepAliveInitialDelayMillis: 10_000,
   });
   return new PrismaClient({ adapter });

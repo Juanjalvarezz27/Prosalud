@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  BarChart3,
   Building2,
   ClipboardList,
   FileText,
@@ -24,9 +25,15 @@ export interface NavItem {
 export const APP_NAV_ITEMS: NavItem[] = [
   {
     id: "panel",
-    label: "Panel",
+    label: "Inicio",
     href: "/",
     icon: LayoutDashboard,
+  },
+  {
+    id: "estadisticas",
+    label: "Estadísticas",
+    href: "/estadisticas",
+    icon: BarChart3,
   },
   {
     id: "cotizaciones",

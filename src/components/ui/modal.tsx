@@ -36,16 +36,16 @@ function useDialogPresence(open: boolean, onExitComplete?: () => void) {
   const [isPresent, setIsPresent] = React.useState(open);
   const onExitCompleteRef = React.useRef(onExitComplete);
 
+  if (open && !isPresent) {
+    setIsPresent(true);
+  }
+
   React.useEffect(() => {
     onExitCompleteRef.current = onExitComplete;
   }, [onExitComplete]);
 
   React.useEffect(() => {
-    if (open) {
-      setIsPresent(true);
-      return;
-    }
-    if (!isPresent) return;
+    if (open || !isPresent) return;
 
     const delay = window.matchMedia("(prefers-reduced-motion: reduce)").matches
       ? 0

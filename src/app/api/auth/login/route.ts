@@ -2,10 +2,10 @@ import { NextResponse } from "next/server";
 import { readJsonObject } from "@/src/lib/api/http";
 import { prisma } from "@/src/lib/prisma";
 import {
-  clearLoginFailures,
-  checkLoginRateLimit,
+  clearLoginFailuresDb,
+  checkLoginRateLimitDb,
   extractClientIp,
-  recordLoginFailure,
+  recordLoginFailureDb,
 } from "@/src/lib/auth/login-rate-limit";
 import {
   MAX_PASSWORD_LENGTH,
@@ -61,7 +61,7 @@ export async function POST(request: Request) {
     }
 
     const clientIp = extractClientIp(request);
-    const limit = checkLoginRateLimit(clientIp, email);
+    const limit = await checkLoginRateLimitDb(clientIp, email);
     if (!limit.allowed) {
       return NextResponse.json(
         {
@@ -94,7 +94,7 @@ export async function POST(request: Request) {
     );
 
     if (!user || !passwordValid) {
-      recordLoginFailure(clientIp, email);
+      await recordLoginFailureDb(clientIp, email);
       return NextResponse.json(
         { error: "Credenciales inválidas. Verifica tu correo y contraseña." },
         { status: 401 }
@@ -110,7 +110,7 @@ export async function POST(request: Request) {
       );
     }
 
-    clearLoginFailures(clientIp, email);
+    await clearLoginFailuresDb(clientIp, email);
 
     const token = signSessionToken({
       userId: user.id,

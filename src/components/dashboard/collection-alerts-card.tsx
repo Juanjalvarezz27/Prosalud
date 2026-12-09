@@ -2,7 +2,13 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { AlertCircle, Clock, MessageCircle } from "lucide-react";
+import {
+  AlertCircle,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  MessageCircle,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   Badge,
@@ -13,7 +19,10 @@ import {
   IconActionButton,
 } from "@/src/components/ui";
 import { WhatsAppPhoneModal } from "@/src/components/whatsapp/whatsapp-phone-modal";
-import type { CollectionAlertItem } from "@/src/lib/dashboard/queries";
+import type {
+  ClientOpenNoteSummary,
+  CollectionAlertItem,
+} from "@/src/lib/dashboard/queries";
 import { formatNumberVe } from "@/src/lib/format";
 import {
   buildCollectionReminderWhatsAppMessage,
@@ -23,6 +32,7 @@ import {
 
 interface CollectionAlertsCardProps {
   alerts: CollectionAlertItem[];
+  clientOpenNotesByClientKey: Record<string, ClientOpenNoteSummary[]>;
   totalAlertsCount: number;
   bcvRate: number | null;
 }
@@ -37,16 +47,25 @@ function formatDueBadge(daysRemaining: number, isOverdue: boolean): string {
   return `Vence en ${daysRemaining}d`;
 }
 
+const ALERTS_PER_PAGE = 10;
+
 export function CollectionAlertsCard({
   alerts,
+  clientOpenNotesByClientKey,
   totalAlertsCount,
   bcvRate,
 }: CollectionAlertsCardProps) {
+  const [page, setPage] = React.useState(1);
   const [whatsappTarget, setWhatsappTarget] =
     React.useState<CollectionAlertItem | null>(null);
   const [phoneOverrides, setPhoneOverrides] = React.useState<
     Record<string, string>
   >({});
+
+  const totalPages = Math.max(1, Math.ceil(alerts.length / ALERTS_PER_PAGE));
+  const currentPage = Math.min(page, totalPages);
+  const startIdx = (currentPage - 1) * ALERTS_PER_PAGE;
+  const visibleAlerts = alerts.slice(startIdx, startIdx + ALERTS_PER_PAGE);
 
   function handleSendReminder(
     alert: CollectionAlertItem,
@@ -60,12 +79,22 @@ export function CollectionAlertsCard({
       return;
     }
 
+    const clientOpenNotes = clientOpenNotesByClientKey[alert.clientKey] ?? [
+      {
+        noteNumber: alert.noteNumber,
+        dueDate: alert.dueDate,
+        daysRemaining: alert.daysRemaining,
+        pendingRefBalance: alert.pendingRefBalance,
+        pendingDivisas: alert.pendingDivisas,
+      },
+    ];
+
     const message = buildCollectionReminderWhatsAppMessage({
       clientName: alert.clientName,
       totalPendingRef: alert.clientPendingRef,
       totalPendingDivisas: alert.clientPendingDivisas,
       bcvRate,
-      openNotes: alert.clientOpenNotes.map((note) => ({
+      openNotes: clientOpenNotes.map((note) => ({
         noteNumber: note.noteNumber,
         dueDate: note.dueDate,
         daysRemaining: note.daysRemaining,
@@ -80,7 +109,7 @@ export function CollectionAlertsCard({
 
   return (
     <>
-      <Card layer={1} padding="lg" className="flex h-full flex-col justify-between">
+      <Card layer={1} padding="lg" className="flex h-full min-w-0 flex-col justify-between">
         <div>
           <div className="flex items-start justify-between gap-2">
             <CardHeader>
@@ -91,6 +120,7 @@ export function CollectionAlertsCard({
             </CardHeader>
             <Badge
               variant={totalAlertsCount > 0 ? "warning" : "success"}
+              hideDefaultIcon
               className="shrink-0 ps-tabular"
             >
               {totalAlertsCount}
@@ -107,8 +137,8 @@ export function CollectionAlertsCard({
               </p>
             </div>
           ) : (
-            <ul className="mt-4 space-y-2.5">
-              {alerts.map((alert) => {
+            <ul className="mt-4 grid grid-cols-1 gap-2.5 md:grid-cols-2">
+              {visibleAlerts.map((alert) => {
                 const targetHref = alert.clientId
                   ? `/clientes/${encodeURIComponent(alert.clientId)}`
                   : `/cobranza?bucket=${alert.isOverdue ? "overdue" : "due_soon"}`;
@@ -122,19 +152,21 @@ export function CollectionAlertsCard({
                       href={targetHref}
                       className="min-w-0 flex-1 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ps-green-700)]"
                     >
-                      <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="flex items-center justify-between gap-2">
                         <span className="truncate text-sm font-semibold text-[var(--ps-text)]">
                           {alert.clientName}
                         </span>
                         <Badge
                           variant={alert.isOverdue ? "danger" : "warning"}
-                          className="shrink-0 gap-1 whitespace-nowrap ps-tabular"
+                          icon={
+                            alert.isOverdue ? (
+                              <AlertCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
+                            ) : (
+                              <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                            )
+                          }
+                          className="shrink-0 whitespace-nowrap ps-tabular"
                         >
-                          {alert.isOverdue ? (
-                            <AlertCircle className="h-3 w-3" aria-hidden="true" />
-                          ) : (
-                            <Clock className="h-3 w-3" aria-hidden="true" />
-                          )}
                           {formatDueBadge(alert.daysRemaining, alert.isOverdue)}
                         </Badge>
                       </div>
@@ -162,18 +194,47 @@ export function CollectionAlertsCard({
           )}
         </div>
 
-        <div className="mt-4 flex items-center justify-between border-t border-[var(--ps-border)] pt-3 text-xs">
-          <span className="text-[var(--ps-text-secondary)]">
-            {totalAlertsCount > alerts.length
-              ? `Mostrando ${alerts.length} de ${totalAlertsCount} alertas`
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ps-border)] pt-3 text-xs">
+          <span className="text-[var(--ps-text-secondary)] ps-tabular">
+            {alerts.length > ALERTS_PER_PAGE
+              ? `Mostrando ${startIdx + 1}–${Math.min(startIdx + ALERTS_PER_PAGE, alerts.length)} de ${alerts.length} alertas`
               : "Toca una alerta para ver al cliente"}
           </span>
-          <Link
-            href="/cobranza?bucket=overdue"
-            className="font-semibold text-[var(--ps-green-700)] hover:underline"
-          >
-            Ver cobranza →
-          </Link>
+
+          <div className="flex items-center gap-3">
+            {totalPages > 1 && (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  disabled={currentPage <= 1}
+                  aria-label="Página anterior de alertas"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--ps-border)] bg-white text-[var(--ps-text)] transition-colors hover:bg-[var(--ps-surface-subtle)] disabled:pointer-events-none disabled:opacity-40"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+                <span className="min-w-[4.5rem] text-center font-medium text-[var(--ps-text-secondary)] ps-tabular">
+                  Pág. {currentPage} / {totalPages}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={currentPage >= totalPages}
+                  aria-label="Página siguiente de alertas"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--ps-border)] bg-white text-[var(--ps-text)] transition-colors hover:bg-[var(--ps-surface-subtle)] disabled:pointer-events-none disabled:opacity-40"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            )}
+
+            <Link
+              href="/cobranza?bucket=overdue"
+              className="whitespace-nowrap font-semibold text-[var(--ps-green-700)] hover:underline"
+            >
+              Ver cobranza →
+            </Link>
+          </div>
         </div>
       </Card>
 

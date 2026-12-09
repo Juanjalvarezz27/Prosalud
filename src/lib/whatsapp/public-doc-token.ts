@@ -7,14 +7,23 @@ export type VerifiedPublicDocToken =
   | { version: 2; kind: PublicDocKind; docNumber: string };
 
 const TOKEN_DOMAIN = "prosalud-public-doc-v1";
-const PRETTY_SIG_HEX_LENGTH = 16; // 64 bits HMAC-SHA256
+const PRETTY_SIG_HEX_LENGTH = 32; // 128 bits HMAC-SHA256
 
 function getSigningSecret(): string {
-  const secret = process.env.AUTH_SECRET;
+  const secret = process.env.PUBLIC_DOC_SECRET || process.env.AUTH_SECRET;
   if (!secret || secret.length < 16) {
-    throw new Error("AUTH_SECRET no está configurada o es demasiado corta.");
+    throw new Error(
+      "PUBLIC_DOC_SECRET o AUTH_SECRET no está configurada o es demasiado corta."
+    );
   }
   return secret;
+}
+
+function getVerificationSecrets(): string[] {
+  const candidates = [process.env.PUBLIC_DOC_SECRET, process.env.AUTH_SECRET].filter(
+    (s): s is string => typeof s === "string" && s.length >= 16
+  );
+  return Array.from(new Set(candidates));
 }
 
 function signEncodedPayload(encodedPayload: string, secret: string): string {
@@ -26,12 +35,13 @@ function signEncodedPayload(encodedPayload: string, secret: string): string {
 function signPrettyDocNumber(
   kind: PublicDocKind,
   docNumber: string,
-  secret: string
+  secret: string,
+  hexLength: number = PRETTY_SIG_HEX_LENGTH
 ): string {
   return createHmac("sha256", secret)
     .update(`${TOKEN_DOMAIN}:v2:${kind}:${docNumber}`)
     .digest("hex")
-    .slice(0, PRETTY_SIG_HEX_LENGTH);
+    .slice(0, hexLength);
 }
 
 // Genera un token corto y legible para compartir por WhatsApp:
@@ -88,15 +98,13 @@ function constantTimeEqualString(a: string, b: string): boolean {
 
 // Verifica tokens cortos v2 (nota-52-..., cot-0001-...) y tokens v1 por compatibilidad
 export function verifyPublicDocToken(token: string): VerifiedPublicDocToken | null {
-  let secret: string;
-  try {
-    secret = getSigningSecret();
-  } catch {
+  const secrets = getVerificationSecrets();
+  if (secrets.length === 0) {
     return null;
   }
 
-  // Formato v2: (nota|cot)-<numero>-<16hex>
-  const prettyMatch = /^(nota|cot)-(.+)-([0-9a-f]{16})$/.exec(token);
+  // Formato v2: (nota|cot)-<numero>-<32hex> (o <16hex> heredado)
+  const prettyMatch = /^(nota|cot)-(.+)-([0-9a-f]{32}|[0-9a-f]{16})$/.exec(token);
   if (prettyMatch) {
     const [, prefix, encodedBody, providedSig] = prettyMatch;
     let decodedBody: string;
@@ -115,8 +123,16 @@ export function verifyPublicDocToken(token: string): VerifiedPublicDocToken | nu
           ? decodedBody.slice(4)
           : `COT-${decodedBody}`;
 
-    const expectedSig = signPrettyDocNumber(kind, docNumber, secret);
-    if (!constantTimeEqualString(providedSig, expectedSig)) {
+    const matched = secrets.some((secret) => {
+      const expectedSig = signPrettyDocNumber(
+        kind,
+        docNumber,
+        secret,
+        providedSig.length
+      );
+      return constantTimeEqualString(providedSig, expectedSig);
+    });
+    if (!matched) {
       return null;
     }
 
@@ -130,8 +146,10 @@ export function verifyPublicDocToken(token: string): VerifiedPublicDocToken | nu
   const [encoded, providedSig] = parts;
   if (!encoded || !providedSig) return null;
 
-  const expectedSig = signEncodedPayload(encoded, secret);
-  if (!constantTimeEqualString(providedSig, expectedSig)) {
+  const matchedV1 = secrets.some((secret) =>
+    constantTimeEqualString(providedSig, signEncodedPayload(encoded, secret))
+  );
+  if (!matchedV1) {
     return null;
   }
 

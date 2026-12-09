@@ -135,45 +135,71 @@ export interface ClientAccountSummary {
   }>;
 }
 
-// Calcula exactamente por línea el saldo total y vencido en efectivo $ de las notas abiertas en SQL (5.6 / R16)
-async function getOpenReceivablesDivisasTotals(todayIso: string): Promise<{
-  totalReceivableDivisas: number;
-  totalOverdueDivisas: number;
-}> {
+// Consolida el resumen global de cuentas por cobrar en 1 sola consulta SQL (5.6 / R16)
+async function getOpenReceivablesSummary(
+  todayIso: string,
+  in3DaysIso: string
+): Promise<ReceivablesSummary> {
   const rows = await prisma.$queryRaw<
     Array<{
-      totalCents: string;
-      overdueCents: string;
+      totalReceivableRef: string;
+      totalOverdueRef: string;
+      totalReceivableDivisasCents: string;
+      totalOverdueDivisasCents: string;
+      openCount: number;
+      overdueCount: number;
+      dueSoonCount: number;
     }>
   >(Prisma.sql`
-    WITH item_divisas AS (
+    WITH open_notes AS (
       SELECT
+        dn."id",
         dn."dueDate",
-        CASE
-          WHEN i."pendingRefBalance" <= 0 OR i."totalRef" <= 0 THEN 0::numeric
-          ELSE FLOOR(
-            (
-              ((i."pendingRefBalance" * 100)::numeric(30, 0) * (i."totalDivisas" * 100)::numeric(30, 0) * 2)
-              + (i."totalRef" * 100)::numeric(30, 0)
-            ) / ((i."totalRef" * 100)::numeric(30, 0) * 2)
-          )
-        END AS "pendingDivisasCents"
-      FROM "DeliveryNoteItem" i
-      INNER JOIN "DeliveryNote" dn ON dn."id" = i."deliveryNoteId"
-      WHERE i."pendingRefBalance" > 0
-        AND dn."status" <> 'VOIDED'::"DeliveryNoteStatus"
+        dn."pendingRefBalance"
+      FROM "DeliveryNote" dn
+      WHERE dn."status" <> 'VOIDED'::"DeliveryNoteStatus"
         AND dn."pendingRefBalance" > 0
+    ),
+    open_item_divisas AS (
+      SELECT
+        i."deliveryNoteId",
+        COALESCE(SUM(
+          CASE
+            WHEN i."pendingRefBalance" <= 0 OR i."totalRef" <= 0 THEN 0::numeric
+            ELSE FLOOR(
+              (
+                ((i."pendingRefBalance" * 100)::numeric(30, 0) * (i."totalDivisas" * 100)::numeric(30, 0) * 2)
+                + (i."totalRef" * 100)::numeric(30, 0)
+              ) / ((i."totalRef" * 100)::numeric(30, 0) * 2)
+            )
+          END
+        ), 0)::bigint AS "pendingDivisasCents"
+      FROM open_notes onote
+      INNER JOIN "DeliveryNoteItem" i ON i."deliveryNoteId" = onote."id"
+      WHERE i."pendingRefBalance" > 0
+      GROUP BY i."deliveryNoteId"
     )
     SELECT
-      COALESCE(SUM("pendingDivisasCents"), 0)::bigint::text AS "totalCents",
-      COALESCE(SUM("pendingDivisasCents") FILTER (WHERE "dueDate" < ${todayIso}), 0)::bigint::text AS "overdueCents"
-    FROM item_divisas
+      COALESCE(SUM(onote."pendingRefBalance"), 0)::text AS "totalReceivableRef",
+      COALESCE(SUM(onote."pendingRefBalance") FILTER (WHERE onote."dueDate" < ${todayIso}), 0)::text AS "totalOverdueRef",
+      COALESCE(SUM(COALESCE(oid."pendingDivisasCents", 0)), 0)::bigint::text AS "totalReceivableDivisasCents",
+      COALESCE(SUM(COALESCE(oid."pendingDivisasCents", 0)) FILTER (WHERE onote."dueDate" < ${todayIso}), 0)::bigint::text AS "totalOverdueDivisasCents",
+      COUNT(*)::int AS "openCount",
+      COUNT(*) FILTER (WHERE onote."dueDate" < ${todayIso})::int AS "overdueCount",
+      COUNT(*) FILTER (WHERE onote."dueDate" >= ${todayIso} AND onote."dueDate" <= ${in3DaysIso})::int AS "dueSoonCount"
+    FROM open_notes onote
+    LEFT JOIN open_item_divisas oid ON oid."deliveryNoteId" = onote."id"
   `);
 
   const row = rows[0];
   return {
-    totalReceivableDivisas: Number(BigInt(row?.totalCents ?? "0")) / 100,
-    totalOverdueDivisas: Number(BigInt(row?.overdueCents ?? "0")) / 100,
+    totalReceivableRef: Number(row?.totalReceivableRef ?? 0),
+    totalReceivableDivisas: Number(BigInt(row?.totalReceivableDivisasCents ?? "0")) / 100,
+    totalOverdueRef: Number(row?.totalOverdueRef ?? 0),
+    totalOverdueDivisas: Number(BigInt(row?.totalOverdueDivisasCents ?? "0")) / 100,
+    openCount: Number(row?.openCount ?? 0),
+    overdueCount: Number(row?.overdueCount ?? 0),
+    dueSoonCount: Number(row?.dueSoonCount ?? 0),
   };
 }
 
@@ -244,14 +270,25 @@ export async function listReceivables(
     orderBy = [{ issuedAt: pagination.order }];
   }
 
-  const [total, rows, openAgg, overdueAgg, dueSoonCount, divisasTotals] = await Promise.all([
+  const [total, rows, summary] = await Promise.all([
     prisma.deliveryNote.count({ where }),
     prisma.deliveryNote.findMany({
       where,
       skip,
       take,
       orderBy,
-      include: {
+      select: {
+        id: true,
+        noteNumber: true,
+        clientId: true,
+        clientNameSnapshot: true,
+        clientRifSnapshot: true,
+        totalRef: true,
+        pendingRefBalance: true,
+        issuedAt: true,
+        dueDate: true,
+        status: true,
+        creatorNameSnapshot: true,
         items: {
           where: { pendingRefBalance: { gt: 0 } },
           select: {
@@ -262,20 +299,7 @@ export async function listReceivables(
         },
       },
     }),
-    prisma.deliveryNote.aggregate({
-      where: baseOpenWhere,
-      _sum: { pendingRefBalance: true },
-      _count: { id: true },
-    }),
-    prisma.deliveryNote.aggregate({
-      where: { ...baseOpenWhere, dueDate: { lt: todayIso } },
-      _sum: { pendingRefBalance: true },
-      _count: { id: true },
-    }),
-    prisma.deliveryNote.count({
-      where: { ...baseOpenWhere, dueDate: { gte: todayIso, lte: in3DaysIso } },
-    }),
-    getOpenReceivablesDivisasTotals(todayIso),
+    getOpenReceivablesSummary(todayIso, in3DaysIso),
   ]);
 
   const items: ReceivableItem[] = rows.map((row) => {
@@ -304,15 +328,7 @@ export async function listReceivables(
       page: pagination.page,
       pageSize: pagination.pageSize,
     }),
-    summary: {
-      totalReceivableRef: Number(openAgg._sum.pendingRefBalance ?? 0),
-      totalReceivableDivisas: divisasTotals.totalReceivableDivisas,
-      totalOverdueRef: Number(overdueAgg._sum.pendingRefBalance ?? 0),
-      totalOverdueDivisas: divisasTotals.totalOverdueDivisas,
-      openCount: openAgg._count.id,
-      overdueCount: overdueAgg._count.id,
-      dueSoonCount,
-    },
+    summary,
     filters: {
       q: pagination.q,
       bucket,
@@ -386,7 +402,7 @@ export async function listClientReceivables(
     totalGroups: number;
   }
 
-  const [groupRows, openAgg, overdueAgg, dueSoonCount, divisasTotals] = await Promise.all([
+  const [groupRows, summary] = await Promise.all([
     prisma.$queryRaw<ClientGroupRow[]>(Prisma.sql`
       SELECT
         COALESCE("clientId", 'name:' || LOWER(TRIM("clientNameSnapshot"))) AS "groupKey",
@@ -406,20 +422,7 @@ export async function listClientReceivables(
       ${orderSql}
       LIMIT ${take} OFFSET ${skip}
     `),
-    prisma.deliveryNote.aggregate({
-      where: baseOpenWhere,
-      _sum: { pendingRefBalance: true },
-      _count: { id: true },
-    }),
-    prisma.deliveryNote.aggregate({
-      where: { ...baseOpenWhere, dueDate: { lt: todayIso } },
-      _sum: { pendingRefBalance: true },
-      _count: { id: true },
-    }),
-    prisma.deliveryNote.count({
-      where: { ...baseOpenWhere, dueDate: { gte: todayIso, lte: in3DaysIso } },
-    }),
-    getOpenReceivablesDivisasTotals(todayIso),
+    getOpenReceivablesSummary(todayIso, in3DaysIso),
   ]);
 
   let totalGroups = groupRows[0]?.totalGroups ?? 0;
@@ -502,7 +505,19 @@ export async function listClientReceivables(
     const noteRows = await prisma.deliveryNote.findMany({
       where: notesWhere,
       orderBy: [{ dueDate: "asc" }, { sequenceNumber: "asc" }],
-      include: {
+      select: {
+        id: true,
+        noteNumber: true,
+        clientId: true,
+        clientNameSnapshot: true,
+        clientRifSnapshot: true,
+        clientPhoneSnapshot: true,
+        totalRef: true,
+        pendingRefBalance: true,
+        issuedAt: true,
+        dueDate: true,
+        status: true,
+        creatorNameSnapshot: true,
         items: {
           where: { pendingRefBalance: { gt: 0 } },
           select: {
@@ -581,15 +596,7 @@ export async function listClientReceivables(
       page: pagination.page,
       pageSize: pagination.pageSize,
     }),
-    summary: {
-      totalReceivableRef: Number(openAgg._sum.pendingRefBalance ?? 0),
-      totalReceivableDivisas: divisasTotals.totalReceivableDivisas,
-      totalOverdueRef: Number(overdueAgg._sum.pendingRefBalance ?? 0),
-      totalOverdueDivisas: divisasTotals.totalOverdueDivisas,
-      openCount: openAgg._count.id,
-      overdueCount: overdueAgg._count.id,
-      dueSoonCount,
-    },
+    summary,
     filters: {
       q: pagination.q,
       bucket,
@@ -602,7 +609,63 @@ export async function getClientAccountSummary(
   clientId: string,
   now: Date = new Date()
 ): Promise<ClientAccountSummary> {
-  const [notesRows, paymentRows, quoteRows] = await Promise.all([
+  const todayIso = formatCaracasIsoDate(now);
+
+  const [summaryRows, notesRows, paymentRows, quoteRows] = await Promise.all([
+    prisma.$queryRaw<
+      Array<{
+        totalPendingRef: string;
+        totalPendingDivisasCents: string;
+        overduePendingRef: string;
+        overduePendingDivisasCents: string;
+        pendingCount: number;
+        overdueCount: number;
+        paidCount: number;
+      }>
+    >(Prisma.sql`
+      WITH client_notes AS (
+        SELECT
+          dn."id",
+          dn."pendingRefBalance",
+          dn."dueDate",
+          (dn."pendingRefBalance" > 0 AND dn."dueDate" < ${todayIso}) AS "isOverdue",
+          (dn."pendingRefBalance" > 0 AND dn."dueDate" >= ${todayIso}) AS "isPending",
+          (dn."pendingRefBalance" <= 0) AS "isPaid"
+        FROM "DeliveryNote" dn
+        WHERE dn."clientId" = ${clientId}
+          AND dn."status" <> 'VOIDED'::"DeliveryNoteStatus"
+      ),
+      open_item_divisas AS (
+        SELECT
+          cn."id" AS "noteId",
+          COALESCE(SUM(
+            CASE
+              WHEN i."pendingRefBalance" <= 0 OR i."totalRef" <= 0 THEN 0::numeric
+              ELSE FLOOR(
+                (
+                  ((i."pendingRefBalance" * 100)::numeric(30, 0) * (i."totalDivisas" * 100)::numeric(30, 0) * 2)
+                  + (i."totalRef" * 100)::numeric(30, 0)
+                ) / ((i."totalRef" * 100)::numeric(30, 0) * 2)
+              )
+            END
+          ), 0)::bigint AS "pendingDivisasCents"
+        FROM client_notes cn
+        INNER JOIN "DeliveryNoteItem" i ON i."deliveryNoteId" = cn."id"
+        WHERE cn."pendingRefBalance" > 0
+          AND i."pendingRefBalance" > 0
+        GROUP BY cn."id"
+      )
+      SELECT
+        COALESCE(SUM(cn."pendingRefBalance") FILTER (WHERE cn."pendingRefBalance" > 0), 0)::text AS "totalPendingRef",
+        COALESCE(SUM(oid."pendingDivisasCents") FILTER (WHERE cn."pendingRefBalance" > 0), 0)::bigint::text AS "totalPendingDivisasCents",
+        COALESCE(SUM(cn."pendingRefBalance") FILTER (WHERE cn."isOverdue"), 0)::text AS "overduePendingRef",
+        COALESCE(SUM(oid."pendingDivisasCents") FILTER (WHERE cn."isOverdue"), 0)::bigint::text AS "overduePendingDivisasCents",
+        COUNT(*) FILTER (WHERE cn."isPending")::int AS "pendingCount",
+        COUNT(*) FILTER (WHERE cn."isOverdue")::int AS "overdueCount",
+        COUNT(*) FILTER (WHERE cn."isPaid")::int AS "paidCount"
+      FROM client_notes cn
+      LEFT JOIN open_item_divisas oid ON oid."noteId" = cn."id"
+    `),
     prisma.deliveryNote.findMany({
       where: { clientId },
       orderBy: { issuedAt: "desc" },
@@ -662,13 +725,14 @@ export async function getClientAccountSummary(
     }),
   ]);
 
-  let totalPendingRef = 0;
-  let totalPendingDivisas = 0;
-  let overduePendingRef = 0;
-  let overduePendingDivisas = 0;
-  let pendingCount = 0;
-  let overdueCount = 0;
-  let paidCount = 0;
+  const summary = summaryRows[0];
+  const totalPendingRef = Number(summary?.totalPendingRef ?? 0);
+  const totalPendingDivisas = Number(BigInt(summary?.totalPendingDivisasCents ?? "0")) / 100;
+  const overduePendingRef = Number(summary?.overduePendingRef ?? 0);
+  const overduePendingDivisas = Number(BigInt(summary?.overduePendingDivisasCents ?? "0")) / 100;
+  const pendingCount = Number(summary?.pendingCount ?? 0);
+  const overdueCount = Number(summary?.overdueCount ?? 0);
+  const paidCount = Number(summary?.paidCount ?? 0);
 
   const notes = notesRows.map((row) => {
     const pendingRef = Number(row.pendingRefBalance);
@@ -677,20 +741,6 @@ export async function getClientAccountSummary(
       status === "VOIDED" || pendingRef <= 0
         ? 0
         : sumPendingDivisasNumber(row.items);
-
-    if (status === "PENDING") {
-      totalPendingRef += pendingRef;
-      totalPendingDivisas += pendingDivisas;
-      pendingCount += 1;
-    } else if (status === "OVERDUE") {
-      totalPendingRef += pendingRef;
-      totalPendingDivisas += pendingDivisas;
-      overduePendingRef += pendingRef;
-      overduePendingDivisas += pendingDivisas;
-      overdueCount += 1;
-    } else if (status === "PAID") {
-      paidCount += 1;
-    }
 
     return {
       id: row.id,

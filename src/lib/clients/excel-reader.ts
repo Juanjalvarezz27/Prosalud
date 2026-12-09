@@ -110,6 +110,8 @@ function isRowEmpty(row: unknown[]): boolean {
   );
 }
 
+const ZIP_MAGIC = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
+
 // Lee y valida un buffer .xlsx de clientes (compatible con Directorio_Clientes.xlsx - 4.6 / R18)
 export async function readClientsExcelBuffer(
   buffer: Buffer,
@@ -118,6 +120,13 @@ export async function readClientsExcelBuffer(
   const metaCheck = validateExcelFileMeta({ name: fileName, size: buffer.length });
   if (!metaCheck.ok) {
     return metaCheck;
+  }
+  if (buffer.length < 4 || !buffer.subarray(0, 4).equals(ZIP_MAGIC)) {
+    return {
+      ok: false,
+      error: "El archivo no corresponde a un formato .xlsx válido.",
+      status: 400,
+    };
   }
 
   let parsedRaw: unknown;

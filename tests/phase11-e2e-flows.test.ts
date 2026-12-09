@@ -117,6 +117,7 @@ describe("Fase 11 (11.2 y 11.3) — Flujos E2E, seguridad y regresiones pre-prod
 
   after(async () => {
     for (const id of createdNoteIds) {
+      await prisma.payment.deleteMany({ where: { deliveryNoteId: id } });
       await prisma.deliveryNote.deleteMany({ where: { id } });
     }
     for (const id of createdQuoteIds) {

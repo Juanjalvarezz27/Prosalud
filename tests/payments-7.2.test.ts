@@ -83,6 +83,7 @@ describe("7.2 y 7.10 Pagos atómicos, referencias R18 y concurrencia", () => {
 
   after(async () => {
     if (createdNoteIds.length > 0) {
+      await prisma.payment.deleteMany({ where: { deliveryNoteId: { in: createdNoteIds } } });
       await prisma.deliveryNote.deleteMany({ where: { id: { in: createdNoteIds } } });
     }
     const remainingNotes = await prisma.deliveryNote.count();
