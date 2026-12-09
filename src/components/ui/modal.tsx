@@ -153,7 +153,7 @@ export function Modal({
           <div className="mt-4">{children}</div>
 
           {footer && (
-            <div className="mt-5 flex flex-wrap items-center justify-end gap-2.5 border-t border-[var(--ps-border)] pt-4">
+            <div className="mt-5 grid grid-cols-2 gap-2 border-t border-[var(--ps-border)] pt-4 [&>*]:w-full [&_button]:w-full [&>*:last-child:nth-child(odd)]:col-span-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end sm:gap-2.5 sm:[&>*]:w-auto sm:[&_button]:w-auto">
               {footer}
             </div>
           )}
@@ -238,7 +238,7 @@ export function BottomSheet({
           <div className="mt-4">{children}</div>
 
           {footer && (
-            <div className="mt-5 flex flex-wrap items-center justify-end gap-2.5 border-t border-[var(--ps-border)] pt-4">
+            <div className="mt-5 grid grid-cols-2 gap-2 border-t border-[var(--ps-border)] pt-4 [&>*]:w-full [&_button]:w-full [&>*:last-child:nth-child(odd)]:col-span-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end sm:gap-2.5 sm:[&>*]:w-auto sm:[&_button]:w-auto">
               {footer}
             </div>
           )}

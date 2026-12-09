@@ -148,7 +148,7 @@ export function DeliveryNoteDetailModal({
                 <Button
                   size="sm"
                   variant="outline"
-                  className="mr-auto gap-1.5"
+                  className="gap-1.5 sm:mr-auto"
                   onClick={onBack}
                 >
                   <ArrowLeft className="h-4 w-4" />

@@ -543,24 +543,24 @@ export function PaymentCollectionForm({
                       </p>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                       <button
                         type="button"
                         aria-pressed={choice === "pending"}
                         onClick={() =>
                           setLineChoices((prev) => ({ ...prev, [line.id]: "pending" }))
                         }
-                        className={`rounded-[var(--ps-radius-md)] border px-2.5 py-2 text-center text-xs font-semibold transition ${
+                        className={`col-span-2 flex items-center justify-between rounded-[var(--ps-radius-md)] border px-3 py-2 text-left text-xs font-semibold transition sm:col-span-1 sm:block sm:px-2.5 sm:text-center ${
                           choice === "pending"
                             ? "border-[var(--ps-muted-border)] bg-[var(--ps-muted-bg)] text-[var(--ps-muted-text)] shadow-xs"
                             : "border-[var(--ps-border)] bg-white/60 text-[var(--ps-text-secondary)] hover:bg-white"
                         }`}
                       >
-                        <span className="flex items-center justify-center gap-1">
-                          {choice === "pending" ? <CheckCircle2 className="h-3 w-3" /> : null}
+                        <span className="flex items-center gap-1 sm:justify-center">
+                          {choice === "pending" ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0 sm:h-3 sm:w-3" /> : null}
                           Pendiente
                         </span>
-                        <span className="mt-0.5 block text-[10px] font-normal text-[var(--ps-text-secondary)]">
+                        <span className="text-[11px] font-normal text-[var(--ps-text-secondary)] sm:mt-0.5 sm:block sm:text-[10px]">
                           No cobrar hoy
                         </span>
                       </button>
@@ -575,17 +575,17 @@ export function PaymentCollectionForm({
                               prev[line.id] === "cash" ? "pending" : "cash",
                           }))
                         }
-                        className={`rounded-[var(--ps-radius-md)] border px-2.5 py-2 text-center text-xs font-semibold transition ${
+                        className={`rounded-[var(--ps-radius-md)] border px-2.5 py-2.5 text-center text-xs font-semibold transition sm:py-2 ${
                           choice === "cash"
                             ? "border-[var(--ps-green-border)] bg-[var(--ps-green-soft)] text-[var(--ps-green-800)] shadow-xs"
                             : "border-[var(--ps-border)] bg-white/60 text-[var(--ps-text-secondary)] hover:bg-white"
                         }`}
                       >
                         <span className="flex items-center justify-center gap-1">
-                          {choice === "cash" ? <CheckCircle2 className="h-3 w-3" /> : null}
+                          {choice === "cash" ? <CheckCircle2 className="h-3 w-3 shrink-0" /> : null}
                           Dólares ($)
                         </span>
-                        <span className="mt-0.5 block text-[13px] font-bold tabular-nums">
+                        <span className="mt-1 block whitespace-nowrap text-sm font-bold tabular-nums sm:mt-0.5 sm:text-[13px]">
                           {formatUsd(cashNeeded)}
                         </span>
                       </button>
@@ -600,17 +600,17 @@ export function PaymentCollectionForm({
                               prev[line.id] === "bs" ? "pending" : "bs",
                           }))
                         }
-                        className={`rounded-[var(--ps-radius-md)] border px-2.5 py-2 text-center text-xs font-semibold transition ${
+                        className={`rounded-[var(--ps-radius-md)] border px-2.5 py-2.5 text-center text-xs font-semibold transition sm:py-2 ${
                           choice === "bs"
                             ? "border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)] text-[var(--ps-teal-800)] shadow-xs"
                             : "border-[var(--ps-border)] bg-white/60 text-[var(--ps-text-secondary)] hover:bg-white"
                         }`}
                       >
                         <span className="flex items-center justify-center gap-1">
-                          {choice === "bs" ? <CheckCircle2 className="h-3 w-3" /> : null}
-                          Bolívares ({formatUsd(line.pendingRefCents)})
+                          {choice === "bs" ? <CheckCircle2 className="h-3 w-3 shrink-0" /> : null}
+                          <span>Bolívares ({formatUsd(line.pendingRefCents)})</span>
                         </span>
-                        <span className="mt-0.5 block text-[13px] font-bold tabular-nums">
+                        <span className="mt-1 block whitespace-nowrap text-sm font-bold tabular-nums sm:mt-0.5 sm:text-[13px]">
                           {bsNeeded ? formatBs(bsNeeded) : "—"}
                         </span>
                       </button>

@@ -140,7 +140,7 @@ export function DeliveryNoteDetailView({
             </div>
           </div>
 
-          <div className="flex flex-col items-end gap-1.5">
+          <div className="flex flex-col items-start gap-1.5 border-t border-[var(--ps-border)] pt-3 sm:items-end sm:border-t-0 sm:pt-0">
             <div className="flex flex-wrap items-center justify-end gap-1.5">
               <Badge variant={note.paymentTerm === "CONTADO" ? "success" : "info"} hideDefaultIcon>
                 {note.paymentTerm === "CONTADO" ? "Contado" : "Crédito"}
@@ -157,8 +157,8 @@ export function DeliveryNoteDetailView({
       </section>
 
       {/* Líneas congeladas con saldo referencial */}
-      <section className="ps-layer-1 rounded-[var(--ps-radius-lg)] p-4 sm:p-5 space-y-3">
-        <div className="flex items-center justify-between">
+      <section className="space-y-3 sm:ps-layer-1 sm:rounded-[var(--ps-radius-lg)] sm:p-5">
+        <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between">
           <h3 className="text-base font-semibold text-[var(--ps-text)]">
             Productos ({note.items.length})
           </h3>
@@ -227,27 +227,27 @@ export function DeliveryNoteDetailView({
 
       {/* Totales dobles congelados, tasa BCV y saldo pendiente */}
       <section className="ps-layer-2 rounded-[var(--ps-radius-xl)] border border-[var(--ps-border)] p-4 sm:p-5 space-y-4">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div>
-            <p className="text-center text-xs text-[var(--ps-text-secondary)]">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+          <div className="text-left sm:text-center">
+            <p className="text-[11px] sm:text-xs text-[var(--ps-text-secondary)]">
               Total Divisas ($)
             </p>
-            <p className="mt-0.5 text-center text-2xl font-bold tabular-nums text-[var(--ps-green-800)]">
+            <p className="mt-0.5 text-xl sm:text-2xl font-bold tabular-nums text-[var(--ps-green-800)]">
               ${formatNumberVe(note.totalDivisas)}
             </p>
           </div>
 
-          <div>
-            <p className="text-center text-xs text-[var(--ps-text-secondary)]">
+          <div className="text-left sm:text-center">
+            <p className="text-[11px] sm:text-xs text-[var(--ps-text-secondary)]">
               Total Bs (${formatNumberVe(note.totalRef)} ref.)
             </p>
-            <p className="mt-0.5 text-center text-2xl font-bold tabular-nums text-[var(--ps-teal-700)]">
+            <p className="mt-0.5 text-xl sm:text-2xl font-bold tabular-nums text-[var(--ps-teal-700)]">
               {formatNumberVe(note.totalBs)} Bs.
             </p>
           </div>
 
-          <div>
-            <p className="flex flex-wrap items-baseline justify-center gap-x-1.5 text-center text-xs font-medium text-[var(--ps-text-secondary)]">
+          <div className="col-span-2 border-t border-[var(--ps-border)] pt-2.5 text-left sm:col-span-1 sm:border-t-0 sm:pt-0 sm:text-center">
+            <p className="flex flex-wrap items-baseline justify-start sm:justify-center gap-x-1.5 text-xs font-medium text-[var(--ps-text-secondary)]">
               <span>
                 {note.status === "PAID"
                   ? "Tasa BCV pago"
@@ -259,11 +259,11 @@ export function DeliveryNoteDetailView({
                 · {formatDateVe(getCaracasDayStartUtc(note.bcvRateDate))}
               </span>
             </p>
-            <p className="mt-0.5 text-center text-2xl font-bold tabular-nums text-[var(--ps-text)]">
+            <p className="mt-0.5 text-base sm:text-2xl font-semibold sm:font-bold tabular-nums text-[var(--ps-text)]">
               {formatNumberVe(note.bcvRate, 2)} Bs/$
             </p>
             {note.discountTotalRef > 0 ? (
-              <p className="mt-1 text-center text-xs font-medium text-[var(--ps-warn-text)]">
+              <p className="mt-1 text-left sm:text-center text-xs font-medium text-[var(--ps-warn-text)]">
                 Descuento global: -${formatNumberVe(note.discountTotalRef)} ref.
               </p>
             ) : null}
@@ -316,7 +316,7 @@ export function DeliveryNoteDetailView({
       </section>
 
       {note.notes ? (
-        <section className="ps-layer-1 rounded-[var(--ps-radius-lg)] p-4 sm:p-5 space-y-1.5">
+        <section className="space-y-1.5 rounded-[var(--ps-radius-md)] border border-[var(--ps-border)] bg-[var(--ps-surface-subtle)] p-3.5 sm:ps-layer-1 sm:rounded-[var(--ps-radius-lg)] sm:border-0 sm:p-5">
           <p className="text-xs font-semibold uppercase tracking-wide text-[var(--ps-text-secondary)]">
             Observaciones de entrega
           </p>
@@ -327,10 +327,10 @@ export function DeliveryNoteDetailView({
       ) : null}
 
       {/* Historial de pagos registrados (7.8) */}
-      <section className="ps-layer-1 rounded-[var(--ps-radius-lg)] p-4 sm:p-5 space-y-3">
-        <div className="flex items-center justify-between gap-2">
+      <section className="space-y-3 border-t border-[var(--ps-border)] pt-4 sm:border-t-0 sm:ps-layer-1 sm:rounded-[var(--ps-radius-lg)] sm:p-5">
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
           <h3 className="flex items-center gap-2 text-base font-semibold text-[var(--ps-text)]">
-            <Wallet className="h-4 w-4 text-[var(--ps-teal-700)]" />
+            <Wallet className="h-4 w-4 shrink-0 text-[var(--ps-teal-700)]" />
             <span>Pagos y abonos ({note.payments.length})</span>
           </h3>
           {note.pendingRefBalance > 0 && note.status !== "VOIDED" ? (
@@ -482,7 +482,7 @@ export function DeliveryNoteDetailView({
       userName={userName}
       userRole={userRole}
       headerActions={
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid w-full grid-cols-2 gap-2 [&>*]:w-full [&_button]:w-full [&>*:last-child:nth-child(odd)]:col-span-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:[&>*]:w-auto sm:[&_button]:w-auto">
           <Link href="/notas">
             <Button size="sm" variant="secondary" className="gap-1.5">
               <ArrowLeft className="h-4 w-4" />
