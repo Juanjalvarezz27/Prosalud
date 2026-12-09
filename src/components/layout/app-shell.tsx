@@ -332,7 +332,7 @@ export function AppShell({
   }, [menuOpen]);
 
   return (
-    <div className="ps-canvas flex h-dvh w-full flex-col overflow-hidden">
+    <div className="ps-canvas flex min-h-dvh w-full flex-col lg:h-dvh lg:overflow-hidden">
       <div className="flex min-h-0 w-full flex-1 gap-4 p-3 sm:p-4">
         {/* Barra lateral flotante en escritorio (Capa 3 · Vidrio esmerilado) */}
         <aside className="ps-layer-3 hidden h-full w-60 shrink-0 flex-col justify-between gap-2.5 rounded-[var(--ps-radius-xl)] p-3 lg:flex">
@@ -453,7 +453,7 @@ export function AppShell({
         {/* Área de contenido principal a ancho completo */}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
           {/* Barra compacta solo para móvil/tablet: el encabezado con el título se desplaza con el contenido */}
-          <header className="ps-layer-3 z-20 flex shrink-0 items-center gap-2.5 rounded-[var(--ps-radius-lg)] px-3 py-2 lg:hidden">
+          <header className="ps-layer-3 z-20 flex shrink-0 items-center justify-between gap-3 rounded-[var(--ps-radius-lg)] px-3 py-2.5 lg:hidden">
             {/* Botón hamburguesa arriba en móvil/tablet */}
             <button
               type="button"
@@ -467,7 +467,7 @@ export function AppShell({
 
             <Link
               href="/"
-              className="flex h-10 w-12 shrink-0 items-center justify-center rounded-[var(--ps-radius-sm)] bg-white p-1 shadow-xs"
+              className="flex h-10 items-center justify-center rounded-[var(--ps-radius-sm)] px-2 py-1"
             >
               <Image
                 src="/logo.png"
@@ -476,14 +476,21 @@ export function AppShell({
                 height={184}
                 priority
                 unoptimized
-                className="h-full w-auto object-contain"
+                className="h-7 w-auto object-contain"
               />
             </Link>
+
+            <div className="flex min-w-0 items-center gap-1.5 rounded-full border border-[var(--ps-border)] bg-white/80 px-2.5 py-1 shadow-xs">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--ps-teal-700)]" />
+              <span className="max-w-[90px] truncate text-xs font-semibold text-[var(--ps-text)]">
+                {userName ?? "Usuario"}
+              </span>
+            </div>
           </header>
 
           <main
             ref={mainRef}
-            className="ps-scrollbar-subtle flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain pr-1.5 sm:pr-2"
+            className="ps-scrollbar-subtle flex min-h-0 min-w-0 flex-1 flex-col pr-1.5 sm:pr-2 lg:overflow-y-auto lg:overscroll-contain"
           >
             <div
               key={pathname}
@@ -599,18 +606,26 @@ export function AppShell({
       </div>
 
       {/* Menú lateral desplegable (Drawer) para móvil y tablet */}
-      {menuOpen && (
+      <div
+        className={cn(
+          "fixed inset-0 z-50 flex bg-[#0f1d24]/45 backdrop-blur-sm transition-opacity duration-300 ease-out lg:hidden",
+          menuOpen
+            ? "pointer-events-auto opacity-100"
+            : "pointer-events-none opacity-0"
+        )}
+        role="dialog"
+        aria-modal="true"
+        aria-hidden={!menuOpen}
+        aria-label="Menú de navegación"
+        onClick={() => setMenuOpen(false)}
+      >
         <div
-          className="fixed inset-0 z-50 flex bg-[#0f1d24]/45 backdrop-blur-sm lg:hidden"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Menú de navegación"
-          onClick={() => setMenuOpen(false)}
+          className={cn(
+            "ps-layer-modal flex h-full w-72 max-w-[84vw] flex-col justify-between rounded-r-[var(--ps-radius-xl)] bg-white/95 p-4 backdrop-blur-xl transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+            menuOpen ? "translate-x-0" : "-translate-x-full"
+          )}
+          onClick={(e) => e.stopPropagation()}
         >
-          <div
-            className="ps-layer-modal flex h-full w-72 max-w-[84vw] flex-col justify-between rounded-r-[var(--ps-radius-xl)] bg-white/95 p-4 backdrop-blur-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
             <div className="space-y-5 overflow-y-auto">
               <div className="flex items-center justify-between gap-2">
                 <Link
@@ -725,15 +740,14 @@ export function AppShell({
                 disabled={loggingOut}
                 className="ps-pressable flex min-h-11 w-full cursor-pointer items-center justify-between rounded-[var(--ps-radius-md)] border border-[var(--ps-border)] bg-[var(--ps-surface-subtle)] px-3.5 py-2 text-left text-sm font-medium text-[var(--ps-text)] hover:bg-[var(--ps-danger-bg)] hover:text-[var(--ps-danger-text)] disabled:opacity-60"
               >
-                <span className="truncate">
-                  {loggingOut ? "Saliendo…" : `Cerrar sesión (${userName ?? "Usuario"})`}
+                <span>
+                  {loggingOut ? "Saliendo…" : "Cerrar sesión"}
                 </span>
                 <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
               </button>
             </div>
-          </div>
         </div>
-      )}
+      </div>
 
       {userRole === "admin" ? (
         <>
