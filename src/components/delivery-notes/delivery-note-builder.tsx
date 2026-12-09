@@ -308,7 +308,7 @@ export function DeliveryNoteBuilder({
       />
 
       {/* 3. Observaciones de entrega (opcional) */}
-      <section className="ps-layer-1 rounded-[var(--ps-radius-lg)] p-4 sm:p-5 space-y-2">
+      <section className="space-y-2 border-t border-[var(--ps-border)] pt-4 sm:border-t-0 sm:ps-layer-1 sm:rounded-[var(--ps-radius-lg)] sm:p-5">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-base font-semibold text-[var(--ps-text)]">
             3. Observaciones de entrega
@@ -337,57 +337,79 @@ export function DeliveryNoteBuilder({
         disabled={submitting}
       />
 
-      {/* Pie sticky con totales dobles */}
-      <aside className="sticky bottom-0 z-20 rounded-[var(--ps-radius-xl)] border border-[var(--ps-border)] bg-[#edf4f6]/95 p-4 shadow-lg backdrop-blur-xl">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="grid grid-cols-2 gap-4 sm:flex sm:items-center sm:gap-0 sm:divide-x sm:divide-[var(--ps-border)]">
-            <div className="sm:pr-5">
-              <p className="text-[11px] font-medium text-[var(--ps-text-secondary)]">
-                Total Dólares ($)
-              </p>
-              <p className="text-lg font-bold tabular-nums text-[var(--ps-green-800)]">
-                {formatUsd(draft.totals.totalDivisasCents)}
-              </p>
-            </div>
-            <div className="sm:px-5">
-              <p className="text-[11px] font-medium text-[var(--ps-text-secondary)]">
-                Total Bolívares ({formatUsd(draft.totals.totalRefCents)} ref.)
-              </p>
-              <p className="text-lg font-bold tabular-nums text-[var(--ps-teal-700)]">
-                {formatBs(draft.totals.totalBsCents)}
-              </p>
-            </div>
-            <div className="col-span-2 sm:col-span-1 sm:pl-5">
-              <p className="text-[11px] font-medium text-[var(--ps-text-secondary)]">
-                Tasa BCV · {bcvIndicator.formattedDate || "Sin fecha"}
-              </p>
-              <p className="text-xs font-semibold tabular-nums text-[var(--ps-text)]">
-                {bcvIndicator.hasRate ? bcvIndicator.formattedValue : "Pendiente"} ·{" "}
-                {paymentEvaluation.resultingTerm === "CONTADO"
-                  ? "Contado"
-                  : "Crédito 10 días"}
-              </p>
-            </div>
-          </div>
+      {/* Pie sticky con totales inteligentes según condición de pago */}
+      {(() => {
+        const showDivisasTotal = paymentState.preset !== "BS_FULL";
+        const showBsTotal = paymentState.preset !== "CASH_FULL";
+        const singleCurrency = !showDivisasTotal || !showBsTotal;
 
-          <div className="flex flex-col items-stretch gap-1.5 sm:items-end">
-            {missingRequirement ? (
-              <span className="text-center text-[11px] font-medium text-[var(--ps-warn-text)] sm:text-right">
-                {missingRequirement}
-              </span>
-            ) : null}
-            <Button
-              type="button"
-              variant="primary"
-              disabled={!canEmit}
-              onClick={() => void handleEmitNote()}
-              className="w-full sm:w-auto"
-            >
-              {submitting ? "Emitiendo…" : "Emitir nota de entrega"}
-            </Button>
-          </div>
-        </div>
-      </aside>
+        return (
+          <aside className="rounded-[var(--ps-radius-xl)] border border-[var(--ps-border)] bg-[#edf4f6]/95 p-4 shadow-lg backdrop-blur-xl lg:sticky lg:bottom-0 lg:z-20">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div
+                className={`grid gap-3 sm:flex sm:items-center sm:gap-0 sm:divide-x sm:divide-[var(--ps-border)] ${
+                  singleCurrency ? "grid-cols-1" : "grid-cols-2 gap-4"
+                }`}
+              >
+                {showDivisasTotal ? (
+                  <div className="sm:pr-5">
+                    <p className="text-[11px] font-medium text-[var(--ps-text-secondary)]">
+                      Total Dólares ($)
+                    </p>
+                    <p className="text-lg font-bold tabular-nums text-[var(--ps-green-800)]">
+                      {formatUsd(draft.totals.totalDivisasCents)}
+                    </p>
+                  </div>
+                ) : null}
+                {showBsTotal ? (
+                  <div className={showDivisasTotal ? "sm:px-5" : "sm:pr-5"}>
+                    <p className="text-[11px] font-medium text-[var(--ps-text-secondary)]">
+                      Total Bolívares ({formatUsd(draft.totals.totalRefCents)} ref.)
+                    </p>
+                    <p className="text-lg font-bold tabular-nums text-[var(--ps-teal-700)]">
+                      {formatBs(draft.totals.totalBsCents)}
+                    </p>
+                  </div>
+                ) : null}
+                <div
+                  className={`sm:pl-5 ${
+                    singleCurrency
+                      ? "border-t border-[var(--ps-border)] pt-2.5 sm:border-t-0 sm:pt-0"
+                      : "col-span-2 sm:col-span-1"
+                  }`}
+                >
+                  <p className="text-[11px] font-medium text-[var(--ps-text-secondary)]">
+                    Tasa BCV · {bcvIndicator.formattedDate || "Sin fecha"}
+                  </p>
+                  <p className="text-xs font-semibold tabular-nums text-[var(--ps-text)]">
+                    {bcvIndicator.hasRate ? bcvIndicator.formattedValue : "Pendiente"} ·{" "}
+                    {paymentEvaluation.resultingTerm === "CONTADO"
+                      ? "Contado"
+                      : "Crédito 10 días"}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-col items-stretch gap-1.5 sm:items-end">
+                {missingRequirement ? (
+                  <span className="text-center text-[11px] font-medium text-[var(--ps-warn-text)] sm:text-right">
+                    {missingRequirement}
+                  </span>
+                ) : null}
+                <Button
+                  type="button"
+                  variant="primary"
+                  disabled={!canEmit}
+                  onClick={() => void handleEmitNote()}
+                  className="w-full sm:w-auto"
+                >
+                  {submitting ? "Emitiendo…" : "Emitir nota de entrega"}
+                </Button>
+              </div>
+            </div>
+          </aside>
+        );
+      })()}
     </div>
   );
 }

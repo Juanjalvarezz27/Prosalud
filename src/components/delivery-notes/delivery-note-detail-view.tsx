@@ -181,15 +181,6 @@ export function DeliveryNoteDetailView({
                   <span className="rounded-full border border-[var(--ps-border)] bg-white px-2 py-0.5 text-[11px] font-medium text-[var(--ps-text-secondary)]">
                     {item.quantity} {item.quantity === 1 ? "unidad" : "unidades"}
                   </span>
-                  <span className="text-[11px] text-[var(--ps-text-secondary)]">
-                    Unitario
-                  </span>
-                  <span className="font-medium text-[var(--ps-green-800)]">
-                    ${formatNumberVe(item.priceDivisas)} divisas
-                  </span>
-                  <span className="font-medium text-[var(--ps-teal-700)]">
-                    ${formatNumberVe(item.priceReferencial)} ref.
-                  </span>
                 </div>
                 {item.discountLineRef > 0 ? (
                   <div className="mt-1">
@@ -227,48 +218,76 @@ export function DeliveryNoteDetailView({
 
       {/* Totales dobles congelados, tasa BCV y saldo pendiente */}
       <section className="ps-layer-2 rounded-[var(--ps-radius-xl)] border border-[var(--ps-border)] p-4 sm:p-5 space-y-4">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
-          <div className="text-left sm:text-center">
-            <p className="text-[11px] sm:text-xs text-[var(--ps-text-secondary)]">
-              Total Divisas ($)
-            </p>
-            <p className="mt-0.5 text-xl sm:text-2xl font-bold tabular-nums text-[var(--ps-green-800)]">
-              ${formatNumberVe(note.totalDivisas)}
-            </p>
-          </div>
+        {(() => {
+          const isPaidSingleCash =
+            note.status === "PAID" && note.paidBreakdown?.mode === "CASH_USD";
+          const isPaidSingleBs =
+            note.status === "PAID" && note.paidBreakdown?.mode === "BS";
+          const showDivisasTotal = !isPaidSingleBs;
+          const showBsTotal = !isPaidSingleCash;
+          const singleCurrency = !showDivisasTotal || !showBsTotal;
 
-          <div className="text-left sm:text-center">
-            <p className="text-[11px] sm:text-xs text-[var(--ps-text-secondary)]">
-              Total Bs (${formatNumberVe(note.totalRef)} ref.)
-            </p>
-            <p className="mt-0.5 text-xl sm:text-2xl font-bold tabular-nums text-[var(--ps-teal-700)]">
-              {formatNumberVe(note.totalBs)} Bs.
-            </p>
-          </div>
+          return (
+            <div
+              className={
+                singleCurrency
+                  ? "grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4"
+                  : "grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4"
+              }
+            >
+              {showDivisasTotal ? (
+                <div className="text-left sm:text-center">
+                  <p className="text-[11px] sm:text-xs text-[var(--ps-text-secondary)]">
+                    Total Divisas ($)
+                  </p>
+                  <p className="mt-0.5 text-xl sm:text-2xl font-bold tabular-nums text-[var(--ps-green-800)]">
+                    ${formatNumberVe(note.totalDivisas)}
+                  </p>
+                </div>
+              ) : null}
 
-          <div className="col-span-2 border-t border-[var(--ps-border)] pt-2.5 text-left sm:col-span-1 sm:border-t-0 sm:pt-0 sm:text-center">
-            <p className="flex flex-wrap items-baseline justify-start sm:justify-center gap-x-1.5 text-xs font-medium text-[var(--ps-text-secondary)]">
-              <span>
-                {note.status === "PAID"
-                  ? "Tasa BCV pago"
-                  : note.status === "VOIDED"
-                    ? "Tasa BCV emisión"
-                    : "Tasa BCV vigente"}
-              </span>
-              <span className="text-[11px] font-normal tabular-nums">
-                · {formatDateVe(getCaracasDayStartUtc(note.bcvRateDate))}
-              </span>
-            </p>
-            <p className="mt-0.5 text-base sm:text-2xl font-semibold sm:font-bold tabular-nums text-[var(--ps-text)]">
-              {formatNumberVe(note.bcvRate, 2)} Bs/$
-            </p>
-            {note.discountTotalRef > 0 ? (
-              <p className="mt-1 text-left sm:text-center text-xs font-medium text-[var(--ps-warn-text)]">
-                Descuento global: -${formatNumberVe(note.discountTotalRef)} ref.
-              </p>
-            ) : null}
-          </div>
-        </div>
+              {showBsTotal ? (
+                <div className="text-left sm:text-center">
+                  <p className="text-[11px] sm:text-xs text-[var(--ps-text-secondary)]">
+                    Total Bs (${formatNumberVe(note.totalRef)} ref.)
+                  </p>
+                  <p className="mt-0.5 text-xl sm:text-2xl font-bold tabular-nums text-[var(--ps-teal-700)]">
+                    {formatNumberVe(note.totalBs)} Bs.
+                  </p>
+                </div>
+              ) : null}
+
+              <div
+                className={
+                  singleCurrency
+                    ? "border-t border-[var(--ps-border)] pt-2.5 text-left sm:border-t-0 sm:pt-0 sm:text-center"
+                    : "col-span-2 border-t border-[var(--ps-border)] pt-2.5 text-left sm:col-span-1 sm:border-t-0 sm:pt-0 sm:text-center"
+                }
+              >
+                <p className="flex flex-wrap items-baseline justify-start sm:justify-center gap-x-1.5 text-xs font-medium text-[var(--ps-text-secondary)]">
+                  <span>
+                    {note.status === "PAID"
+                      ? "Tasa BCV pago"
+                      : note.status === "VOIDED"
+                        ? "Tasa BCV emisión"
+                        : "Tasa BCV vigente"}
+                  </span>
+                  <span className="text-[11px] font-normal tabular-nums">
+                    · {formatDateVe(getCaracasDayStartUtc(note.bcvRateDate))}
+                  </span>
+                </p>
+                <p className="mt-0.5 text-base sm:text-2xl font-semibold sm:font-bold tabular-nums text-[var(--ps-text)]">
+                  {formatNumberVe(note.bcvRate, 2)} Bs/$
+                </p>
+                {note.discountTotalRef > 0 ? (
+                  <p className="mt-1 text-left sm:text-center text-xs font-medium text-[var(--ps-warn-text)]">
+                    Descuento global: -${formatNumberVe(note.discountTotalRef)} ref.
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          );
+        })()}
 
         {note.status === "PAID" && note.paidBreakdown ? (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--ps-radius-md)] border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)]/55 px-4 py-3">

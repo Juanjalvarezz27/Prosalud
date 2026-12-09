@@ -188,7 +188,7 @@ export function QuoteClientSelector({
   // Vista compacta cuando ya hay un cliente seleccionado
   if (selectedClient) {
     return (
-      <section className="ps-layer-1 rounded-[var(--ps-radius-lg)] p-4 sm:p-5">
+      <section className="border-t border-[var(--ps-border)] pt-4 sm:border-t-0 sm:ps-layer-1 sm:rounded-[var(--ps-radius-lg)] sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)] text-[var(--ps-green-800)]">
@@ -267,7 +267,7 @@ export function QuoteClientSelector({
   }
 
   return (
-    <section className="ps-layer-1 rounded-[var(--ps-radius-lg)] p-4 sm:p-5 space-y-4">
+    <section className="space-y-4 border-t border-[var(--ps-border)] pt-4 sm:border-t-0 sm:ps-layer-1 sm:rounded-[var(--ps-radius-lg)] sm:p-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-base font-semibold text-[var(--ps-text)]">
           {title}

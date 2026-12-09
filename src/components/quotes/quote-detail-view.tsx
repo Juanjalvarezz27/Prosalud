@@ -129,34 +129,34 @@ export function QuoteDetailView({
             </div>
           </div>
 
-            <div className="flex flex-col items-start gap-1.5 border-t border-[var(--ps-border)] pt-3 sm:items-end sm:border-t-0 sm:pt-0">
-              {quote.isConverted ? (
+          <div className="flex flex-col items-start gap-1.5 border-t border-[var(--ps-border)] pt-3 sm:items-end sm:border-t-0 sm:pt-0">
+            {quote.isConverted ? (
                 <Badge variant="info">
                   Convertida en Nota N° {quote.convertedToNoteNumber ?? "—"}
                 </Badge>
-              ) : (
-                <>
-                  <Badge variant={quote.validity.badgeVariant as BadgeVariant}>
-                    {quote.validity.label}
-                  </Badge>
-                  <span className="text-[11px] font-medium tabular-nums text-[var(--ps-text-secondary)]">
-                    Válida hasta el {formatDateVe(getQuoteValidUntil(quote.createdAt))}
-                  </span>
-                </>
-              )}
-            <span className="flex items-center gap-1.5 text-xs text-[var(--ps-text-secondary)]">
-              <User className="h-3.5 w-3.5 text-[var(--ps-teal-700)]" />
-              {quote.creatorName}
-              <span>·</span>
-              <Calendar className="h-3.5 w-3.5 text-[var(--ps-teal-700)]" />
-              {formatDateVe(quote.createdAt)}
+          ) : (
+          <>
+            <Badge variant={quote.validity.badgeVariant as BadgeVariant}>
+              {quote.validity.label}
+            </Badge>
+            <span className="text-[11px] font-medium tabular-nums text-[var(--ps-text-secondary)]">
+              Válida hasta el {formatDateVe(getQuoteValidUntil(quote.createdAt))}
             </span>
-          </div>
+          </>
+              )}
+          <span className="flex items-center gap-1.5 text-xs text-[var(--ps-text-secondary)]">
+            <User className="h-3.5 w-3.5 text-[var(--ps-teal-700)]" />
+            {quote.creatorName}
+            <span>·</span>
+            <Calendar className="h-3.5 w-3.5 text-[var(--ps-teal-700)]" />
+            {formatDateVe(quote.createdAt)}
+          </span>
         </div>
-      </section>
+    </div>
+      </section >
 
-      {/* Líneas con precios congelados (R2 / R3 / 5.7) */}
-      <section className="space-y-3 sm:ps-layer-1 sm:rounded-[var(--ps-radius-lg)] sm:p-5">
+    {/* Líneas con precios congelados (R2 / R3 / 5.7) */ }
+    < section className = "space-y-3 sm:ps-layer-1 sm:rounded-[var(--ps-radius-lg)] sm:p-5" >
         <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between">
           <h3 className="text-base font-semibold text-[var(--ps-text)]">
             Productos ({quote.items.length})
@@ -181,15 +181,6 @@ export function QuoteDetailView({
                 <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums">
                   <span className="rounded-full border border-[var(--ps-border)] bg-white px-2 py-0.5 text-[11px] font-medium text-[var(--ps-text-secondary)]">
                     {item.quantity} {item.quantity === 1 ? "unidad" : "unidades"}
-                  </span>
-                  <span className="text-[11px] text-[var(--ps-text-secondary)]">
-                    Unitario
-                  </span>
-                  <span className="font-medium text-[var(--ps-green-800)]">
-                    ${formatNumberVe(item.priceDivisas)} divisas
-                  </span>
-                  <span className="font-medium text-[var(--ps-teal-700)]">
-                    ${formatNumberVe(item.priceReferencial)} ref.
                   </span>
                 </div>
                 {item.discountLineRef > 0 ? (
@@ -222,48 +213,48 @@ export function QuoteDetailView({
             </div>
           ))}
         </div>
-      </section>
+      </section >
 
-      {/* Totales dobles congelados y tasa BCV original (R2 / R3 / R16) */}
-      <section className="ps-layer-2 rounded-[var(--ps-radius-xl)] border border-[var(--ps-border)] p-4 sm:p-5 space-y-3">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
-          <div className="text-left sm:text-center">
-            <p className="text-[11px] sm:text-xs text-[var(--ps-text-secondary)]">
-              Total en efectivo $
-            </p>
-            <p className="mt-0.5 text-xl sm:text-2xl font-bold tabular-nums text-[var(--ps-green-800)]">
-              ${formatNumberVe(quote.totalDivisas)}
-            </p>
-          </div>
-
-          <div className="text-left sm:text-center">
-            <p className="text-[11px] sm:text-xs text-[var(--ps-text-secondary)]">
-              Total en Bs (${formatNumberVe(quote.totalRef)} ref.)
-            </p>
-            <p className="mt-0.5 text-xl sm:text-2xl font-bold tabular-nums text-[var(--ps-teal-700)]">
-              {formatNumberVe(quote.totalBs)} Bs.
-            </p>
-          </div>
-
-          <div className="col-span-2 border-t border-[var(--ps-border)] pt-2.5 text-left sm:col-span-1 sm:border-t-0 sm:pt-0 sm:text-center">
-            <p className="flex flex-wrap items-baseline justify-start sm:justify-center gap-x-1.5 text-xs font-medium text-[var(--ps-text-secondary)]">
-              <span>Tasa BCV</span>
-              <span className="text-[11px] font-normal tabular-nums">
-                · {formatDateVe(getCaracasDayStartUtc(quote.bcvRateDate))}
-              </span>
-            </p>
-            <p className="mt-0.5 text-base font-semibold tabular-nums text-[var(--ps-text)]">
-              {formatNumberVe(quote.bcvRate, 2)} Bs/$
-            </p>
-            {quote.discountTotalRef > 0 ? (
-              <p className="mt-1 text-xs font-medium text-[var(--ps-warn-text)]">
-                Descuento global: -${formatNumberVe(quote.discountTotalRef)} ref.
-              </p>
-            ) : null}
-          </div>
+    {/* Totales dobles congelados y tasa BCV original (R2 / R3 / R16) */ }
+    < section className = "ps-layer-2 rounded-[var(--ps-radius-xl)] border border-[var(--ps-border)] p-4 sm:p-5 space-y-3" >
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+        <div className="text-left sm:text-center">
+          <p className="text-[11px] sm:text-xs text-[var(--ps-text-secondary)]">
+            Total en efectivo $
+          </p>
+          <p className="mt-0.5 text-xl sm:text-2xl font-bold tabular-nums text-[var(--ps-green-800)]">
+            ${formatNumberVe(quote.totalDivisas)}
+          </p>
         </div>
-      </section>
-    </div>
+
+        <div className="text-left sm:text-center">
+          <p className="text-[11px] sm:text-xs text-[var(--ps-text-secondary)]">
+            Total en Bs (${formatNumberVe(quote.totalRef)} ref.)
+          </p>
+          <p className="mt-0.5 text-xl sm:text-2xl font-bold tabular-nums text-[var(--ps-teal-700)]">
+            {formatNumberVe(quote.totalBs)} Bs.
+          </p>
+        </div>
+
+        <div className="col-span-2 border-t border-[var(--ps-border)] pt-2.5 text-left sm:col-span-1 sm:border-t-0 sm:pt-0 sm:text-center">
+          <p className="flex flex-wrap items-baseline justify-start sm:justify-center gap-x-1.5 text-xs font-medium text-[var(--ps-text-secondary)]">
+            <span>Tasa BCV</span>
+            <span className="text-[11px] font-normal tabular-nums">
+              · {formatDateVe(getCaracasDayStartUtc(quote.bcvRateDate))}
+            </span>
+          </p>
+          <p className="mt-0.5 text-base font-semibold tabular-nums text-[var(--ps-text)]">
+            {formatNumberVe(quote.bcvRate, 2)} Bs/$
+          </p>
+          {quote.discountTotalRef > 0 ? (
+            <p className="mt-1 text-xs font-medium text-[var(--ps-warn-text)]">
+              Descuento global: -${formatNumberVe(quote.discountTotalRef)} ref.
+            </p>
+          ) : null}
+        </div>
+      </div>
+      </section >
+    </div >
   );
 
   if (embedded) return detailContent;

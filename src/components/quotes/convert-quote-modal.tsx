@@ -300,30 +300,46 @@ export function ConvertQuotePanel({
           </span>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 tabular-nums">
-          <div className="rounded-[var(--ps-radius-lg)] border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)]/45 p-4">
-            <span className="block text-xs font-medium text-[var(--ps-text-secondary)]">
-              Total Dólares ($)
-            </span>
-            <span className="mt-1 block text-2xl font-bold text-[var(--ps-green-800)]">
-              ${formatNumberVe(preview.totalDivisas)}
-            </span>
-          </div>
+        {(() => {
+          const showDivisasTotal = paymentState.preset !== "BS_FULL";
+          const showBsTotal = paymentState.preset !== "CASH_FULL";
+          const singleCurrency = !showDivisasTotal || !showBsTotal;
 
-          <div className="rounded-[var(--ps-radius-lg)] border border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)]/45 p-4">
-            <span className="block text-xs font-medium text-[var(--ps-text-secondary)]">
-              Total Bolívares (${formatNumberVe(preview.totalRef)} ref.)
-            </span>
-            <span className="mt-1 block text-2xl font-bold text-[var(--ps-teal-700)]">
-              {formatNumberVe(preview.newTotalBs)} Bs.
-            </span>
-            {preview.rateChanged ? (
-              <span className="mt-0.5 block text-[11px] font-medium text-[var(--ps-warn-text)]">
-                Antes: {formatNumberVe(preview.quotedTotalBs)} Bs.
-              </span>
-            ) : null}
-          </div>
-        </div>
+          return (
+            <div
+              className={`grid grid-cols-1 gap-3 tabular-nums ${
+                singleCurrency ? "" : "sm:grid-cols-2"
+              }`}
+            >
+              {showDivisasTotal ? (
+                <div className="rounded-[var(--ps-radius-lg)] border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)]/45 p-4">
+                  <span className="block text-xs font-medium text-[var(--ps-text-secondary)]">
+                    Total Dólares ($)
+                  </span>
+                  <span className="mt-1 block text-2xl font-bold text-[var(--ps-green-800)]">
+                    ${formatNumberVe(preview.totalDivisas)}
+                  </span>
+                </div>
+              ) : null}
+
+              {showBsTotal ? (
+                <div className="rounded-[var(--ps-radius-lg)] border border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)]/45 p-4">
+                  <span className="block text-xs font-medium text-[var(--ps-text-secondary)]">
+                    Total Bolívares (${formatNumberVe(preview.totalRef)} ref.)
+                  </span>
+                  <span className="mt-1 block text-2xl font-bold text-[var(--ps-teal-700)]">
+                    {formatNumberVe(preview.newTotalBs)} Bs.
+                  </span>
+                  {preview.rateChanged ? (
+                    <span className="mt-0.5 block text-[11px] font-medium text-[var(--ps-warn-text)]">
+                      Antes: {formatNumberVe(preview.quotedTotalBs)} Bs.
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          );
+        })()}
       </div>
 
       {/* 3. Observaciones */}

@@ -415,7 +415,7 @@ export function OrderLinesEditor({
 
   return (
     <>
-      <section className="ps-layer-1 rounded-[var(--ps-radius-lg)] p-4 sm:p-5 space-y-4">
+      <section className="space-y-4 sm:ps-layer-1 sm:rounded-[var(--ps-radius-lg)] sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-semibold text-[var(--ps-text)]">

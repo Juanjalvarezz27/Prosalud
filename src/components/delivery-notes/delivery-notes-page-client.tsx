@@ -61,7 +61,7 @@ export function DeliveryNotesPageClient({
             onClick={() => setCreateOpen(true)}
           >
             <Plus className="h-4 w-4" />
-            <span>Nueva nota directa</span>
+            <span>Nota</span>
           </Button>
         ) : undefined
       }
@@ -84,7 +84,6 @@ export function DeliveryNotesPageClient({
           open={createOpen}
           onClose={() => setCreateOpen(false)}
           title="Nueva nota de entrega"
-          description="1) Selecciona o registra el cliente formal, 2) agrega productos y 3) emite la nota."
           titleIcon={<FileText className="h-5 w-5" aria-hidden="true" />}
           size="wide"
         >
