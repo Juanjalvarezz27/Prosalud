@@ -192,10 +192,10 @@ export function ReceivablesClient({
       userName={userName}
       userRole={userRole}
     >
-      <div className="space-y-5">
+      <div className="space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="flex flex-col justify-between rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-4 shadow-xs">
-            <div className="flex items-start justify-between gap-3">
+          <div className="flex flex-col justify-between rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-3.5 shadow-xs">
+            <div className="flex items-start justify-between gap-2.5">
               <div>
                 <p className="text-xs font-medium text-[var(--ps-text-secondary)]">
                   Total por cobrar
@@ -206,23 +206,23 @@ export function ReceivablesClient({
                   bcvRate={activeRateValue}
                 />
               </div>
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)] text-[var(--ps-teal-800)]">
-                <Wallet className="h-5 w-5" aria-hidden="true" />
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)] text-[var(--ps-teal-800)]">
+                <Wallet className="h-4 w-4" aria-hidden="true" />
               </span>
             </div>
-            <div className="mt-4 flex min-w-0 items-center justify-between gap-2 border-t border-[var(--ps-border)] pt-3 text-xs">
+            <div className="mt-2.5 flex min-w-0 items-center justify-between gap-2 border-t border-[var(--ps-border)] pt-2.5 text-xs">
               <span className="min-w-0 truncate text-[var(--ps-text-secondary)]">
                 {formatNumberVe(summary.openCount, 0)}{" "}
                 {summary.openCount === 1 ? "nota abierta" : "notas abiertas"}
               </span>
-              <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--ps-teal-soft)] px-2.5 py-1 font-semibold text-[var(--ps-teal-800)]">
+              <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--ps-teal-soft)] px-2.5 py-0.5 font-semibold text-[var(--ps-teal-800)]">
                 Cartera activa
               </span>
             </div>
           </div>
 
-          <div className="flex flex-col justify-between rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-4 shadow-xs">
-            <div className="flex items-start justify-between gap-3">
+          <div className="flex flex-col justify-between rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-3.5 shadow-xs">
+            <div className="flex items-start justify-between gap-2.5">
               <div>
                 <p className="text-xs font-medium text-[var(--ps-text-secondary)]">
                   Saldo vencido
@@ -235,22 +235,22 @@ export function ReceivablesClient({
                 />
               </div>
               <span
-                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border ${
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
                   hasOverdue
                     ? "border-[var(--ps-danger-border)] bg-[var(--ps-danger-bg)] text-[var(--ps-danger-text)]"
                     : "border-[var(--ps-green-border)] bg-[var(--ps-green-soft)] text-[var(--ps-green-800)]"
                 }`}
               >
-                <Clock3 className="h-5 w-5" aria-hidden="true" />
+                <Clock3 className="h-4 w-4" aria-hidden="true" />
               </span>
             </div>
-            <div className="mt-4 flex min-w-0 items-center justify-between gap-2 border-t border-[var(--ps-border)] pt-3 text-xs">
+            <div className="mt-2.5 flex min-w-0 items-center justify-between gap-2 border-t border-[var(--ps-border)] pt-2.5 text-xs">
               <span className="min-w-0 truncate text-[var(--ps-text-secondary)]">
                 {formatNumberVe(summary.overdueCount, 0)}{" "}
                 {summary.overdueCount === 1 ? "nota vencida" : "notas vencidas"}
               </span>
               <span
-                className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 font-semibold ${
+                className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 font-semibold ${
                   hasOverdue
                     ? "bg-[var(--ps-danger-bg)] text-[var(--ps-danger-text)]"
                     : "bg-[var(--ps-green-soft)] text-[var(--ps-green-800)]"
@@ -261,14 +261,14 @@ export function ReceivablesClient({
             </div>
           </div>
 
-          <div className="flex flex-col justify-between rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-4 shadow-xs">
-            <div className="flex items-start justify-between gap-3">
+          <div className="flex flex-col justify-between rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-3.5 shadow-xs">
+            <div className="flex items-start justify-between gap-2.5">
               <div>
                 <p className="text-xs font-medium text-[var(--ps-text-secondary)]">
                   Próximas a vencer
                 </p>
                 <p
-                  className={`mt-2 text-2xl font-bold tabular-nums ${
+                  className={`mt-1.5 text-2xl font-bold tabular-nums ${
                     hasDueSoon
                       ? "text-[var(--ps-warn-text)]"
                       : "text-[var(--ps-green-800)]"
@@ -278,21 +278,21 @@ export function ReceivablesClient({
                 </p>
               </div>
               <span
-                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border ${
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
                   hasDueSoon
                     ? "border-[var(--ps-warn-border)] bg-[var(--ps-warn-bg)] text-[var(--ps-warn-text)]"
                     : "border-[var(--ps-green-border)] bg-[var(--ps-green-soft)] text-[var(--ps-green-800)]"
                 }`}
               >
-                <CalendarDays className="h-5 w-5" aria-hidden="true" />
+                <CalendarDays className="h-4 w-4" aria-hidden="true" />
               </span>
             </div>
-            <div className="mt-4 flex min-w-0 items-center justify-between gap-2 border-t border-[var(--ps-border)] pt-3 text-xs">
+            <div className="mt-2.5 flex min-w-0 items-center justify-between gap-2 border-t border-[var(--ps-border)] pt-2.5 text-xs">
               <span className="min-w-0 truncate text-[var(--ps-text-secondary)]">
                 Próximos 3 días
               </span>
               <span
-                className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 font-semibold ${
+                className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 font-semibold ${
                   hasDueSoon
                     ? "bg-[var(--ps-warn-bg)] text-[var(--ps-warn-text)]"
                     : "bg-[var(--ps-green-soft)] text-[var(--ps-green-800)]"
@@ -306,7 +306,7 @@ export function ReceivablesClient({
 
         <section
           aria-label="Filtros de cuentas por cobrar"
-          className="rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-3 shadow-xs sm:p-4"
+          className="rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-3 shadow-xs"
         >
           <div className="grid gap-3 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
             <Input
@@ -377,18 +377,10 @@ export function ReceivablesClient({
               return (
                 <article
                   key={group.key}
-                  className="relative flex h-full flex-col rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-4 shadow-xs transition duration-200 hover:z-20 hover:-translate-y-0.5 hover:border-[var(--ps-teal-border)] hover:shadow-md focus-within:z-20"
+                  className={`relative flex h-full flex-col rounded-[var(--ps-radius-lg)] border bg-white p-4 shadow-xs transition duration-200 hover:z-20 hover:-translate-y-0.5 hover:border-[var(--ps-teal-border)] hover:shadow-md focus-within:z-20 ${
+                    isOverdue ? "border-[var(--ps-danger-border)]" : "border-[var(--ps-border)]"
+                  }`}
                 >
-                  <span
-                    aria-hidden="true"
-                    className={`absolute inset-x-0 top-0 h-1 rounded-t-[var(--ps-radius-lg)] ${
-                      isOverdue
-                        ? "bg-[var(--ps-danger-text)]"
-                        : isDueSoon
-                          ? "bg-[var(--ps-warn-text)]"
-                          : "bg-[var(--ps-teal-600)]"
-                    }`}
-                  />
 
                   <div className="flex items-start gap-3">
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)] text-[var(--ps-teal-800)]">

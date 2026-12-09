@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { CompanySettingsModal } from "@/src/components/company/company-settings-modal";
 import { Button, Modal } from "@/src/components/ui";
-import { APP_NAV_ITEMS } from "@/src/config/navigation";
+import { APP_NAV_ITEMS, NAV_SECTION_LABELS, type NavSection } from "@/src/config/navigation";
 import { cn } from "@/src/lib/cn";
 import { notify } from "@/src/lib/notify";
 import type { BcvIndicatorData } from "@/src/lib/bcv/labels";
@@ -311,6 +311,17 @@ export function AppShell({
     [userRole]
   );
 
+  const groupedItems = React.useMemo(() => {
+    const sections: NavSection[] = ["general", "operaciones", "gestion"];
+    return sections
+      .map((section) => ({
+        section,
+        label: NAV_SECTION_LABELS[section],
+        items: visibleItems.filter((item) => item.section === section),
+      }))
+      .filter((group) => group.items.length > 0);
+  }, [visibleItems]);
+
   React.useEffect(() => {
     if (!menuOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -322,13 +333,13 @@ export function AppShell({
 
   return (
     <div className="ps-canvas flex h-dvh w-full flex-col overflow-hidden">
-      <div className="flex min-h-0 w-full flex-1 gap-5 p-3 sm:p-5">
+      <div className="flex min-h-0 w-full flex-1 gap-4 p-3 sm:p-4">
         {/* Barra lateral flotante en escritorio (Capa 3 · Vidrio esmerilado) */}
-        <aside className="ps-layer-3 hidden h-full w-64 shrink-0 flex-col justify-between gap-3 rounded-[var(--ps-radius-xl)] p-3.5 lg:flex">
-          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-0.5">
+        <aside className="ps-layer-3 hidden h-full w-60 shrink-0 flex-col justify-between gap-2.5 rounded-[var(--ps-radius-xl)] p-3 lg:flex">
+          <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-0.5">
             <Link
               href="/"
-              className="ps-pressable flex items-center justify-center rounded-[var(--ps-radius-md)] border border-white bg-white/90 px-3 py-2.5 shadow-xs"
+              className="ps-pressable flex items-center justify-center rounded-[var(--ps-radius-md)] border border-white bg-white/90 px-2.5 py-2 shadow-xs"
             >
               <Image
                 src="/logo.png"
@@ -337,11 +348,11 @@ export function AppShell({
                 height={184}
                 priority
                 unoptimized
-                className="h-10 w-auto object-contain"
+                className="h-8 w-auto object-contain"
               />
             </Link>
 
-            <div className="rounded-[var(--ps-radius-md)] border border-[var(--ps-border)] bg-white/75 px-3 py-2">
+            <div className="rounded-[var(--ps-radius-md)] border border-[var(--ps-border)] bg-white/75 px-2.5 py-1.5">
               <p className="truncate text-xs font-semibold text-[var(--ps-text)]">
                 {userName ?? "Usuario"}
               </p>
@@ -350,59 +361,78 @@ export function AppShell({
               </p>
             </div>
 
-            <nav aria-label="Navegación principal" className="space-y-0.5">
-              {visibleItems.map((item) => {
-                const Icon = item.icon;
-                if (item.action === "company") {
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => setCompanyOpen(true)}
-                      aria-haspopup="dialog"
-                      aria-expanded={companyOpen}
-                      className={cn(
-                        "ps-pressable flex w-full cursor-pointer items-center justify-between rounded-[var(--ps-radius-sm)] px-3 py-2 text-left text-sm transition",
-                        companyOpen
-                          ? "bg-[var(--ps-teal-700)] font-semibold text-white shadow-sm"
-                          : "font-medium text-[var(--ps-text-secondary)] hover:bg-white/80 hover:text-[var(--ps-text)]"
-                      )}
-                    >
-                      <span className="flex items-center gap-2.5 truncate">
-                        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        <span className="truncate">{item.label}</span>
-                      </span>
-                      {companyOpen && (
-                        <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--ps-green-brand)]" />
-                      )}
-                    </button>
-                  );
-                }
+            <nav aria-label="Navegación principal" className="space-y-3">
+              {groupedItems.map((group) => (
+                <div key={group.section} className="space-y-0.5">
+                  <p className="px-2.5 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--ps-text-secondary)]/70">
+                    {group.label}
+                  </p>
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    if (item.action === "company") {
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setCompanyOpen(true)}
+                          aria-haspopup="dialog"
+                          aria-expanded={companyOpen}
+                          className={cn(
+                            "ps-pressable flex w-full cursor-pointer items-center justify-between rounded-[var(--ps-radius-sm)] px-2.5 py-1.5 text-left text-[13px] transition",
+                            companyOpen
+                              ? "bg-[var(--ps-teal-soft)] font-semibold text-[var(--ps-teal-800)]"
+                              : "font-medium text-[var(--ps-text-secondary)] hover:bg-slate-100/80 hover:text-[var(--ps-text)]"
+                          )}
+                        >
+                          <span className="flex items-center gap-2.5 truncate">
+                            <Icon
+                              className={cn(
+                                "h-4 w-4 shrink-0",
+                                companyOpen ? "text-[var(--ps-teal-700)]" : "text-[var(--ps-text-secondary)]/80"
+                              )}
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">{item.label}</span>
+                          </span>
+                          {companyOpen && (
+                            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--ps-teal-700)]" />
+                          )}
+                        </button>
+                      );
+                    }
 
-                const href = item.href ?? "/";
-                const active = isRouteActive(pathname, href);
-                return (
-                  <Link
-                    key={item.id}
-                    href={href}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "ps-pressable flex items-center justify-between rounded-[var(--ps-radius-sm)] px-3 py-2 text-sm transition",
-                      active
-                        ? "bg-[var(--ps-teal-700)] font-semibold text-white shadow-sm"
-                        : "font-medium text-[var(--ps-text-secondary)] hover:bg-white/80 hover:text-[var(--ps-text)]"
-                    )}
-                  >
-                    <span className="flex items-center gap-2.5 truncate">
-                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span className="truncate">{item.label}</span>
-                    </span>
-                    {active && (
-                      <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--ps-green-brand)]" />
-                    )}
-                  </Link>
-                );
-              })}
+                    const href = item.href ?? "/";
+                    const active = isRouteActive(pathname, href);
+                    return (
+                      <Link
+                        key={item.id}
+                        href={href}
+                        aria-current={active ? "page" : undefined}
+                        className={cn(
+                          "ps-pressable flex items-center justify-between rounded-[var(--ps-radius-sm)] px-2.5 py-1.5 text-[13px] transition",
+                          active
+                            ? "bg-[var(--ps-teal-soft)] font-semibold text-[var(--ps-teal-800)]"
+                            : "font-medium text-[var(--ps-text-secondary)] hover:bg-slate-100/80 hover:text-[var(--ps-text)]"
+                        )}
+                      >
+                        <span className="flex items-center gap-2.5 truncate">
+                          <Icon
+                            className={cn(
+                              "h-4 w-4 shrink-0",
+                              active ? "text-[var(--ps-teal-700)]" : "text-[var(--ps-text-secondary)]/80"
+                            )}
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">{item.label}</span>
+                        </span>
+                        {active && (
+                          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--ps-teal-700)]" />
+                        )}
+                      </Link>
+                    );
+                  })}
+                </div>
+              ))}
             </nav>
           </div>
 
@@ -412,7 +442,7 @@ export function AppShell({
               type="button"
               onClick={handleLogout}
               disabled={loggingOut}
-              className="ps-pressable flex min-h-10 w-full cursor-pointer items-center justify-between rounded-[var(--ps-radius-md)] border border-[var(--ps-border)] bg-white/80 px-3.5 py-2 text-xs font-semibold text-[var(--ps-text-secondary)] hover:bg-[var(--ps-danger-bg)] hover:text-[var(--ps-danger-text)] disabled:opacity-60"
+              className="ps-pressable flex min-h-9 w-full cursor-pointer items-center justify-between rounded-[var(--ps-radius-md)] border border-[var(--ps-border)] bg-white/80 px-3 py-1.5 text-xs font-semibold text-[var(--ps-text-secondary)] hover:bg-[var(--ps-danger-bg)] hover:text-[var(--ps-danger-text)] disabled:opacity-60"
             >
               <span>{loggingOut ? "Saliendo…" : "Cerrar sesión"}</span>
               <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -453,23 +483,23 @@ export function AppShell({
 
           <main
             ref={mainRef}
-            className="ps-scrollbar-subtle flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain pr-0.5"
+            className="ps-scrollbar-subtle flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain pr-1.5 sm:pr-2"
           >
             <div
               key={pathname}
-              className="ps-route-enter flex min-w-0 flex-1 flex-col gap-5 pb-6"
+              className="ps-route-enter flex min-w-0 flex-1 flex-col gap-4 pb-6"
             >
-              {/* Título de la página: se desplaza junto con el resto del contenido */}
-              <div className="ps-layer-1 flex flex-wrap items-center justify-between gap-3 rounded-[var(--ps-radius-lg)] px-3.5 py-3 sm:px-6 sm:py-4">
+              {/* Título de la página: encabezado limpio sin caja pesada para reducir ruido visual */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--ps-border)] pb-3.5 pt-0.5">
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--ps-radius-md)] border border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)]/70 text-[var(--ps-teal-700)] shadow-xs sm:h-12 sm:w-12">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--ps-radius-sm)] border border-[var(--ps-teal-border)] bg-white/80 text-[var(--ps-teal-700)] shadow-xs sm:h-10 sm:w-10">
                     <PageTitleIcon
                       pathname={pathname}
                     />
                   </span>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <h1 className="truncate text-lg font-bold leading-tight tracking-tight text-[var(--ps-text)] sm:text-2xl">
+                      <h1 className="truncate text-lg font-bold leading-tight tracking-tight text-[var(--ps-text)] sm:text-xl">
                         {title}
                       </h1>
                       {badgeText && (
@@ -479,7 +509,7 @@ export function AppShell({
                       )}
                     </div>
                     {subtitle && (
-                      <p className="hidden truncate pt-0.5 text-xs text-[var(--ps-text-secondary)] sm:block sm:text-sm">
+                      <p className="hidden truncate pt-0.5 text-xs text-[var(--ps-text-secondary)] sm:block sm:text-[13px]">
                         {subtitle}
                       </p>
                     )}
@@ -609,63 +639,82 @@ export function AppShell({
                 </button>
               </div>
 
-              <nav aria-label="Menú móvil" className="space-y-1">
-                {visibleItems.map((item) => {
-                  const Icon = item.icon;
-                  if (item.action === "company") {
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => {
-                          setMenuOpen(false);
-                          setCompanyOpen(true);
-                        }}
-                        aria-haspopup="dialog"
-                        aria-expanded={companyOpen}
-                        className={cn(
-                          "ps-pressable flex min-h-11 w-full cursor-pointer items-center justify-between rounded-[var(--ps-radius-sm)] px-3.5 py-2.5 text-left text-sm transition",
-                          companyOpen
-                            ? "bg-[var(--ps-teal-700)] font-semibold text-white shadow-sm"
-                            : "font-medium text-[var(--ps-text-secondary)] hover:bg-[var(--ps-surface-subtle)] hover:text-[var(--ps-text)]"
-                        )}
-                      >
-                        <span className="flex items-center gap-3">
-                          <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                          <span>{item.label}</span>
-                        </span>
-                        {companyOpen && (
-                          <span className="h-2 w-2 rounded-full bg-[var(--ps-green-brand)]" />
-                        )}
-                      </button>
-                    );
-                  }
+              <nav aria-label="Menú móvil" className="space-y-4">
+                {groupedItems.map((group) => (
+                  <div key={group.section} className="space-y-1">
+                    <p className="px-3.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--ps-text-secondary)]/70">
+                      {group.label}
+                    </p>
+                    {group.items.map((item) => {
+                      const Icon = item.icon;
+                      if (item.action === "company") {
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => {
+                              setMenuOpen(false);
+                              setCompanyOpen(true);
+                            }}
+                            aria-haspopup="dialog"
+                            aria-expanded={companyOpen}
+                            className={cn(
+                              "ps-pressable flex min-h-10 w-full cursor-pointer items-center justify-between rounded-[var(--ps-radius-sm)] px-3.5 py-2 text-left text-sm transition",
+                              companyOpen
+                                ? "bg-[var(--ps-teal-soft)] font-semibold text-[var(--ps-teal-800)]"
+                                : "font-medium text-[var(--ps-text-secondary)] hover:bg-[var(--ps-surface-subtle)] hover:text-[var(--ps-text)]"
+                            )}
+                          >
+                            <span className="flex items-center gap-3">
+                              <Icon
+                                className={cn(
+                                  "h-4 w-4 shrink-0",
+                                  companyOpen ? "text-[var(--ps-teal-700)]" : "text-[var(--ps-text-secondary)]/80"
+                                )}
+                                aria-hidden="true"
+                              />
+                              <span>{item.label}</span>
+                            </span>
+                            {companyOpen && (
+                              <span className="h-1.5 w-1.5 rounded-full bg-[var(--ps-teal-700)]" />
+                            )}
+                          </button>
+                        );
+                      }
 
-                  const href = item.href ?? "/";
-                  const active = isRouteActive(pathname, href);
-                  return (
-                    <Link
-                      key={item.id}
-                      href={href}
-                      onClick={() => setMenuOpen(false)}
-                      aria-current={active ? "page" : undefined}
-                      className={cn(
-                        "ps-pressable flex min-h-11 items-center justify-between rounded-[var(--ps-radius-sm)] px-3.5 py-2.5 text-sm transition",
-                        active
-                          ? "bg-[var(--ps-teal-700)] font-semibold text-white shadow-sm"
-                          : "font-medium text-[var(--ps-text-secondary)] hover:bg-[var(--ps-surface-subtle)] hover:text-[var(--ps-text)]"
-                      )}
-                    >
-                      <span className="flex items-center gap-3">
-                        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        <span>{item.label}</span>
-                      </span>
-                      {active && (
-                        <span className="h-2 w-2 rounded-full bg-[var(--ps-green-brand)]" />
-                      )}
-                    </Link>
-                  );
-                })}
+                      const href = item.href ?? "/";
+                      const active = isRouteActive(pathname, href);
+                      return (
+                        <Link
+                          key={item.id}
+                          href={href}
+                          onClick={() => setMenuOpen(false)}
+                          aria-current={active ? "page" : undefined}
+                          className={cn(
+                            "ps-pressable flex min-h-10 items-center justify-between rounded-[var(--ps-radius-sm)] px-3.5 py-2 text-sm transition",
+                            active
+                              ? "bg-[var(--ps-teal-soft)] font-semibold text-[var(--ps-teal-800)]"
+                              : "font-medium text-[var(--ps-text-secondary)] hover:bg-[var(--ps-surface-subtle)] hover:text-[var(--ps-text)]"
+                          )}
+                        >
+                          <span className="flex items-center gap-3">
+                            <Icon
+                              className={cn(
+                                "h-4 w-4 shrink-0",
+                                active ? "text-[var(--ps-teal-700)]" : "text-[var(--ps-text-secondary)]/80"
+                              )}
+                              aria-hidden="true"
+                            />
+                            <span>{item.label}</span>
+                          </span>
+                          {active && (
+                            <span className="h-1.5 w-1.5 rounded-full bg-[var(--ps-teal-700)]" />
+                          )}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                ))}
               </nav>
             </div>
 

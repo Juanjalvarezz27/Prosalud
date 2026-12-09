@@ -29,26 +29,26 @@
   --ps-muted-text: #4e5d66;
   --ps-muted-border: #d7e0e5;
 
-  /* Neutrales y capas de profundidad estilo Apple */
-  --ps-bg: #eef3f5;
-  --ps-inset: #e6ecef;
+  /* Neutrales y capas de profundidad modernas y limpias */
+  --ps-bg: #f6f8fa;
+  --ps-inset: #f1f5f9;
   --ps-surface: #ffffff;
-  --ps-surface-subtle: #f8fbfc;
-  --ps-border: rgba(18, 33, 40, 0.08);
-  --ps-text: #111d24;
-  --ps-text-secondary: #586b75;
+  --ps-surface-subtle: #f8fafc;
+  --ps-border: rgba(15, 23, 42, 0.08);
+  --ps-text: #0f172a;
+  --ps-text-secondary: #526373;
 
-  /* Sombras multicapa difusas y reflejo especular superior */
-  --ps-shadow-inset: inset 0 1px 2px rgba(15, 29, 36, 0.07), inset 0 0 0 1px rgba(15, 29, 36, 0.04);
-  --ps-shadow-1: 0 1px 2px rgba(15, 29, 36, 0.04), 0 8px 24px -6px rgba(15, 29, 36, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  --ps-shadow-2: 0 2px 6px rgba(15, 29, 36, 0.05), 0 18px 40px -10px rgba(15, 29, 36, 0.13), inset 0 1px 0 rgba(255, 255, 255, 0.95);
-  --ps-shadow-3: 0 8px 20px rgba(15, 29, 36, 0.08), 0 26px 56px -12px rgba(15, 29, 36, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  /* Sombras sutiles y nítidas */
+  --ps-shadow-inset: inset 0 1px 2px rgba(15, 23, 42, 0.04), inset 0 0 0 1px rgba(15, 23, 42, 0.05);
+  --ps-shadow-1: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px -4px rgba(15, 23, 42, 0.05);
+  --ps-shadow-2: 0 2px 6px rgba(15, 23, 42, 0.04), 0 12px 28px -8px rgba(15, 23, 42, 0.08);
+  --ps-shadow-3: 0 8px 20px rgba(15, 23, 42, 0.07), 0 20px 44px -12px rgba(15, 23, 42, 0.12);
 
-  /* Radios suaves */
-  --ps-radius-sm: 0.75rem;
-  --ps-radius-md: 1rem;
-  --ps-radius-lg: 1.375rem;
-  --ps-radius-xl: 1.75rem;
+  /* Radios modernos y proporcionados */
+  --ps-radius-sm: 0.5rem;
+  --ps-radius-md: 0.625rem;
+  --ps-radius-lg: 0.875rem;
+  --ps-radius-xl: 1rem;
 }
 
 @theme inline {
@@ -65,9 +65,8 @@
 .ps-canvas {
   background-color: var(--ps-bg);
   background-image:
-    radial-gradient(64rem 42rem at 8% -5%, rgba(48, 168, 184, 0.11), transparent 60%),
-    radial-gradient(56rem 38rem at 95% 8%, rgba(128, 176, 56, 0.10), transparent 58%),
-    radial-gradient(48rem 34rem at 55% 105%, rgba(48, 168, 184, 0.06), transparent 60%);
+    radial-gradient(64rem 42rem at 8% -5%, rgba(48, 168, 184, 0.06), transparent 60%),
+    radial-gradient(56rem 38rem at 95% 8%, rgba(128, 176, 56, 0.05), transparent 58%);
 }
 
 /* Superficie hundida para rieles, buscadores y contenedores internos */
@@ -142,32 +141,30 @@
 
 /* Respuesta táctil sutil al interactuar */
 .ps-pressable {
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, background-color 180ms ease;
-}
-
-.ps-pressable:hover {
-  transform: translateY(-1px);
+  transition:
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
 }
 
 .ps-pressable:active {
-  transform: scale(0.98);
+  transform: scale(0.99);
 }
 
 button:not(:disabled) {
   cursor: pointer;
   transition:
-    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 180ms ease,
-    filter 180ms ease;
-}
-
-button:not(:disabled):hover {
-  filter: brightness(1.025);
-  transform: translateY(-1px);
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease,
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 button:not(:disabled):active {
-  transform: scale(0.98);
+  transform: scale(0.99);
 }
 
 button:disabled {

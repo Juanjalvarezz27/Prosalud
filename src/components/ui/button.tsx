@@ -28,10 +28,10 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: "min-h-9 px-3.5 text-xs",
-  md: "min-h-11 px-5 text-sm",
-  lg: "min-h-12 px-6 text-base",
-  icon: "h-11 w-11 p-0",
+  sm: "min-h-8 px-3 text-xs",
+  md: "min-h-9.5 px-4 text-sm",
+  lg: "min-h-11 px-5 text-sm",
+  icon: "h-9 w-9 p-0",
 };
 
 // Botón reutilizable con soporte táctil y estado de progreso sin spinner
@@ -40,7 +40,7 @@ export function Button({
   size = "md",
   loading = false,
   loadingText = "Procesando…",
-  pill = true,
+  pill = false,
   disabled,
   className,
   children,
@@ -55,7 +55,7 @@ export function Button({
       disabled={isDisabled}
       aria-busy={loading || undefined}
       className={cn(
-        "inline-flex items-center justify-center gap-2 font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2",
+        "inline-flex items-center justify-center gap-2 font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2",
         pill ? "rounded-full" : "rounded-[var(--ps-radius-md)]",
         SIZE_CLASSES[size],
         isDisabled

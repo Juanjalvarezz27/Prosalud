@@ -94,24 +94,24 @@ async function AuthenticatedWelcome() {
       userName={user.name}
       userRole={userRole}
     >
-      <div className="space-y-6">
-        <Card layer={2} padding="lg" className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="space-y-2">
+      <div className="space-y-4">
+        <Card layer={2} padding="md" className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="space-y-1.5">
             <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ps-text-secondary)]">
               <Calendar className="h-3.5 w-3.5 text-[var(--ps-green-700)]" aria-hidden="true" />
               <span>{todayLabel} · Venezuela</span>
             </div>
-            <h2 className="text-xl font-bold tracking-tight text-[var(--ps-text)] sm:text-2xl">
+            <h2 className="text-lg font-bold tracking-tight text-[var(--ps-text)] sm:text-xl">
               Bienvenido, {user.name}
             </h2>
-            <p className="max-w-xl text-sm text-[var(--ps-text-secondary)]">
+            <p className="max-w-xl text-xs sm:text-sm text-[var(--ps-text-secondary)]">
               Gestiona cotizaciones, notas de entrega, cobranza y catálogo desde los accesos directos o el menú lateral.
             </p>
           </div>
 
-          <div className="flex shrink-0 flex-col gap-2 rounded-2xl border border-[var(--ps-border)] bg-white/85 px-5 py-4 shadow-xs sm:min-w-64">
+          <div className="flex shrink-0 flex-col gap-1.5 rounded-xl border border-[var(--ps-border)] bg-[var(--ps-surface-subtle)] px-4 py-3 sm:min-w-60">
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--ps-text-secondary)]">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--ps-text-secondary)]">
                 <TrendingUp className="h-3.5 w-3.5 text-[var(--ps-green-700)]" aria-hidden="true" />
                 Tasa BCV del día
               </span>
@@ -132,18 +132,18 @@ async function AuthenticatedWelcome() {
                     : "Vigente"}
               </Badge>
             </div>
-            <p className="text-2xl font-bold tracking-tight text-[var(--ps-text)] ps-tabular">
+            <p className="text-xl font-bold tracking-tight text-[var(--ps-text)] ps-tabular sm:text-2xl">
               {bcvIndicator.formattedValue}
             </p>
             {bcvIndicator.effectiveDate ? (
-              <p className="text-xs text-[var(--ps-text-secondary)]">
+              <p className="text-[11px] text-[var(--ps-text-secondary)]">
                 Fecha valor: {formatDateVe(bcvIndicator.effectiveDate)}
               </p>
             ) : null}
           </div>
         </Card>
 
-        <section aria-label="Accesos directos" className="space-y-3">
+        <section aria-label="Accesos directos" className="space-y-2.5">
           <CardHeader>
             <CardTitle>Accesos directos</CardTitle>
             <CardDescription>
@@ -162,7 +162,7 @@ async function AuthenticatedWelcome() {
                 >
                   <Card
                     layer={1}
-                    padding="md"
+                    padding="sm"
                     className="flex h-full items-start justify-between gap-3 transition-transform duration-150 group-hover:-translate-y-0.5"
                   >
                     <div className="flex items-start gap-3">

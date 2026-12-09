@@ -246,16 +246,8 @@ export function UsersList({ initialData, currentUserId }: UsersListProps) {
               return (
                 <article
                   key={u.id}
-                  className="relative overflow-hidden rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-4 shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-[var(--ps-teal-border)] hover:shadow-md"
+                  className="relative rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-4 shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-[var(--ps-teal-border)] hover:shadow-md"
                 >
-                  <span
-                    aria-hidden="true"
-                    className={`absolute inset-x-0 top-0 h-1 ${
-                      u.role === "ADMIN"
-                        ? "bg-[var(--ps-teal-600)]"
-                        : "bg-[var(--ps-green-600)]"
-                    }`}
-                  />
                   <div className="flex items-start gap-3">
                     <span
                       className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border text-sm font-bold ${

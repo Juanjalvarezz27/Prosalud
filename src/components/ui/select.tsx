@@ -103,19 +103,19 @@ export function Select({
   }
 
   const triggerClasses = cn(
-    "min-h-11 w-full appearance-none rounded-[var(--ps-radius-md)] px-3.5 pr-10 text-left text-sm transition focus:outline-none",
+    "min-h-10 w-full appearance-none rounded-[var(--ps-radius-md)] px-3 pr-9 text-left text-sm transition focus:outline-none",
     disabled
       ? "cursor-not-allowed bg-[var(--ps-muted-bg)] text-[var(--ps-muted-text)] border border-[var(--ps-muted-border)] opacity-75"
       : error
         ? "border border-[var(--ps-danger-text)] bg-[var(--ps-danger-bg)]/40 text-[var(--ps-text)] focus:bg-white focus:ring-3 focus:ring-[var(--ps-danger-border)]"
-        : "ps-inset cursor-pointer text-[var(--ps-text)] focus:bg-white focus:ring-3 focus:ring-[var(--ps-teal-soft)] focus:outline-1 focus:outline-[var(--ps-teal-700)]",
+        : "cursor-pointer border border-slate-200/90 bg-white text-[var(--ps-text)] shadow-2xs hover:border-slate-300 focus:border-[var(--ps-teal-700)] focus:bg-white focus:ring-3 focus:ring-[var(--ps-teal-soft)]",
     className
   );
 
   return (
-    <div ref={containerRef} className="space-y-1.5">
+    <div ref={containerRef} className="space-y-1">
       {label && (
-        <label htmlFor={fieldId} className="block text-xs font-medium text-[var(--ps-text)]">
+        <label htmlFor={fieldId} className="block text-xs font-medium text-[var(--ps-text-secondary)]">
           {label}
         </label>
       )}

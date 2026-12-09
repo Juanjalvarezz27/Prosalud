@@ -12,6 +12,8 @@ import {
   Wallet,
 } from "lucide-react";
 
+export type NavSection = "general" | "operaciones" | "gestion";
+
 export interface NavItem {
   id: string;
   label: string;
@@ -19,7 +21,14 @@ export interface NavItem {
   action?: "company";
   icon: LucideIcon;
   adminOnly?: boolean;
+  section: NavSection;
 }
+
+export const NAV_SECTION_LABELS: Record<NavSection, string> = {
+  general: "General",
+  operaciones: "Operaciones",
+  gestion: "Gestión",
+};
 
 // Navegación principal compartida entre barra lateral y menú hamburguesa móvil
 export const APP_NAV_ITEMS: NavItem[] = [
@@ -28,36 +37,42 @@ export const APP_NAV_ITEMS: NavItem[] = [
     label: "Inicio",
     href: "/",
     icon: LayoutDashboard,
+    section: "general",
   },
   {
     id: "estadisticas",
     label: "Estadísticas",
     href: "/estadisticas",
     icon: BarChart3,
+    section: "general",
   },
   {
     id: "cotizaciones",
     label: "Cotizar",
     href: "/cotizaciones",
     icon: ClipboardList,
+    section: "operaciones",
   },
   {
     id: "notas",
     label: "Notas de entrega",
     href: "/notas",
     icon: FileText,
+    section: "operaciones",
   },
   {
     id: "cobranza",
     label: "Cobranza",
     href: "/cobranza",
     icon: Wallet,
+    section: "operaciones",
   },
   {
     id: "productos",
     label: "Productos",
     href: "/productos",
     icon: Package,
+    section: "gestion",
   },
   {
     id: "categorias",
@@ -65,12 +80,14 @@ export const APP_NAV_ITEMS: NavItem[] = [
     href: "/productos/categorias",
     icon: Tags,
     adminOnly: true,
+    section: "gestion",
   },
   {
     id: "clientes",
     label: "Clientes",
     href: "/clientes",
     icon: Users,
+    section: "gestion",
   },
   {
     id: "usuarios",
@@ -78,6 +95,7 @@ export const APP_NAV_ITEMS: NavItem[] = [
     href: "/usuarios",
     icon: ShieldCheck,
     adminOnly: true,
+    section: "gestion",
   },
   {
     id: "empresa",
@@ -85,5 +103,6 @@ export const APP_NAV_ITEMS: NavItem[] = [
     action: "company",
     icon: Building2,
     adminOnly: true,
+    section: "gestion",
   },
 ];

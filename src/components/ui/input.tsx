@@ -23,7 +23,7 @@ export function Input({
   error,
   leftIcon,
   rightSlot,
-  surface = "inset",
+  surface = "white",
   id,
   disabled,
   className,
@@ -33,15 +33,15 @@ export function Input({
   const fieldId = id ?? generatedId;
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-1">
       {label && (
-        <label htmlFor={fieldId} className="block text-xs font-medium text-[var(--ps-text)]">
+        <label htmlFor={fieldId} className="block text-xs font-medium text-[var(--ps-text-secondary)]">
           {label}
         </label>
       )}
       <div className="relative flex items-center">
         {leftIcon && (
-          <span className="pointer-events-none absolute left-3.5 text-[var(--ps-text-secondary)]">
+          <span className="pointer-events-none absolute left-3 text-[var(--ps-text-secondary)]">
             {leftIcon}
           </span>
         )}
@@ -50,16 +50,16 @@ export function Input({
           disabled={disabled}
           aria-invalid={Boolean(error) || undefined}
           className={cn(
-            "min-h-11 w-full rounded-[var(--ps-radius-md)] px-3.5 text-sm transition focus:outline-none",
-            leftIcon ? "pl-10" : "",
-            rightSlot ? "pr-11" : "",
+            "min-h-10 w-full rounded-[var(--ps-radius-md)] px-3 text-sm transition focus:outline-none",
+            leftIcon ? "pl-9" : "",
+            rightSlot ? "pr-10" : "",
             disabled
               ? "cursor-not-allowed bg-[var(--ps-muted-bg)] text-[var(--ps-muted-text)] border border-[var(--ps-muted-border)] opacity-75"
               : error
                 ? "border border-[var(--ps-danger-text)] bg-[var(--ps-danger-bg)]/40 text-[var(--ps-text)] focus:bg-white focus:ring-3 focus:ring-[var(--ps-danger-border)]"
                 : surface === "white"
-                  ? "border border-[var(--ps-border)] bg-white text-[var(--ps-text)] shadow-xs placeholder:text-[var(--ps-text-secondary)]/75 focus:bg-white focus:ring-3 focus:ring-[var(--ps-teal-soft)] focus:outline-1 focus:outline-[var(--ps-teal-700)]"
-                  : "ps-inset text-[var(--ps-text)] placeholder:text-[var(--ps-text-secondary)]/75 focus:bg-white focus:ring-3 focus:ring-[var(--ps-teal-soft)] focus:outline-1 focus:outline-[var(--ps-teal-700)]",
+                  ? "border border-slate-200/90 bg-white text-[var(--ps-text)] shadow-2xs placeholder:text-[var(--ps-text-secondary)]/70 hover:border-slate-300 focus:border-[var(--ps-teal-700)] focus:bg-white focus:ring-3 focus:ring-[var(--ps-teal-soft)]"
+                  : "ps-inset text-[var(--ps-text)] placeholder:text-[var(--ps-text-secondary)]/70 focus:bg-white focus:ring-3 focus:ring-[var(--ps-teal-soft)] focus:outline-1 focus:outline-[var(--ps-teal-700)]",
             className
           )}
           {...props}
@@ -90,9 +90,9 @@ export function Textarea({
   const fieldId = id ?? generatedId;
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-1">
       {label && (
-        <label htmlFor={fieldId} className="block text-xs font-medium text-[var(--ps-text)]">
+        <label htmlFor={fieldId} className="block text-xs font-medium text-[var(--ps-text-secondary)]">
           {label}
         </label>
       )}
@@ -102,12 +102,12 @@ export function Textarea({
         disabled={disabled}
         aria-invalid={Boolean(error) || undefined}
         className={cn(
-          "w-full rounded-[var(--ps-radius-md)] px-3.5 py-2.5 text-sm transition focus:outline-none",
+          "w-full rounded-[var(--ps-radius-md)] px-3 py-2 text-sm transition focus:outline-none",
           disabled
             ? "cursor-not-allowed bg-[var(--ps-muted-bg)] text-[var(--ps-muted-text)] border border-[var(--ps-muted-border)] opacity-75"
             : error
               ? "border border-[var(--ps-danger-text)] bg-[var(--ps-danger-bg)]/40 text-[var(--ps-text)] focus:bg-white focus:ring-3 focus:ring-[var(--ps-danger-border)]"
-              : "ps-inset text-[var(--ps-text)] placeholder:text-[var(--ps-text-secondary)]/75 focus:bg-white focus:ring-3 focus:ring-[var(--ps-teal-soft)] focus:outline-1 focus:outline-[var(--ps-teal-700)]",
+              : "border border-slate-200/90 bg-white text-[var(--ps-text)] shadow-2xs placeholder:text-[var(--ps-text-secondary)]/70 hover:border-slate-300 focus:border-[var(--ps-teal-700)] focus:bg-white focus:ring-3 focus:ring-[var(--ps-teal-soft)]",
           className
         )}
         {...props}

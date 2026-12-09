@@ -106,6 +106,88 @@ export function ProductsList({
   const [editingProduct, setEditingProduct] =
     React.useState<ProductListItem | null>(null);
 
+  const renderProductCard = React.useCallback(
+    (product: ProductListItem) => (
+      <article
+        key={product.id}
+        className="relative rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-3.5 shadow-xs transition hover:-translate-y-0.5 hover:border-[var(--ps-green-border)] hover:shadow-md"
+      >
+        <button
+          type="button"
+          aria-label={`Ver detalle del producto ${product.description}`}
+          onClick={() => setDetailProductId(product.id)}
+          className="absolute inset-0 z-0 cursor-pointer rounded-[inherit] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ps-teal-700)]"
+        />
+        <div className="pointer-events-none relative z-10 flex flex-col gap-2.5">
+          <div className="flex items-start gap-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)] text-[var(--ps-green-800)]">
+              <Package className="h-4 w-4" />
+            </span>
+
+            <div className="min-w-0 flex-1">
+              <p className="line-clamp-2 text-sm font-semibold leading-5 text-[var(--ps-text)]">
+                {product.description}
+              </p>
+              <p className="mt-0.5 truncate text-xs font-medium text-[var(--ps-text-secondary)]">
+                {product.categoryName}
+                {!product.isActive ? " · Inactivo" : ""}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 border-t border-[var(--ps-border)] pt-2.5">
+            <div>
+              <p className="text-[11px] text-[var(--ps-text-secondary)]">
+                PVP Divisas
+              </p>
+              <p className="ps-tabular mt-0.5 text-sm font-semibold text-[var(--ps-text)]">
+                {formatOptionalUsd(product.priceDivisas)}
+              </p>
+            </div>
+            <div className="text-right">
+              <p className="text-[11px] text-[var(--ps-text-secondary)]">
+                PVP Referencial
+              </p>
+              <p className="ps-tabular mt-0.5 text-sm font-semibold text-[var(--ps-text)]">
+                {formatOptionalUsd(product.priceReferencial)}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 border-t border-[var(--ps-border)] pt-2.5">
+            <Badge
+              variant={getPriceStatusVariant(product.priceStatus)}
+              className="shrink-0"
+            >
+              {getPriceStatusLabel(product.priceStatus)}
+            </Badge>
+            <div className="pointer-events-auto flex items-center gap-1">
+              <IconActionButton
+                label={`Ver ficha de ${product.description}`}
+                tooltipLabel="Ver ficha"
+                tooltipPosition="top"
+                onClick={() => setDetailProductId(product.id)}
+              >
+                <Eye className="h-4 w-4" />
+              </IconActionButton>
+              {canManage ? (
+                <IconActionButton
+                  label={`Editar ${product.description}`}
+                  tooltipLabel="Editar"
+                  tooltipPosition="top"
+                  onClick={() => setEditingProduct(product)}
+                >
+                  <Pencil className="h-4 w-4" />
+                </IconActionButton>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      </article>
+    ),
+    [canManage]
+  );
+
   const categoryOptions = React.useMemo(
     () => [
       { value: "", label: "Todas las categorías" },
@@ -137,10 +219,10 @@ export function ProductsList({
   );
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <section
         aria-label="Filtros del catálogo de productos"
-        className="rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-3 shadow-xs sm:p-4"
+        className="rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-3 shadow-xs"
       >
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1.35fr)_minmax(0,0.9fr)_minmax(0,0.85fr)]">
           <Input
@@ -178,7 +260,7 @@ export function ProductsList({
           />
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
           <div>
             {hasFilters ? (
               <Button variant="ghost" size="sm" onClick={handleResetFilters}>
@@ -229,84 +311,7 @@ export function ProductsList({
         />
       ) : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {initialData.items.map((product) => (
-            <article
-              key={product.id}
-              className="relative rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-4 shadow-xs transition hover:-translate-y-0.5 hover:border-[var(--ps-green-border)] hover:shadow-md"
-            >
-              <button
-                type="button"
-                aria-label={`Ver detalle del producto ${product.description}`}
-                onClick={() => setDetailProductId(product.id)}
-                className="absolute inset-0 z-0 cursor-pointer rounded-[inherit] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ps-teal-700)]"
-              />
-              <div className="relative z-10 flex flex-col gap-3 pointer-events-none">
-                <div className="flex items-start gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)] text-[var(--ps-green-800)]">
-                  <Package className="h-4 w-4" />
-                </span>
-
-                <div className="min-w-0 flex-1">
-                  <p className="line-clamp-2 text-sm font-semibold leading-5 text-[var(--ps-text)]">
-                    {product.description}
-                  </p>
-                  <p className="mt-1 truncate text-xs font-medium text-[var(--ps-text-secondary)]">
-                    {product.categoryName}
-                    {!product.isActive ? " · Inactivo" : ""}
-                  </p>
-                </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2 border-t border-[var(--ps-border)] pt-3">
-                  <div>
-                    <p className="text-[11px] text-[var(--ps-text-secondary)]">
-                      PVP Divisas
-                    </p>
-                    <p className="ps-tabular mt-0.5 text-sm font-semibold text-[var(--ps-text)]">
-                      {formatOptionalUsd(product.priceDivisas)}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-[11px] text-[var(--ps-text-secondary)]">
-                      PVP Referencial
-                    </p>
-                    <p className="ps-tabular mt-0.5 text-sm font-semibold text-[var(--ps-text)]">
-                      {formatOptionalUsd(product.priceReferencial)}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between gap-3 border-t border-[var(--ps-border)] pt-3">
-                  <Badge
-                    variant={getPriceStatusVariant(product.priceStatus)}
-                    className="shrink-0"
-                  >
-                    {getPriceStatusLabel(product.priceStatus)}
-                  </Badge>
-                  <div className="pointer-events-auto flex items-center gap-1">
-                    <IconActionButton
-                      label={`Ver ficha de ${product.description}`}
-                      tooltipLabel="Ver ficha"
-                      tooltipPosition="top"
-                      onClick={() => setDetailProductId(product.id)}
-                    >
-                      <Eye className="h-4 w-4" />
-                    </IconActionButton>
-                    {canManage ? (
-                      <IconActionButton
-                        label={`Editar ${product.description}`}
-                        tooltipLabel="Editar"
-                        tooltipPosition="top"
-                        onClick={() => setEditingProduct(product)}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </IconActionButton>
-                    ) : null}
-                  </div>
-                </div>
-              </div>
-            </article>
-          ))}
+          {initialData.items.map((product) => renderProductCard(product))}
         </div>
       )}
 
