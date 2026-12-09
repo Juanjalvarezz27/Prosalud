@@ -154,9 +154,7 @@ export function MonthlySalesChart({ data }: MonthlySalesChartProps) {
                       onBlur={() =>
                         setHoveredIdx((prev) => (prev === idx ? null : prev))
                       }
-                      onClick={() =>
-                        setHoveredIdx((prev) => (prev === idx ? null : idx))
-                      }
+                      onClick={() => setHoveredIdx(idx)}
                       aria-label={`${point.label}: Divisas $${formatNumberVe(point.divisasUsd)}, Ref $${formatNumberVe(point.refBsUsd)}`}
                       className={`group flex flex-col items-center gap-2 rounded-xl py-1 text-left transition-opacity duration-100 focus:outline-none ${
                         isDimmed ? "opacity-60" : "opacity-100"

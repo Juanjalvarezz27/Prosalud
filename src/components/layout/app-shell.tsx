@@ -479,13 +479,6 @@ export function AppShell({
                 className="h-7 w-auto object-contain"
               />
             </Link>
-
-            <div className="flex min-w-0 items-center gap-1.5 rounded-full border border-[var(--ps-border)] bg-white/80 px-2.5 py-1 shadow-xs">
-              <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--ps-teal-700)]" />
-              <span className="max-w-[90px] truncate text-xs font-semibold text-[var(--ps-text)]">
-                {userName ?? "Usuario"}
-              </span>
-            </div>
           </header>
 
           <main
