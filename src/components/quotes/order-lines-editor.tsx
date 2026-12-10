@@ -415,7 +415,11 @@ export function OrderLinesEditor({
 
   return (
     <>
-      <section className="space-y-4 sm:ps-layer-1 sm:rounded-[var(--ps-radius-lg)] sm:p-5">
+      <section
+        className={`space-y-4 ${
+          stepTitle.startsWith("1.") ? "" : "border-t border-[var(--ps-border)] pt-5"
+        } sm:border-t-0 sm:ps-layer-1 sm:rounded-[var(--ps-radius-lg)] sm:p-5`}
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-semibold text-[var(--ps-text)]">

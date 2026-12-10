@@ -90,7 +90,6 @@ export function QuotesPageClient({
             setPreselectedClient(null);
           }}
           title="Nueva cotización"
-          description="Agrega productos, selecciona un cliente y revisa los totales antes de guardarla."
           titleIcon={<FileText className="h-5 w-5" aria-hidden="true" />}
           size="wide"
         >

@@ -188,7 +188,11 @@ export function QuoteClientSelector({
   // Vista compacta cuando ya hay un cliente seleccionado
   if (selectedClient) {
     return (
-      <section className="border-t border-[var(--ps-border)] pt-4 sm:border-t-0 sm:ps-layer-1 sm:rounded-[var(--ps-radius-lg)] sm:p-5">
+      <section
+        className={`${
+          title.startsWith("1.") ? "" : "border-t border-[var(--ps-border)] pt-5"
+        } sm:border-t-0 sm:ps-layer-1 sm:rounded-[var(--ps-radius-lg)] sm:p-5`}
+      >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)] text-[var(--ps-green-800)]">
@@ -267,14 +271,18 @@ export function QuoteClientSelector({
   }
 
   return (
-    <section className="space-y-4 border-t border-[var(--ps-border)] pt-4 sm:border-t-0 sm:ps-layer-1 sm:rounded-[var(--ps-radius-lg)] sm:p-5">
+    <section
+      className={`space-y-4 ${
+        title.startsWith("1.") ? "" : "border-t border-[var(--ps-border)] pt-5"
+      } sm:border-t-0 sm:ps-layer-1 sm:rounded-[var(--ps-radius-lg)] sm:p-5`}
+    >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="text-base font-semibold text-[var(--ps-text)]">
+        <h2 className="text-base font-bold tracking-tight text-[var(--ps-text)] sm:font-semibold">
           {title}
         </h2>
 
         {allowQuickClient ? (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
             <Button
               type="button"
               size="sm"

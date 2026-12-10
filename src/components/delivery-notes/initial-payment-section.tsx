@@ -271,7 +271,7 @@ export function InitialPaymentSection({
   }
 
   return (
-    <section className="ps-layer-1 rounded-[var(--ps-radius-lg)] p-4 sm:p-5 space-y-3.5">
+    <section className="space-y-3.5 border-t border-[var(--ps-border)] pt-5 sm:border-t-0 sm:ps-layer-1 sm:rounded-[var(--ps-radius-lg)] sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Wallet className="h-4 w-4 text-[var(--ps-teal-700)]" aria-hidden="true" />
