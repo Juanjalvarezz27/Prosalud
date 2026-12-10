@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
   CalendarDays,
+  CheckCircle2,
   Clock3,
   Eye,
   FileText,
@@ -193,7 +194,7 @@ export function ReceivablesClient({
       userRole={userRole}
     >
       <div className="space-y-4">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="flex flex-col justify-between rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-3.5 shadow-xs">
             <div className="flex items-start justify-between gap-2.5">
               <div>
@@ -299,6 +300,40 @@ export function ReceivablesClient({
                 }`}
               >
                 {hasDueSoon ? "Por gestionar" : "Sin urgencias"}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-3.5 shadow-xs">
+            <div className="flex items-start justify-between gap-2.5">
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-[var(--ps-text-secondary)]">
+                  Total cobrado
+                </p>
+                <p className="mt-1.5 text-xl font-bold leading-tight tabular-nums text-[var(--ps-green-800)] sm:text-2xl">
+                  ${formatNumberVe(summary.totalCollectedCashUsd)}{" "}
+                  <span className="text-xs font-medium text-[var(--ps-text-secondary)]">
+                    en efec. $
+                  </span>
+                </p>
+                <p className="mt-0.5 text-xs font-semibold tabular-nums text-[var(--ps-teal-700)]">
+                  + {formatNumberVe(summary.totalCollectedBs)} Bs.{" "}
+                  <span className="font-normal text-[var(--ps-text-secondary)]">
+                    (${formatNumberVe(summary.totalCollectedRef)} ref.)
+                  </span>
+                </p>
+              </div>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)] text-[var(--ps-green-800)]">
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+              </span>
+            </div>
+            <div className="mt-2.5 flex min-w-0 items-center justify-between gap-2 border-t border-[var(--ps-border)] pt-2.5 text-xs">
+              <span className="min-w-0 truncate text-[var(--ps-text-secondary)]">
+                {formatNumberVe(summary.collectedCount, 0)}{" "}
+                {summary.collectedCount === 1 ? "cobro registrado" : "cobros registrados"}
+              </span>
+              <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--ps-green-soft)] px-2.5 py-0.5 font-semibold text-[var(--ps-green-800)]">
+                Recaudado
               </span>
             </div>
           </div>

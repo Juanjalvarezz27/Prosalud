@@ -113,7 +113,8 @@ export function WhatsAppPhoneModal({
             className="gap-1.5"
           >
             <MessageCircle className="h-4 w-4" aria-hidden="true" />
-            <span>Continuar a WhatsApp</span>
+            <span className="sm:hidden">WhatsApp</span>
+            <span className="hidden sm:inline">Continuar a WhatsApp</span>
           </Button>
         </>
       }

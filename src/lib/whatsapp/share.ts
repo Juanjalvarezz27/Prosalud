@@ -148,78 +148,30 @@ export function buildQuoteWhatsAppMessage({
   }
   const validLabel = resolvedValidUntil ? formatVeDateSafe(resolvedValidUntil) : null;
 
-  const variants: Array<() => string[]> = [
-    () => [
-      `Hola ${clientName}, le enviamos la cotización ${quoteNumber} de ProSalud Servicios Integrales.`,
-      `Total en efectivo $: ${usdStr}`,
-      `Total en Bs.: ${bsStr} (Tasa BCV ${rateStr})`,
-      ...(validLabel ? [`Válida hasta el ${validLabel}.`] : []),
-      ...(publicUrl ? [`Ver y descargar PDF: ${publicUrl}`] : []),
-    ],
-    () => [
-      `Buen día ${clientName}. Por aquí le compartimos su presupuesto ${quoteNumber} de ProSalud Servicios Integrales.`,
-      ...(validLabel ? [`Vigencia del presupuesto: hasta el ${validLabel}.`] : []),
-      `Monto en Bs.: ${bsStr} (BCV ${rateStr}) | En efectivo $: ${usdStr}`,
-      ...(publicUrl ? [`Puede consultar el PDF aquí: ${publicUrl}`] : []),
-    ],
-    () => [
-      `Saludos ${clientName}, adjunto el enlace con la cotización ${quoteNumber} solicitada a ProSalud.`,
-      ...(publicUrl ? [`Enlace del documento: ${publicUrl}`] : []),
-      `• Pago en efectivo $: ${usdStr}`,
-      `• Pago en Bs.: ${bsStr} (Tasa BCV ${rateStr})`,
-      ...(validLabel ? [`• Válida hasta: ${validLabel}`] : []),
-    ],
-    () => [
-      `Estimado(a) ${clientName}, ya se encuentra lista su cotización ${quoteNumber} (ProSalud Servicios Integrales).`,
-      `El total es de ${usdStr} en efectivo $ o ${bsStr} a tasa BCV (${rateStr}).`,
-      ...(validLabel ? [`Esta cotización se mantiene vigente hasta el ${validLabel}.`] : []),
-      ...(publicUrl ? [`Descargue su PDF en: ${publicUrl}`] : []),
-    ],
-    () => [
-      `Hola ${clientName}, gracias por cotizar con ProSalud Servicios Integrales. Le dejamos los detalles de la cotización ${quoteNumber}:`,
-      `Total divisas ($): ${usdStr}`,
-      `Total bolívares (Bs.): ${bsStr} · Tasa BCV ${rateStr}`,
-      ...(validLabel ? [`Fecha límite de vigencia: ${validLabel}.`] : []),
-      ...(publicUrl ? [`Abrir PDF: ${publicUrl}`] : []),
-    ],
-    () => [
-      `Qué tal ${clientName}, le hacemos llegar la cotización ${quoteNumber} de parte de ProSalud.`,
-      `Total a pagar: ${bsStr} (calculado a ${rateStr}) o ${usdStr} si cancela en efectivo $.`,
-      ...(validLabel ? [`Presupuesto válido hasta el ${validLabel}.`] : []),
-      ...(publicUrl ? [`Aquí tiene el PDF: ${publicUrl}`] : []),
-    ],
-    () => [
-      `Hola ${clientName}, de ProSalud Servicios Integrales le enviamos el resumen de su cotización ${quoteNumber}.`,
-      ...(validLabel ? [`Válida hasta el ${validLabel}.`] : []),
-      `Efectivo $: ${usdStr} | Bolívares: ${bsStr} (Tasa BCV ${rateStr}).`,
-      ...(publicUrl ? [`Ver documento completo: ${publicUrl}`] : []),
-      `Quedamos a su orden para confirmar.`,
-    ],
-    () => [
-      `Cordial saludo ${clientName}. Compartimos con usted la cotización ${quoteNumber} de ProSalud.`,
-      ...(publicUrl ? [`PDF disponible en: ${publicUrl}`] : []),
-      `Importe en efectivo $: ${usdStr}`,
-      `Importe en Bs.: ${bsStr} (tasa BCV ${rateStr})`,
-      ...(validLabel ? [`Vigente hasta el ${validLabel}.`] : []),
-    ],
-    () => [
-      `Hola ${clientName}, por acá le remitimos su presupuesto ${quoteNumber} emitido en ProSalud Servicios Integrales.`,
-      `Si paga en Bs.: ${bsStr} (Tasa BCV ${rateStr}).`,
-      `Si paga en efectivo $: ${usdStr}.`,
-      ...(validLabel ? [`Vigencia: hasta el ${validLabel}.`] : []),
-      ...(publicUrl ? [`Ver o descargar PDF: ${publicUrl}`] : []),
-    ],
-    () => [
-      `Estimado(a) ${clientName}, le enviamos los datos de la cotización ${quoteNumber} de ProSalud:`,
-      `• En efectivo $: ${usdStr}`,
-      `• En Bs.: ${bsStr} (BCV ${rateStr})`,
-      ...(validLabel ? [`• Vence el ${validLabel}`] : []),
-      ...(publicUrl ? [`• PDF: ${publicUrl}`] : []),
-    ],
+  const idx = pickVariantIndex(variantIndex);
+  const greetings = [
+    `Hola *${clientName}*, le enviamos su cotización de *ProSalud Servicios Integrales*.`,
+    `Buen día *${clientName}*. Por aquí le compartimos su presupuesto de *ProSalud Servicios Integrales*.`,
+    `Saludos *${clientName}*, adjuntamos el resumen de su cotización solicitada a *ProSalud*.`,
+    `Estimado(a) *${clientName}*, ya se encuentra lista su cotización de *ProSalud Servicios Integrales*.`,
+    `Hola *${clientName}*, gracias por cotizar con *ProSalud Servicios Integrales*.`,
   ];
 
-  const idx = pickVariantIndex(variantIndex);
-  return variants[idx]().join("\n");
+  const greeting = greetings[idx % greetings.length];
+  const details = [
+    `*Cotización:* ${quoteNumber}`,
+    `*Total en efectivo ($):* ${usdStr}`,
+    `*Total en Bs.:* ${bsStr} _(Tasa BCV ${rateStr})_`,
+    ...(validLabel ? [`*Válida hasta:* ${validLabel}`] : []),
+  ];
+
+  const sections = [greeting, details.join("\n")];
+  if (publicUrl) {
+    sections.push(`*Ver / descargar PDF:*\n${publicUrl}`);
+  }
+  sections.push("Quedamos a su orden para cualquier consulta.");
+
+  return sections.join("\n\n");
 }
 
 // 10 variaciones naturales para notas de entrega (pagadas, crédito y anuladas)
@@ -292,83 +244,30 @@ export function buildDeliveryNoteWhatsAppMessage({
   const pendingUsdStr = `$${formatNumberVe(pendingDivisas)}`;
   const pendingRefStr = `$${formatNumberVe(pendingRefBalance)}`;
 
-  const statusLineA = hasBalance
-    ? `Saldo pendiente: ${pendingUsdStr} efec. $ o ${pendingRefStr} ref. (vence el ${dueLabel}).`
-    : "Estado: Pagada.";
-  const statusLineB = hasBalance
-    ? `Por pagar: ${pendingUsdStr} efec. $ / ${pendingRefStr} ref. · Vencimiento: ${dueLabel}.`
-    : "Nota cancelada en su totalidad (Pagada).";
-  const statusLineC = hasBalance
-    ? `Crédito con vencimiento el ${dueLabel} · Saldo: ${pendingUsdStr} efec. $ o ${pendingRefStr} ref.`
-    : "Estado actual: Pagada.";
-
-  const variants: Array<() => string[]> = [
-    () => [
-      `Hola ${clientName}, le enviamos la Nota de Entrega N° ${noteNumber} de ProSalud Servicios Integrales.`,
-      `Total: ${usdStr} efec. $ | ${bsStr} (Tasa BCV ${rateStr})`,
-      statusLineA,
-      ...(publicUrl ? [`Ver y descargar PDF: ${publicUrl}`] : []),
-    ],
-    () => [
-      `Buen día ${clientName}. Compartimos su Nota de Entrega N° ${noteNumber} emitida por ProSalud Servicios Integrales.`,
-      statusLineB,
-      `Monto de la nota: ${bsStr} (BCV ${rateStr}) o ${usdStr} efec. $.`,
-      ...(publicUrl ? [`Consultar PDF aquí: ${publicUrl}`] : []),
-    ],
-    () => [
-      `Saludos ${clientName}, por aquí le enviamos la Nota de Entrega N° ${noteNumber} de ProSalud.`,
-      ...(publicUrl ? [`Enlace del PDF: ${publicUrl}`] : []),
-      `• Total efectivo $: ${usdStr}`,
-      `• Total Bs.: ${bsStr} (Tasa BCV ${rateStr})`,
-      `• ${statusLineC}`,
-    ],
-    () => [
-      `Estimado(a) ${clientName}, ya tiene disponible su Nota de Entrega N° ${noteNumber} de ProSalud Servicios Integrales.`,
-      `Importe: ${usdStr} efec. $ | ${bsStr} (tasa BCV ${rateStr}).`,
-      statusLineA,
-      ...(publicUrl ? [`Descargue el PDF en: ${publicUrl}`] : []),
-    ],
-    () => [
-      `Hola ${clientName}, gracias por su compra en ProSalud Servicios Integrales. Detalles de la Nota N° ${noteNumber}:`,
-      `Total divisas ($): ${usdStr}`,
-      `Total bolívares (Bs.): ${bsStr} · BCV ${rateStr}`,
-      statusLineB,
-      ...(publicUrl ? [`Abrir PDF: ${publicUrl}`] : []),
-    ],
-    () => [
-      `Qué tal ${clientName}, le hacemos llegar su Nota de Entrega N° ${noteNumber} de ProSalud.`,
-      `Total: ${bsStr} (Tasa BCV ${rateStr}) / ${usdStr} efec. $.`,
-      statusLineC,
-      ...(publicUrl ? [`Ver documento completo: ${publicUrl}`] : []),
-    ],
-    () => [
-      `Cordial saludo ${clientName}. Le compartimos la Nota de Entrega N° ${noteNumber} de ProSalud Servicios Integrales.`,
-      ...(publicUrl ? [`PDF disponible en: ${publicUrl}`] : []),
-      `Total en efectivo $: ${usdStr} | En Bs.: ${bsStr} (BCV ${rateStr}).`,
-      statusLineA,
-    ],
-    () => [
-      `Hola ${clientName}, de ProSalud le remitimos el comprobante de la Nota N° ${noteNumber}.`,
-      statusLineC,
-      `Valor total: ${usdStr} efec. $ o ${bsStr} (Tasa BCV ${rateStr}).`,
-      ...(publicUrl ? [`Ver y descargar PDF: ${publicUrl}`] : []),
-    ],
-    () => [
-      `Estimado(a) ${clientName}, le enviamos los datos de su Nota de Entrega N° ${noteNumber} (ProSalud):`,
-      `• Efectivo $: ${usdStr}`,
-      `• Bolívares: ${bsStr} (Tasa BCV ${rateStr})`,
-      `• ${statusLineB}`,
-      ...(publicUrl ? [`• PDF: ${publicUrl}`] : []),
-    ],
-    () => [
-      `Hola ${clientName}, aquí tiene el resumen y el PDF de la Nota de Entrega N° ${noteNumber} de ProSalud Servicios Integrales:`,
-      `Total: ${usdStr} efec. $ | ${bsStr} (BCV ${rateStr}).`,
-      statusLineA,
-      ...(publicUrl ? [`Enlace directo al PDF: ${publicUrl}`] : []),
-    ],
+  const greetings = [
+    `Hola *${clientName}*, le enviamos el comprobante de su Nota de Entrega de *ProSalud Servicios Integrales*.`,
+    `Buen día *${clientName}*. Compartimos los detalles de su Nota de Entrega emitida por *ProSalud Servicios Integrales*.`,
+    `Saludos *${clientName}*, por aquí le remitimos su Nota de Entrega de *ProSalud*.`,
+    `Estimado(a) *${clientName}*, ya tiene disponible su Nota de Entrega de *ProSalud Servicios Integrales*.`,
+    `Hola *${clientName}*, gracias por su compra en *ProSalud Servicios Integrales*.`,
   ];
 
-  return variants[idx]().join("\n");
+  const greeting = greetings[idx % greetings.length];
+  const details = [
+    `*Nota de Entrega:* N° ${noteNumber}`,
+    `*Total en efectivo ($):* ${usdStr}`,
+    `*Total en Bs.:* ${bsStr} _(Tasa BCV ${rateStr})_`,
+    hasBalance
+      ? `*Saldo pendiente:* ${pendingUsdStr} efec. $ o ${pendingRefStr} ref. _(vence el ${dueLabel})_`
+      : `*Estado:* Pagada`,
+  ];
+
+  const sections = [greeting, details.join("\n")];
+  if (publicUrl) {
+    sections.push(`*Ver / descargar PDF:*\n${publicUrl}`);
+  }
+
+  return sections.join("\n\n");
 }
 
 // 10 variaciones naturales para recordatorios de cobro con saldo y vencimiento exactos (8.7)
@@ -407,83 +306,27 @@ export function buildCollectionReminderWhatsAppMessage({
     noteLines.push(`...y ${sorted.length - maxListed} nota(s) adicional(es).`);
   }
 
-  const totalLine = `Saldo total pendiente: ${pendingUsdStr} efec. $ o ${pendingRefStr} ref.`;
-
-  const variants: Array<() => string[]> = [
-    () => [
-      `Hola ${clientName}, le recordamos su estado de cuenta pendiente con ProSalud Servicios Integrales:`,
-      totalLine,
-      ...(equivBsLine ? [equivBsLine] : []),
-      ...noteLines,
-      "Quedamos atentos para coordinar su pago. ¡Gracias!",
-    ],
-    () => [
-      `Buen día ${clientName}, de ProSalud Servicios Integrales le compartimos un recordatorio amable sobre su saldo pendiente:`,
-      ...noteLines,
-      totalLine,
-      ...(equivBsLine ? [equivBsLine] : []),
-      "Por favor confírmenos cuando realice el abono o pago. ¡Muchas gracias!",
-    ],
-    () => [
-      `Estimado(a) ${clientName}, esperamos se encuentre bien. Le enviamos el detalle de su cuenta por pagar en ProSalud:`,
-      totalLine,
-      ...(equivBsLine ? [equivBsLine] : []),
-      ...noteLines,
-      "Agradecemos su pronta gestión. Cualquier duda estamos a la orden.",
-    ],
-    () => [
-      `Saludos ${clientName}, le hacemos llegar el resumen actualizado de sus notas pendientes con ProSalud Servicios Integrales:`,
-      ...(equivBsLine ? [equivBsLine] : []),
-      totalLine,
-      ...noteLines,
-      "Quedamos pendientes de su comprobante de pago. ¡Saludos!",
-    ],
-    () => [
-      `Hola ${clientName}, por acá le recordamos el saldo pendiente en su cuenta de ProSalud:`,
-      totalLine,
-      ...noteLines,
-      ...(equivBsLine ? [equivBsLine] : []),
-      "Estamos disponibles por esta vía para coordinar el pago.",
-    ],
-    () => [
-      `Cordial saludo ${clientName}. Le compartimos el corte de su estado de cuenta con ProSalud Servicios Integrales:`,
-      ...noteLines,
-      `Total adeudado: ${pendingUsdStr} efec. $ o ${pendingRefStr} ref.`,
-      ...(equivBsLine ? [equivBsLine] : []),
-      "Gracias por su atención y preferencia.",
-    ],
-    () => [
-      `Qué tal ${clientName}, le escribimos de ProSalud para recordarle las notas abiertas en su cuenta:`,
-      totalLine,
-      ...(equivBsLine ? [equivBsLine] : []),
-      ...noteLines,
-      "Cuando guste nos indica cómo desea cancelar (efectivo $ o Bs.). ¡Gracias!",
-    ],
-    () => [
-      `Estimado(a) ${clientName}, le remitimos su recordatorio de cobro correspondiente a ProSalud Servicios Integrales:`,
-      ...noteLines,
-      ...(equivBsLine ? [equivBsLine] : []),
-      totalLine,
-      "Quedamos atentos para registrar su pago apenas lo efectúe.",
-    ],
-    () => [
-      `Hola ${clientName}, de parte de administración de ProSalud le enviamos el detalle de su saldo actual:`,
-      totalLine,
-      ...(equivBsLine ? [equivBsLine] : []),
-      ...noteLines,
-      "¡Muchas gracias por su puntualidad!",
-    ],
-    () => [
-      `Buen día ${clientName}, le compartimos los montos y fechas de vencimiento pendientes en ProSalud Servicios Integrales:`,
-      ...noteLines,
-      totalLine,
-      ...(equivBsLine ? [equivBsLine] : []),
-      "Avísenos por aquí cualquier novedad para coordinar su pago. ¡Gracias!",
-    ],
+  const idx = pickVariantIndex(variantIndex);
+  const greetings = [
+    `Hola *${clientName}*, le recordamos su estado de cuenta pendiente con *ProSalud Servicios Integrales*.`,
+    `Buen día *${clientName}*, de *ProSalud Servicios Integrales* le compartimos un recordatorio amable sobre su saldo pendiente.`,
+    `Estimado(a) *${clientName}*, le enviamos el detalle actualizado de su cuenta por pagar en *ProSalud*.`,
+    `Saludos *${clientName}*, le hacemos llegar el resumen de sus notas pendientes con *ProSalud Servicios Integrales*.`,
   ];
 
-  const idx = pickVariantIndex(variantIndex);
-  return variants[idx]().join("\n");
+  const greeting = greetings[idx % greetings.length];
+  const summaryLines = [
+    `*Saldo total pendiente:* ${pendingUsdStr} efec. $ o ${pendingRefStr} ref.`,
+    ...(equivBsLine ? [`*${equivBsLine.split(":")[0]}:*${equivBsLine.split(":").slice(1).join(":")}`] : []),
+  ];
+
+  const sections = [greeting, summaryLines.join("\n")];
+  if (noteLines.length > 0) {
+    sections.push(`*Notas pendientes:*\n${noteLines.join("\n")}`);
+  }
+  sections.push("Quedamos atentos para coordinar su pago. ¡Gracias!");
+
+  return sections.join("\n\n");
 }
 
 export function canSharePdfFile(file: File): boolean {

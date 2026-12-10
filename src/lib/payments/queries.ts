@@ -49,6 +49,10 @@ export interface ReceivablesSummary {
   totalReceivableDivisas: number;
   totalOverdueRef: number;
   totalOverdueDivisas: number;
+  totalCollectedCashUsd: number;
+  totalCollectedBs: number;
+  totalCollectedRef: number;
+  collectedCount: number;
   openCount: number;
   overdueCount: number;
   dueSoonCount: number;
@@ -140,63 +144,87 @@ async function getOpenReceivablesSummary(
   todayIso: string,
   in3DaysIso: string
 ): Promise<ReceivablesSummary> {
-  const rows = await prisma.$queryRaw<
-    Array<{
-      totalReceivableRef: string;
-      totalOverdueRef: string;
-      totalReceivableDivisasCents: string;
-      totalOverdueDivisasCents: string;
-      openCount: number;
-      overdueCount: number;
-      dueSoonCount: number;
-    }>
-  >(Prisma.sql`
-    WITH open_notes AS (
+  const [rows, collectedRows] = await Promise.all([
+    prisma.$queryRaw<
+      Array<{
+        totalReceivableRef: string;
+        totalOverdueRef: string;
+        totalReceivableDivisasCents: string;
+        totalOverdueDivisasCents: string;
+        openCount: number;
+        overdueCount: number;
+        dueSoonCount: number;
+      }>
+    >(Prisma.sql`
+      WITH open_notes AS (
+        SELECT
+          dn."id",
+          dn."dueDate",
+          dn."pendingRefBalance"
+        FROM "DeliveryNote" dn
+        WHERE dn."status" <> 'VOIDED'::"DeliveryNoteStatus"
+          AND dn."pendingRefBalance" > 0
+      ),
+      open_item_divisas AS (
+        SELECT
+          i."deliveryNoteId",
+          COALESCE(SUM(
+            CASE
+              WHEN i."pendingRefBalance" <= 0 OR i."totalRef" <= 0 THEN 0::numeric
+              ELSE FLOOR(
+                (
+                  ((i."pendingRefBalance" * 100)::numeric(30, 0) * (i."totalDivisas" * 100)::numeric(30, 0) * 2)
+                  + (i."totalRef" * 100)::numeric(30, 0)
+                ) / ((i."totalRef" * 100)::numeric(30, 0) * 2)
+              )
+            END
+          ), 0)::bigint AS "pendingDivisasCents"
+        FROM open_notes onote
+        INNER JOIN "DeliveryNoteItem" i ON i."deliveryNoteId" = onote."id"
+        WHERE i."pendingRefBalance" > 0
+        GROUP BY i."deliveryNoteId"
+      )
       SELECT
-        dn."id",
-        dn."dueDate",
-        dn."pendingRefBalance"
-      FROM "DeliveryNote" dn
-      WHERE dn."status" <> 'VOIDED'::"DeliveryNoteStatus"
-        AND dn."pendingRefBalance" > 0
-    ),
-    open_item_divisas AS (
-      SELECT
-        i."deliveryNoteId",
-        COALESCE(SUM(
-          CASE
-            WHEN i."pendingRefBalance" <= 0 OR i."totalRef" <= 0 THEN 0::numeric
-            ELSE FLOOR(
-              (
-                ((i."pendingRefBalance" * 100)::numeric(30, 0) * (i."totalDivisas" * 100)::numeric(30, 0) * 2)
-                + (i."totalRef" * 100)::numeric(30, 0)
-              ) / ((i."totalRef" * 100)::numeric(30, 0) * 2)
-            )
-          END
-        ), 0)::bigint AS "pendingDivisasCents"
+        COALESCE(SUM(onote."pendingRefBalance"), 0)::text AS "totalReceivableRef",
+        COALESCE(SUM(onote."pendingRefBalance") FILTER (WHERE onote."dueDate" < ${todayIso}), 0)::text AS "totalOverdueRef",
+        COALESCE(SUM(COALESCE(oid."pendingDivisasCents", 0)), 0)::bigint::text AS "totalReceivableDivisasCents",
+        COALESCE(SUM(COALESCE(oid."pendingDivisasCents", 0)) FILTER (WHERE onote."dueDate" < ${todayIso}), 0)::bigint::text AS "totalOverdueDivisasCents",
+        COUNT(*)::int AS "openCount",
+        COUNT(*) FILTER (WHERE onote."dueDate" < ${todayIso})::int AS "overdueCount",
+        COUNT(*) FILTER (WHERE onote."dueDate" >= ${todayIso} AND onote."dueDate" <= ${in3DaysIso})::int AS "dueSoonCount"
       FROM open_notes onote
-      INNER JOIN "DeliveryNoteItem" i ON i."deliveryNoteId" = onote."id"
-      WHERE i."pendingRefBalance" > 0
-      GROUP BY i."deliveryNoteId"
-    )
-    SELECT
-      COALESCE(SUM(onote."pendingRefBalance"), 0)::text AS "totalReceivableRef",
-      COALESCE(SUM(onote."pendingRefBalance") FILTER (WHERE onote."dueDate" < ${todayIso}), 0)::text AS "totalOverdueRef",
-      COALESCE(SUM(COALESCE(oid."pendingDivisasCents", 0)), 0)::bigint::text AS "totalReceivableDivisasCents",
-      COALESCE(SUM(COALESCE(oid."pendingDivisasCents", 0)) FILTER (WHERE onote."dueDate" < ${todayIso}), 0)::bigint::text AS "totalOverdueDivisasCents",
-      COUNT(*)::int AS "openCount",
-      COUNT(*) FILTER (WHERE onote."dueDate" < ${todayIso})::int AS "overdueCount",
-      COUNT(*) FILTER (WHERE onote."dueDate" >= ${todayIso} AND onote."dueDate" <= ${in3DaysIso})::int AS "dueSoonCount"
-    FROM open_notes onote
-    LEFT JOIN open_item_divisas oid ON oid."deliveryNoteId" = onote."id"
-  `);
+      LEFT JOIN open_item_divisas oid ON oid."deliveryNoteId" = onote."id"
+    `),
+    prisma.$queryRaw<
+      Array<{
+        cashUsdCents: string;
+        bsCents: string;
+        refCents: string;
+        paymentsCount: number;
+      }>
+    >(Prisma.sql`
+      SELECT
+        COALESCE(SUM(ROUND(p."totalCashUsd" * 100)::bigint), 0)::text AS "cashUsdCents",
+        COALESCE(SUM(ROUND(p."totalBs" * 100)::bigint), 0)::text AS "bsCents",
+        COALESCE(SUM(ROUND(p."totalRefCanceled" * 100)::bigint), 0)::text AS "refCents",
+        COUNT(*)::int AS "paymentsCount"
+      FROM "Payment" p
+      INNER JOIN "DeliveryNote" dn ON dn."id" = p."deliveryNoteId"
+      WHERE dn."status" <> 'VOIDED'::"DeliveryNoteStatus"
+    `),
+  ]);
 
   const row = rows[0];
+  const collectedRow = collectedRows[0];
   return {
     totalReceivableRef: Number(row?.totalReceivableRef ?? 0),
     totalReceivableDivisas: Number(BigInt(row?.totalReceivableDivisasCents ?? "0")) / 100,
     totalOverdueRef: Number(row?.totalOverdueRef ?? 0),
     totalOverdueDivisas: Number(BigInt(row?.totalOverdueDivisasCents ?? "0")) / 100,
+    totalCollectedCashUsd: Number(BigInt(collectedRow?.cashUsdCents ?? "0")) / 100,
+    totalCollectedBs: Number(BigInt(collectedRow?.bsCents ?? "0")) / 100,
+    totalCollectedRef: Number(BigInt(collectedRow?.refCents ?? "0")) / 100,
+    collectedCount: Number(collectedRow?.paymentsCount ?? 0),
     openCount: Number(row?.openCount ?? 0),
     overdueCount: Number(row?.overdueCount ?? 0),
     dueSoonCount: Number(row?.dueSoonCount ?? 0),

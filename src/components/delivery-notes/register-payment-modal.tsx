@@ -301,6 +301,41 @@ export function PaymentCollectionForm({
       };
     }
 
+    // Calcula la vista previa reactiva con los montos ingresados, incluso antes de completar la referencia
+    let rawCashUsdCents = 0n;
+    let rawBsCents = 0n;
+    let amountsValid = true;
+    for (const r of nonEmptyRows) {
+      try {
+        const parsed = parseCents(r.amount);
+        if (parsed <= 0n) {
+          amountsValid = false;
+          break;
+        }
+        if (r.method === "CASH_USD") {
+          rawCashUsdCents += parsed;
+        } else {
+          rawBsCents += parsed;
+        }
+      } catch {
+        amountsValid = false;
+        break;
+      }
+    }
+
+    const previewCalc = amountsValid
+      ? calculatePaymentAllocation({
+          lines: pendingLines,
+          bcvRate: rateScaled,
+          input: {
+            mode: "BY_AMOUNT",
+            cashUsdCents: rawCashUsdCents,
+            bsCents: rawBsCents,
+            selectedCashLineIds: manualCashOrder ? selectedCashLineIds : undefined,
+          },
+        })
+      : null;
+
     const methodCheck = validatePaymentMethods(
       nonEmptyRows.map((r) => ({
         method: r.method,
@@ -309,19 +344,25 @@ export function PaymentCollectionForm({
       }))
     );
     if (!methodCheck.ok) {
-      return { ok: false as const, error: methodCheck.error };
+      return {
+        ok: false as const,
+        error: methodCheck.error,
+        ...(previewCalc && previewCalc.ok ? { calc: previewCalc } : {}),
+      };
     }
 
-    const calc = calculatePaymentAllocation({
-      lines: pendingLines,
-      bcvRate: rateScaled,
-      input: {
-        mode: "BY_AMOUNT",
-        cashUsdCents: methodCheck.cashUsdCents,
-        bsCents: methodCheck.bsCents,
-        selectedCashLineIds: manualCashOrder ? selectedCashLineIds : undefined,
-      },
-    });
+    const calc =
+      previewCalc ??
+      calculatePaymentAllocation({
+        lines: pendingLines,
+        bcvRate: rateScaled,
+        input: {
+          mode: "BY_AMOUNT",
+          cashUsdCents: methodCheck.cashUsdCents,
+          bsCents: methodCheck.bsCents,
+          selectedCashLineIds: manualCashOrder ? selectedCashLineIds : undefined,
+        },
+      });
 
     if (!calc.ok) return calc;
 
@@ -1121,10 +1162,11 @@ export function PaymentCollectionForm({
   return (
     <div className="space-y-5">
       {content}
-      <div className="flex items-center justify-end border-t border-[var(--ps-border)] pt-4">
+      <div className="flex items-center justify-center border-t border-[var(--ps-border)] pt-4 sm:justify-end">
         <Button
           size="md"
           variant="primary"
+          className="w-full sm:w-auto"
           disabled={!preview.ok || submitting}
           onClick={() => void handleSubmit()}
         >

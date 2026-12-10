@@ -218,8 +218,9 @@ export function ClientCollectionModal({
                 className="gap-1.5"
                 onClick={() => handleSendReminder()}
               >
-                <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                <span>Recordatorio de cobro</span>
+                <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="sm:hidden">Recordatorio</span>
+                <span className="hidden sm:inline">Recordatorio de cobro</span>
               </Button>
             ) : null}
           </div>

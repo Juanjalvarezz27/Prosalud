@@ -32,6 +32,32 @@ const MODAL_SIZES = {
 
 const DIALOG_EXIT_DURATION_MS = 240;
 
+let activeScrollLocks = 0;
+let previousBodyOverflow = "";
+let previousHtmlOverflow = "";
+
+function useBodyScrollLock(active: boolean) {
+  React.useEffect(() => {
+    if (!active || typeof document === "undefined") return;
+
+    if (activeScrollLocks === 0) {
+      previousBodyOverflow = document.body.style.overflow;
+      previousHtmlOverflow = document.documentElement.style.overflow;
+      document.body.style.overflow = "hidden";
+      document.documentElement.style.overflow = "hidden";
+    }
+    activeScrollLocks += 1;
+
+    return () => {
+      activeScrollLocks = Math.max(0, activeScrollLocks - 1);
+      if (activeScrollLocks === 0) {
+        document.body.style.overflow = previousBodyOverflow;
+        document.documentElement.style.overflow = previousHtmlOverflow;
+      }
+    };
+  }, [active]);
+}
+
 function useDialogPresence(open: boolean, onExitComplete?: () => void) {
   const [isPresent, setIsPresent] = React.useState(open);
   const onExitCompleteRef = React.useRef(onExitComplete);
@@ -85,6 +111,7 @@ export function Modal({
 }: ModalProps) {
   const isPresent = useDialogPresence(open, onExitComplete);
   const isClient = useIsClient();
+  useBodyScrollLock(isPresent);
 
   React.useEffect(() => {
     if (!open) return;
@@ -117,7 +144,7 @@ export function Modal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="ps-scrollbar-subtle max-h-[90dvh] overflow-y-auto overscroll-contain p-5 sm:p-6">
-          <div className="flex items-start justify-between gap-4">
+          <div className="flex items-start justify-between gap-3 sm:gap-4">
             <div className="flex min-w-0 items-center gap-3">
               {titleIcon ? (
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--ps-radius-md)] border border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)]/70 text-[var(--ps-teal-700)] shadow-xs">
@@ -134,7 +161,7 @@ export function Modal({
                   {title}
                 </h2>
                 {description && (
-                  <p className="mt-1 text-xs leading-relaxed text-[var(--ps-text-secondary)] sm:text-sm">
+                  <p className="mt-1 hidden text-xs leading-relaxed text-[var(--ps-text-secondary)] sm:block sm:text-sm">
                     {description}
                   </p>
                 )}
@@ -149,6 +176,11 @@ export function Modal({
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
+          {description && (
+            <p className="mt-2 text-xs leading-relaxed text-[var(--ps-text-secondary)] sm:hidden">
+              {description}
+            </p>
+          )}
 
           <div className="mt-4">{children}</div>
 
@@ -186,6 +218,7 @@ export function BottomSheet({
 }: BottomSheetProps) {
   const isPresent = useDialogPresence(open, onExitComplete);
   const isClient = useIsClient();
+  useBodyScrollLock(isPresent);
 
   React.useEffect(() => {
     if (!open) return;

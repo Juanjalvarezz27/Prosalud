@@ -136,19 +136,19 @@ export function ProductsList({
           </div>
 
           <div className="grid grid-cols-2 gap-2 border-t border-[var(--ps-border)] pt-2.5">
-            <div>
-              <p className="text-[11px] text-[var(--ps-text-secondary)]">
-                PVP Divisas
+            <div className="rounded-[var(--ps-radius-sm)] border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)]/65 px-2.5 py-2 text-center">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ps-green-800)]">
+                Divisas ($)
               </p>
-              <p className="ps-tabular mt-0.5 text-sm font-semibold text-[var(--ps-text)]">
+              <p className="ps-tabular mt-0.5 text-sm font-bold text-[var(--ps-green-800)]">
                 {formatOptionalUsd(product.priceDivisas)}
               </p>
             </div>
-            <div className="text-right">
-              <p className="text-[11px] text-[var(--ps-text-secondary)]">
-                PVP Referencial
+            <div className="rounded-[var(--ps-radius-sm)] border border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)]/65 px-2.5 py-2 text-center">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ps-teal-700)]">
+                Referencial ($)
               </p>
-              <p className="ps-tabular mt-0.5 text-sm font-semibold text-[var(--ps-text)]">
+              <p className="ps-tabular mt-0.5 text-sm font-bold text-[var(--ps-teal-700)]">
                 {formatOptionalUsd(product.priceReferencial)}
               </p>
             </div>
