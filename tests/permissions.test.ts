@@ -16,6 +16,7 @@ describe("Autorización por rol R12 (1.5)", () => {
     "notes:void",
     "users:manage",
     "bcv:set_manual",
+    "stats:read",
   ];
 
   const sharedActions: Permission[] = [
@@ -29,7 +30,6 @@ describe("Autorización por rol R12 (1.5)", () => {
     "notes:create",
     "payments:create",
     "discounts:apply",
-    "stats:read",
   ];
 
   it("permite al ADMIN todas las acciones de R12", () => {

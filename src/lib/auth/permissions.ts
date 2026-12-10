@@ -41,7 +41,7 @@ const PERMISSION_MATRIX: Record<Permission, readonly SessionRole[]> = {
   "users:manage": ["ADMIN"],
   "company:manage": ["ADMIN"],
   "bcv:set_manual": ["ADMIN"],
-  "stats:read": ["ADMIN", "TRABAJADOR"], // S8: solo lectura para trabajador
+  "stats:read": ["ADMIN"],
 };
 
 const PERMISSION_DENIED_MESSAGES: Partial<Record<Permission, string>> = {
@@ -54,6 +54,7 @@ const PERMISSION_DENIED_MESSAGES: Partial<Record<Permission, string>> = {
   "users:manage": "Solo el administrador puede gestionar usuarios.",
   "company:manage": "Solo el administrador puede editar los datos de la empresa.",
   "bcv:set_manual": "Solo el administrador puede fijar la tasa BCV manualmente.",
+  "stats:read": "Solo el administrador puede consultar las estadísticas.",
 };
 
 export function hasPermission(role: SessionRole, permission: Permission): boolean {

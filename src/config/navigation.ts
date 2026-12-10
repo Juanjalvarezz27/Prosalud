@@ -44,6 +44,7 @@ export const APP_NAV_ITEMS: NavItem[] = [
     label: "Estadísticas",
     href: "/estadisticas",
     icon: BarChart3,
+    adminOnly: true,
     section: "general",
   },
   {

@@ -580,8 +580,8 @@ describe("Fase 9 — Estadísticas y alertas de cobro (9.1–9.6 / Anexo A.2 / R
     assert.equal(parsedPreset.to, "2099-11-30");
   });
 
-  it("permite acceso en solo lectura a trabajadores y administradores (R12 / S8)", () => {
+  it("permite acceso en Estadísticas solo a administradores", () => {
     assert.equal(hasPermission("ADMIN", "stats:read"), true);
-    assert.equal(hasPermission("TRABAJADOR", "stats:read"), true);
+    assert.equal(hasPermission("TRABAJADOR", "stats:read"), false);
   });
 });
