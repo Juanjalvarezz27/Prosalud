@@ -517,7 +517,7 @@ export function AppShell({
                 </div>
 
                 {headerActions ? (
-                  <div className="flex flex-wrap items-center justify-end gap-2">
+                  <div className="flex items-center justify-end gap-2 has-[>div]:w-full has-[>div]:[&>div]:grid has-[>div]:[&>div]:w-full has-[>div]:[&>div]:grid-cols-2 has-[>div]:[&>div]:gap-2 has-[>div]:[&>div>*]:w-full has-[>div]:[&>div_button]:w-full has-[>div]:[&>div>*:last-child:nth-child(odd)]:col-span-2 sm:w-auto sm:has-[>div]:w-auto sm:has-[>div]:[&>div]:flex sm:has-[>div]:[&>div]:w-auto sm:has-[>div]:[&>div>*]:w-auto sm:has-[>div]:[&>div_button]:w-auto">
                     {headerActions}
                   </div>
                 ) : null}

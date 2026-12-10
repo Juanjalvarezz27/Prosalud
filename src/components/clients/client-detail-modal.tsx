@@ -138,7 +138,7 @@ export function ClientDetailModal({
           </p>
           <button
             type="button"
-            className="ps-pressable rounded-full border border-[var(--ps-border)] bg-white px-3 py-2 text-sm font-medium"
+            className="ps-pressable rounded-[var(--ps-radius-md)] border border-[var(--ps-border)] bg-white px-3 py-2 text-sm font-medium"
             onClick={() => setReloadToken((value) => value + 1)}
           >
             Reintentar

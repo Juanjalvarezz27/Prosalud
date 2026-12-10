@@ -190,7 +190,7 @@ export function ClientDetailView({
                 href={`https://wa.me/${client.phone}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="ps-pressable inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-[#16a34a] px-3.5 text-xs font-semibold text-white shadow-sm hover:bg-[#15803d] sm:h-auto sm:gap-2 sm:px-4 sm:py-2 sm:text-sm sm:font-medium"
+                className="ps-pressable inline-flex min-h-8 items-center justify-center gap-1.5 rounded-[var(--ps-radius-md)] bg-[#16a34a] px-3 text-xs font-medium text-white shadow-sm hover:bg-[#15803d]"
               >
                 <MessageCircle className="h-4 w-4" />
                 WhatsApp
@@ -263,31 +263,50 @@ export function ClientDetailView({
             aria-expanded={accountOpen}
             aria-controls="client-account"
             onClick={() => setAccountOpen((open) => !open)}
-            className="ps-pressable flex min-h-16 w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[var(--ps-surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--ps-teal-700)] sm:px-5"
+            className="ps-pressable flex min-h-16 w-full cursor-pointer flex-col gap-1.5 px-4 py-3 text-left hover:bg-[var(--ps-surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--ps-teal-700)] sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5"
           >
-            <span className="flex min-w-0 items-center gap-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--ps-radius-sm)] bg-[var(--ps-teal-soft)]/70 text-[var(--ps-teal-700)]">
-                <Wallet className="h-4 w-4" aria-hidden="true" />
-              </span>
-              <span className="min-w-0">
-                <span className="block text-sm font-semibold text-[var(--ps-text)] sm:text-base">
-                  Estado de cuenta y crédito
+            <span className="flex w-full min-w-0 items-center justify-between gap-3 sm:w-auto sm:justify-start">
+              <span className="flex min-w-0 items-center gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--ps-radius-sm)] bg-[var(--ps-teal-soft)]/70 text-[var(--ps-teal-700)]">
+                  <Wallet className="h-4 w-4" aria-hidden="true" />
                 </span>
-                <span className="block text-xs text-[var(--ps-text-secondary)]">
-                  {accountSummary
-                    ? accountSummary.totalPendingRef > 0
-                      ? `$${formatNumberVe(accountSummary.totalPendingDivisas)} efec. $ o $${formatNumberVe(accountSummary.totalPendingRef)} ref.${
-                          accountSummary.overdueCount > 0
-                            ? ` · ${accountSummary.overdueCount} ${accountSummary.overdueCount === 1 ? "vencida" : "vencidas"}`
-                            : ""
-                        }`
-                      : "Sin saldo pendiente"
-                    : "Consulta de saldo y pagos"}
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold text-[var(--ps-text)] sm:text-base">
+                    Estado de cuenta y crédito
+                  </span>
+                  <span className="hidden text-xs text-[var(--ps-text-secondary)] sm:block">
+                    {accountSummary
+                      ? accountSummary.totalPendingRef > 0
+                        ? `$${formatNumberVe(accountSummary.totalPendingDivisas)} efec. $ o $${formatNumberVe(accountSummary.totalPendingRef)} ref.${
+                            accountSummary.overdueCount > 0
+                              ? ` · ${accountSummary.overdueCount} ${accountSummary.overdueCount === 1 ? "vencida" : "vencidas"}`
+                              : ""
+                          }`
+                        : "Sin saldo pendiente"
+                      : "Consulta de saldo y pagos"}
+                  </span>
                 </span>
               </span>
+              <ChevronDown
+                className={`h-4 w-4 shrink-0 text-[var(--ps-text-secondary)] transition-transform sm:hidden ${
+                  accountOpen ? "rotate-180" : ""
+                }`}
+                aria-hidden="true"
+              />
+            </span>
+            <span className="block w-full border-t border-[var(--ps-border)]/70 pt-1.5 text-xs text-[var(--ps-text-secondary)] sm:hidden">
+              {accountSummary
+                ? accountSummary.totalPendingRef > 0
+                  ? `$${formatNumberVe(accountSummary.totalPendingDivisas)} efec. $ o $${formatNumberVe(accountSummary.totalPendingRef)} ref.${
+                      accountSummary.overdueCount > 0
+                        ? ` · ${accountSummary.overdueCount} ${accountSummary.overdueCount === 1 ? "vencida" : "vencidas"}`
+                        : ""
+                    }`
+                  : "Sin saldo pendiente"
+                : "Consulta de saldo y pagos"}
             </span>
             <ChevronDown
-              className={`h-4 w-4 shrink-0 text-[var(--ps-text-secondary)] transition-transform ${
+              className={`hidden h-4 w-4 shrink-0 text-[var(--ps-text-secondary)] transition-transform sm:block ${
                 accountOpen ? "rotate-180" : ""
               }`}
               aria-hidden="true"
@@ -380,25 +399,38 @@ export function ClientDetailView({
             aria-expanded={historyOpen}
             aria-controls="client-history"
             onClick={() => setHistoryOpen((open) => !open)}
-            className="ps-pressable flex min-h-16 w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[var(--ps-surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--ps-teal-700)] sm:px-5"
+            className="ps-pressable flex min-h-16 w-full cursor-pointer flex-col gap-1.5 px-4 py-3 text-left hover:bg-[var(--ps-surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--ps-teal-700)] sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5"
           >
-            <span className="flex min-w-0 items-center gap-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--ps-radius-sm)] bg-[var(--ps-teal-soft)]/70 text-[var(--ps-teal-700)]">
-                <FileText className="h-4 w-4" aria-hidden="true" />
-              </span>
-              <span className="min-w-0">
-                <span className="block text-sm font-semibold text-[var(--ps-text)] sm:text-base">
-                  Historial de compras y cotizaciones
+            <span className="flex w-full min-w-0 items-center justify-between gap-3 sm:w-auto sm:justify-start">
+              <span className="flex min-w-0 items-center gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--ps-radius-sm)] bg-[var(--ps-teal-soft)]/70 text-[var(--ps-teal-700)]">
+                  <FileText className="h-4 w-4" aria-hidden="true" />
                 </span>
-                <span className="block text-xs text-[var(--ps-text-secondary)]">
-                  {accountSummary
-                    ? `${accountSummary.notes.length} ${accountSummary.notes.length === 1 ? "nota de entrega" : "notas de entrega"} · ${accountSummary.quotes.length} ${accountSummary.quotes.length === 1 ? "cotización" : "cotizaciones"}`
-                    : "Documentos asociados al cliente"}
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold text-[var(--ps-text)] sm:text-base">
+                    Historial de compras y cotizaciones
+                  </span>
+                  <span className="hidden text-xs text-[var(--ps-text-secondary)] sm:block">
+                    {accountSummary
+                      ? `${accountSummary.notes.length} ${accountSummary.notes.length === 1 ? "nota de entrega" : "notas de entrega"} · ${accountSummary.quotes.length} ${accountSummary.quotes.length === 1 ? "cotización" : "cotizaciones"}`
+                      : "Documentos asociados al cliente"}
+                  </span>
                 </span>
               </span>
+              <ChevronDown
+                className={`h-4 w-4 shrink-0 text-[var(--ps-text-secondary)] transition-transform sm:hidden ${
+                  historyOpen ? "rotate-180" : ""
+                }`}
+                aria-hidden="true"
+              />
+            </span>
+            <span className="block w-full border-t border-[var(--ps-border)]/70 pt-1.5 text-xs text-[var(--ps-text-secondary)] sm:hidden">
+              {accountSummary
+                ? `${accountSummary.notes.length} ${accountSummary.notes.length === 1 ? "nota de entrega" : "notas de entrega"} · ${accountSummary.quotes.length} ${accountSummary.quotes.length === 1 ? "cotización" : "cotizaciones"}`
+                : "Documentos asociados al cliente"}
             </span>
             <ChevronDown
-              className={`h-4 w-4 shrink-0 text-[var(--ps-text-secondary)] transition-transform ${
+              className={`hidden h-4 w-4 shrink-0 text-[var(--ps-text-secondary)] transition-transform sm:block ${
                 historyOpen ? "rotate-180" : ""
               }`}
               aria-hidden="true"
@@ -457,11 +489,20 @@ export function ClientDetailView({
                                 <span className="text-[11px] font-medium text-[var(--ps-text-secondary)]">
                                   {hasPartialPayment ? "Saldo pendiente" : "Por cobrar"}
                                 </span>
-                                <DualBalanceInline
+                                <DualBalanceChoice
+                                  compact
+                                  className="mt-1 w-full sm:hidden"
                                   divisas={note.pendingDivisas}
                                   refAmount={note.pendingRefBalance}
                                   bcvRate={bcvRate}
                                 />
+                                <span className="hidden sm:inline">
+                                  <DualBalanceInline
+                                    divisas={note.pendingDivisas}
+                                    refAmount={note.pendingRefBalance}
+                                    bcvRate={bcvRate}
+                                  />
+                                </span>
                                 {hasPartialPayment ? (
                                   <span className="text-[11px] text-[var(--ps-text-secondary)]">
                                     de ${formatNumberVe(note.totalRef)} ref.
@@ -519,11 +560,20 @@ export function ClientDetailView({
                             · {formatDateVe(q.createdAt)}
                           </span>
                         </div>
-                        <DualBalanceInline
+                        <DualBalanceChoice
+                          compact
+                          className="w-full sm:hidden"
                           divisas={q.totalDivisas}
                           refAmount={q.totalRef}
                           bcvRate={bcvRate}
                         />
+                        <span className="hidden sm:inline">
+                          <DualBalanceInline
+                            divisas={q.totalDivisas}
+                            refAmount={q.totalRef}
+                            bcvRate={bcvRate}
+                          />
+                        </span>
                       </Link>
                     ))}
                   </div>

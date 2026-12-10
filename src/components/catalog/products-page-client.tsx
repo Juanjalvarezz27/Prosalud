@@ -50,7 +50,7 @@ export function ProductsPageClient({
       </Button>
       <Link
         href="/productos/categorias"
-        className="ps-pressable inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-full border border-[var(--ps-border)] bg-white px-3.5 text-xs font-semibold text-[var(--ps-text)] shadow-xs transition hover:bg-[var(--ps-surface-subtle)] sm:w-auto"
+        className="ps-pressable inline-flex min-h-8 w-full items-center justify-center gap-1.5 rounded-[var(--ps-radius-md)] border border-[var(--ps-border)] bg-white px-3 text-xs font-medium text-[var(--ps-text)] shadow-xs transition hover:bg-[var(--ps-surface-subtle)] sm:w-auto"
       >
         <Tag className="h-3.5 w-3.5" aria-hidden="true" />
         Gestionar categorías

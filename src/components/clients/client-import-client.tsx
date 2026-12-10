@@ -360,7 +360,7 @@ export function ClientImportClient({
                   router.push("/clientes");
                 }
               }}
-              className="ps-pressable inline-flex items-center gap-2 rounded-full bg-[#2563EB] px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700"
+              className="ps-pressable inline-flex items-center gap-2 rounded-[var(--ps-radius-md)] bg-[#2563EB] px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700"
             >
               Ir al directorio de clientes
             </Button>

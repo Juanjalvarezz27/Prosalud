@@ -360,7 +360,7 @@ export function ProductImportClient({
       {!onClose ? (
         <Link
           href="/productos"
-          className="ps-pressable inline-flex items-center gap-1.5 rounded-full border border-[var(--ps-border)] bg-white px-3.5 py-2 text-xs font-medium text-[var(--ps-text)] shadow-xs transition hover:bg-[var(--ps-surface-subtle)]"
+          className="ps-pressable inline-flex items-center gap-1.5 rounded-[var(--ps-radius-md)] border border-[var(--ps-border)] bg-white px-3.5 py-2 text-xs font-medium text-[var(--ps-text)] shadow-xs transition hover:bg-[var(--ps-surface-subtle)]"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           Volver al catálogo
@@ -692,7 +692,7 @@ export function ProductImportClient({
             ) : (
               <Link
                 href="/productos"
-                className="ps-pressable inline-flex min-h-9 items-center justify-center rounded-full bg-[var(--ps-green-700)] px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-[var(--ps-green-800)]"
+                className="ps-pressable inline-flex min-h-9 items-center justify-center rounded-[var(--ps-radius-md)] bg-[var(--ps-green-700)] px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-[var(--ps-green-800)]"
               >
                 Ver catálogo de productos
               </Link>
