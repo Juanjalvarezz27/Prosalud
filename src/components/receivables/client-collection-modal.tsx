@@ -188,24 +188,27 @@ export function ClientCollectionModal({
       titleIcon={<Wallet className="h-5 w-5" aria-hidden="true" />}
       size="2xl"
       footer={
-        <div className="flex w-full flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+        <div className="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
             {group.clientId ? (
               onOpenClientDetail ? (
                 <Button
                   type="button"
                   size="sm"
                   variant="outline"
+                  className="w-full whitespace-nowrap sm:w-auto"
                   onClick={() => onOpenClientDetail(group.clientId!)}
                 >
-                  <UserCheck className="h-4 w-4" aria-hidden="true" />
-                  <span>Ficha del cliente</span>
+                  <UserCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="sm:hidden">Ver cliente</span>
+                  <span className="hidden sm:inline">Ficha del cliente</span>
                 </Button>
               ) : (
-                <Link href={`/clientes/${group.clientId}`}>
-                  <Button type="button" size="sm" variant="outline">
-                    <UserCheck className="h-4 w-4" aria-hidden="true" />
-                    <span>Ficha del cliente</span>
+                <Link href={`/clientes/${group.clientId}`} className="w-full sm:w-auto">
+                  <Button type="button" size="sm" variant="outline" className="w-full whitespace-nowrap sm:w-auto">
+                    <UserCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="sm:hidden">Ver cliente</span>
+                    <span className="hidden sm:inline">Ficha del cliente</span>
                   </Button>
                 </Link>
               )
@@ -215,7 +218,7 @@ export function ClientCollectionModal({
                 type="button"
                 size="sm"
                 variant="whatsapp"
-                className="gap-1.5"
+                className="w-full gap-1.5 whitespace-nowrap sm:w-auto"
                 onClick={() => handleSendReminder()}
               >
                 <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -224,7 +227,7 @@ export function ClientCollectionModal({
               </Button>
             ) : null}
           </div>
-          <Button type="button" size="sm" variant="outline" onClick={onClose}>
+          <Button type="button" size="sm" variant="outline" className="w-full sm:w-auto" onClick={onClose}>
             Cerrar
           </Button>
         </div>

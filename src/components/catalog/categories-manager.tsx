@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Eye, Pencil, Plus, Power, Search, Tag } from "lucide-react";
+import { Eye, Package, Pencil, Plus, Power, Search, Tag } from "lucide-react";
 import {
   Badge,
   Button,
@@ -585,64 +585,77 @@ export function CategoriesManager({
               {detailProducts.items.map((product) => (
                 <article
                   key={product.id}
-                  className="relative cursor-pointer rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-4 shadow-xs transition hover:-translate-y-0.5 hover:border-[var(--ps-green-border)] hover:shadow-md"
+                  className="relative cursor-pointer rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-3.5 shadow-xs transition hover:-translate-y-0.5 hover:border-[var(--ps-green-border)] hover:shadow-md"
                   onClick={(event) => {
                     if ((event.target as Element).closest("button")) return;
                     setDetailProductId(product.id);
                   }}
                 >
-                  <div className="flex items-start gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)] text-[var(--ps-green-800)]">
-                      <Tag className="h-4 w-4" aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="line-clamp-2 text-sm font-semibold leading-5 text-[var(--ps-text)]">
-                        {product.description}
-                      </p>
-                      {!product.isActive ? (
-                        <p className="mt-1 text-xs text-[var(--ps-text-secondary)]">
-                          Inactivo
+                  <div className="flex flex-col gap-2.5">
+                    <div className="flex items-start gap-2.5">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)] text-[var(--ps-green-800)]">
+                        <Package className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="line-clamp-2 text-sm font-semibold leading-5 text-[var(--ps-text)]">
+                          {product.description}
                         </p>
-                      ) : null}
+                        <p className="mt-0.5 truncate text-xs font-medium text-[var(--ps-text-secondary)]">
+                          {detailCategory?.name ?? product.categoryName}
+                          {!product.isActive ? " · Inactivo" : ""}
+                        </p>
+                      </div>
                     </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <Badge variant={getPriceStatusVariant(product.priceStatus)}>
+
+                    <div className="grid grid-cols-2 gap-2 border-t border-[var(--ps-border)] pt-2.5">
+                      <div className="rounded-[var(--ps-radius-sm)] border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)]/65 px-2.5 py-2 text-center">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ps-green-800)]">
+                          Divisas ($)
+                        </p>
+                        <p className="ps-tabular mt-0.5 text-sm font-bold text-[var(--ps-green-800)]">
+                          {formatOptionalUsd(product.priceDivisas)}
+                        </p>
+                      </div>
+                      <div className="rounded-[var(--ps-radius-sm)] border border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)]/65 px-2.5 py-2 text-center">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ps-teal-700)]">
+                          Referencial ($)
+                        </p>
+                        <p className="ps-tabular mt-0.5 text-sm font-bold text-[var(--ps-teal-700)]">
+                          {formatOptionalUsd(product.priceReferencial)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3 border-t border-[var(--ps-border)] pt-2.5">
+                      <Badge
+                        variant={getPriceStatusVariant(product.priceStatus)}
+                        className="shrink-0"
+                      >
                         {getPriceStatusLabel(product.priceStatus)}
                       </Badge>
-                      <IconActionButton
-                        label={`Editar producto ${product.description}`}
-                        tooltipLabel="Editar"
-                        tooltipPosition="top"
-                        className="pointer-events-auto"
-                        onClick={() => {
-                          setEditingProduct(product);
-                          setProductFormOpen(true);
-                        }}
-                      >
-                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                      </IconActionButton>
+                      <div className="pointer-events-auto flex items-center gap-1">
+                        <IconActionButton
+                          label={`Ver ficha de ${product.description}`}
+                          tooltipLabel="Ver ficha"
+                          tooltipPosition="top"
+                          onClick={() => setDetailProductId(product.id)}
+                        >
+                          <Eye className="h-4 w-4" aria-hidden="true" />
+                        </IconActionButton>
+                        <IconActionButton
+                          label={`Editar producto ${product.description}`}
+                          tooltipLabel="Editar"
+                          tooltipPosition="top"
+                          onClick={() => {
+                            setEditingProduct(product);
+                            setProductFormOpen(true);
+                          }}
+                        >
+                          <Pencil className="h-4 w-4" aria-hidden="true" />
+                        </IconActionButton>
+                      </div>
                     </div>
                   </div>
-
-                  <div className="mt-3 grid grid-cols-2 gap-3 border-t border-[var(--ps-border)] pt-3">
-                    <div>
-                      <p className="text-xs text-[var(--ps-text-secondary)]">
-                        PVP Divisas
-                      </p>
-                      <p className="mt-0.5 ps-tabular text-sm font-semibold text-[var(--ps-text)]">
-                        {formatOptionalUsd(product.priceDivisas)}
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-xs text-[var(--ps-text-secondary)]">
-                        PVP Referencial
-                      </p>
-                      <p className="mt-0.5 ps-tabular text-sm font-semibold text-[var(--ps-text)]">
-                        {formatOptionalUsd(product.priceReferencial)}
-                      </p>
-                    </div>
-                  </div>
-
                 </article>
               ))}
             </div>

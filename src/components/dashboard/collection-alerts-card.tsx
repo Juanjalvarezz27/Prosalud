@@ -152,8 +152,8 @@ export function CollectionAlertsCard({
                       href={targetHref}
                       className="min-w-0 flex-1 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ps-green-700)]"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="truncate text-sm font-semibold text-[var(--ps-text)]">
+                      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
+                        <span className="line-clamp-2 text-sm font-semibold leading-snug text-[var(--ps-text)] sm:truncate">
                           {alert.clientName}
                         </span>
                         <Badge
@@ -165,12 +165,12 @@ export function CollectionAlertsCard({
                               <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
                             )
                           }
-                          className="shrink-0 whitespace-nowrap ps-tabular"
+                          className="w-fit shrink-0 whitespace-nowrap ps-tabular"
                         >
                           {formatDueBadge(alert.daysRemaining, alert.isOverdue)}
                         </Badge>
                       </div>
-                      <p className="mt-0.5 text-xs text-[var(--ps-text-secondary)] ps-tabular">
+                      <p className="mt-1 text-xs text-[var(--ps-text-secondary)] ps-tabular sm:mt-0.5">
                         Nota N° {alert.noteNumber} · Saldo{" "}
                         <strong className="font-semibold text-[var(--ps-text)]">
                           ${formatNumberVe(alert.pendingRefBalance)}

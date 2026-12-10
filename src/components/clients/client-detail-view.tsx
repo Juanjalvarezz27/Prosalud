@@ -190,7 +190,7 @@ export function ClientDetailView({
                 href={`https://wa.me/${client.phone}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="ps-pressable inline-flex min-h-8 items-center justify-center gap-1.5 rounded-[var(--ps-radius-md)] bg-[#16a34a] px-3 text-xs font-medium text-white shadow-sm hover:bg-[#15803d]"
+                className="ps-pressable inline-flex min-h-9 items-center justify-center gap-1.5 rounded-[var(--ps-radius-md)] bg-[#16a34a] px-3 py-1.5 text-xs font-medium text-white shadow-sm hover:bg-[#15803d] sm:min-h-8 sm:py-0"
               >
                 <MessageCircle className="h-4 w-4" />
                 WhatsApp
