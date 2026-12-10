@@ -299,6 +299,8 @@ export async function createQuote(
   payload: QuoteMutationPayload,
   actor: QuoteActor
 ): Promise<ServiceResult<{ id: string; quoteNumber: string }>> {
+  await purgeExpiredQuotes();
+
   const prepared = await prepareValidatedQuote(payload);
   if (!prepared.ok) return prepared;
 

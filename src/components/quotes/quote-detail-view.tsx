@@ -183,13 +183,19 @@ export function QuoteDetailView({
                     {item.quantity} {item.quantity === 1 ? "unidad" : "unidades"}
                   </span>
                 </div>
-                {item.discountLineRef > 0 ? (
-                  <div className="mt-1">
-                    <Badge variant="warning">
-                      Descuento línea: -${formatNumberVe(item.discountLineRef)} ref.
-                    </Badge>
-                  </div>
-                ) : null}
+                {item.discountLineRef > 0 ? (() => {
+                  const lineDiscountDivisas = Math.max(
+                    0,
+                    Math.round((item.quantity * Number(item.priceDivisas) - item.totalDivisas) * 100) / 100
+                  );
+                  return (
+                    <div className="mt-1">
+                      <Badge variant="warning">
+                        Descuento: {lineDiscountDivisas > 0 ? `-$${formatNumberVe(lineDiscountDivisas)} efec. · ` : ""}-${formatNumberVe(item.discountLineRef)} ref.
+                      </Badge>
+                    </div>
+                  );
+                })() : null}
               </div>
 
               <div className="grid w-full grid-cols-2 gap-2 tabular-nums sm:w-auto sm:min-w-64">
@@ -246,11 +252,21 @@ export function QuoteDetailView({
           <p className="mt-0.5 text-base font-semibold tabular-nums text-[var(--ps-text)]">
             {formatNumberVe(quote.bcvRate, 2)} Bs/$
           </p>
-          {quote.discountTotalRef > 0 ? (
-            <p className="mt-1 text-xs font-medium text-[var(--ps-warn-text)]">
-              Descuento global: -${formatNumberVe(quote.discountTotalRef)} ref.
-            </p>
-          ) : null}
+          {quote.discountTotalRef > 0 ? (() => {
+            const globalDiscountDivisas = Math.max(
+              0,
+              Math.round(
+                (quote.items.reduce((sum, item) => sum + item.totalDivisas, 0) -
+                  quote.totalDivisas) *
+                  100
+              ) / 100
+            );
+            return (
+              <p className="mt-1 text-xs font-medium text-[var(--ps-warn-text)]">
+                Descuento global: {globalDiscountDivisas > 0 ? `-$${formatNumberVe(globalDiscountDivisas)} efec. · ` : ""}-${formatNumberVe(quote.discountTotalRef)} ref.
+              </p>
+            );
+          })() : null}
         </div>
       </div>
       </section >

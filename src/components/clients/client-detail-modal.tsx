@@ -119,15 +119,15 @@ export function ClientDetailModal({
       size="2xl"
       footer={
         onBack ? (
-          <div className="flex w-full flex-wrap items-center justify-between gap-2">
-            <Button type="button" size="sm" variant="outline" onClick={onBack}>
+          <>
+            <Button type="button" size="sm" variant="outline" className="sm:mr-auto" onClick={onBack}>
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               <span>{backLabel ?? "Volver"}</span>
             </Button>
             <Button type="button" size="sm" variant="outline" onClick={onClose}>
               Cerrar
             </Button>
-          </div>
+          </>
         ) : undefined
       }
     >

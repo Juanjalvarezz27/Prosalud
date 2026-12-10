@@ -406,9 +406,13 @@ export async function buildDeliveryNotePdf(
     }
 
     if (hasDiscount) {
+      const lineDiscountDivisas = Math.max(
+        0,
+        Math.round((item.quantity * Number(item.priceDivisas) - item.totalDivisas) * 100) / 100
+      );
       page.drawText(
         safePdfText(
-          `Descuento línea: -$${formatNumberVe(item.discountLineRef)} ref.`,
+          `Descuento línea: ${lineDiscountDivisas > 0 ? `-$${formatNumberVe(lineDiscountDivisas)} efec. / ` : ""}-$${formatNumberVe(item.discountLineRef)} ref.`,
           fonts.medium
         ),
         {
@@ -472,6 +476,14 @@ export async function buildDeliveryNotePdf(
   let tY = cursorY - 16;
 
   if (hasGlobalDiscount) {
+    const globalDiscountDivisas = Math.max(
+      0,
+      Math.round(
+        (note.items.reduce((sum, item) => sum + item.totalDivisas, 0) -
+          note.totalDivisas) *
+          100
+      ) / 100
+    );
     page.drawText("Descuento global aplicado", {
       x: summaryX,
       y: tY,
@@ -479,13 +491,17 @@ export async function buildDeliveryNotePdf(
       font: fonts.medium,
       color: PDF_COLORS.warnText,
     });
-    drawRightAlignedText(page, `-$${formatNumberVe(note.discountTotalRef)} ref.`, {
-      rightX: rightEdge,
-      y: tY,
-      font: fonts.semiBold,
-      size: 8.6,
-      color: PDF_COLORS.warnText,
-    });
+    drawRightAlignedText(
+      page,
+      `${globalDiscountDivisas > 0 ? `-$${formatNumberVe(globalDiscountDivisas)} efec. / ` : ""}-$${formatNumberVe(note.discountTotalRef)} ref.`,
+      {
+        rightX: rightEdge,
+        y: tY,
+        font: fonts.semiBold,
+        size: 8.6,
+        color: PDF_COLORS.warnText,
+      }
+    );
     tY -= 14;
     page.drawLine({
       start: { x: summaryX, y: tY + 6 },

@@ -48,11 +48,7 @@ export function DeliveryNoteBuilder({
   });
   const paymentState = useInitialPaymentState();
 
-  const draftStorageKey = "prosalud:draft:delivery-note";
-  const restoredRef = React.useRef(false);
   const submitIdempotencyKeyRef = React.useRef<string | null>(null);
-
-  const { setLines, setGlobalDiscountType, setGlobalDiscountValue } = draft;
 
   // Borrador local deshabilitado: al cerrar el modal se descarta la información.
 

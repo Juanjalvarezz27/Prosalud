@@ -319,9 +319,13 @@ export async function buildQuotePdf(
     }
 
     if (hasDiscount) {
+      const lineDiscountDivisas = Math.max(
+        0,
+        Math.round((item.quantity * Number(item.priceDivisas) - item.totalDivisas) * 100) / 100
+      );
       page.drawText(
         safePdfText(
-          `Descuento línea: -$${formatNumberVe(item.discountLineRef)} ref.`,
+          `Descuento línea: ${lineDiscountDivisas > 0 ? `-$${formatNumberVe(lineDiscountDivisas)} efec. / ` : ""}-$${formatNumberVe(item.discountLineRef)} ref.`,
           fonts.medium
         ),
         {
@@ -395,6 +399,14 @@ export async function buildQuotePdf(
   let tY = cursorY - 16;
 
   if (hasGlobalDiscount) {
+    const globalDiscountDivisas = Math.max(
+      0,
+      Math.round(
+        (quote.items.reduce((sum, item) => sum + item.totalDivisas, 0) -
+          quote.totalDivisas) *
+          100
+      ) / 100
+    );
     page.drawText("Descuento global aplicado", {
       x: summaryX,
       y: tY,
@@ -402,13 +414,17 @@ export async function buildQuotePdf(
       font: fonts.medium,
       color: PDF_COLORS.warnText,
     });
-    drawRightAlignedText(page, `-$${formatNumberVe(quote.discountTotalRef)} ref.`, {
-      rightX: rightEdge,
-      y: tY,
-      font: fonts.semiBold,
-      size: 8.6,
-      color: PDF_COLORS.warnText,
-    });
+    drawRightAlignedText(
+      page,
+      `${globalDiscountDivisas > 0 ? `-$${formatNumberVe(globalDiscountDivisas)} efec. / ` : ""}-$${formatNumberVe(quote.discountTotalRef)} ref.`,
+      {
+        rightX: rightEdge,
+        y: tY,
+        font: fonts.semiBold,
+        size: 8.6,
+        color: PDF_COLORS.warnText,
+      }
+    );
     tY -= 14;
     page.drawLine({
       start: { x: summaryX, y: tY + 6 },

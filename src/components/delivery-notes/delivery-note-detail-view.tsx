@@ -182,13 +182,19 @@ export function DeliveryNoteDetailView({
                     {item.quantity} {item.quantity === 1 ? "unidad" : "unidades"}
                   </span>
                 </div>
-                {item.discountLineRef > 0 ? (
-                  <div className="mt-1">
-                    <Badge variant="warning">
-                      Descuento línea: -${formatNumberVe(item.discountLineRef)} ref.
-                    </Badge>
-                  </div>
-                ) : null}
+                {item.discountLineRef > 0 ? (() => {
+                  const lineDiscountDivisas = Math.max(
+                    0,
+                    Math.round((item.quantity * Number(item.priceDivisas) - item.totalDivisas) * 100) / 100
+                  );
+                  return (
+                    <div className="mt-1">
+                      <Badge variant="warning">
+                        Descuento: {lineDiscountDivisas > 0 ? `-$${formatNumberVe(lineDiscountDivisas)} efec. · ` : ""}-${formatNumberVe(item.discountLineRef)} ref.
+                      </Badge>
+                    </div>
+                  );
+                })() : null}
               </div>
 
               <div className="w-full tabular-nums sm:w-auto sm:min-w-64">
@@ -279,11 +285,21 @@ export function DeliveryNoteDetailView({
                 <p className="mt-0.5 text-base sm:text-2xl font-semibold sm:font-bold tabular-nums text-[var(--ps-text)]">
                   {formatNumberVe(note.bcvRate, 2)} Bs/$
                 </p>
-                {note.discountTotalRef > 0 ? (
-                  <p className="mt-1 text-left sm:text-center text-xs font-medium text-[var(--ps-warn-text)]">
-                    Descuento global: -${formatNumberVe(note.discountTotalRef)} ref.
-                  </p>
-                ) : null}
+                {note.discountTotalRef > 0 ? (() => {
+                  const globalDiscountDivisas = Math.max(
+                    0,
+                    Math.round(
+                      (note.items.reduce((sum, item) => sum + item.totalDivisas, 0) -
+                        note.totalDivisas) *
+                        100
+                    ) / 100
+                  );
+                  return (
+                    <p className="mt-1 text-left sm:text-center text-xs font-medium text-[var(--ps-warn-text)]">
+                      Descuento global: {globalDiscountDivisas > 0 ? `-$${formatNumberVe(globalDiscountDivisas)} efec. · ` : ""}-${formatNumberVe(note.discountTotalRef)} ref.
+                    </p>
+                  );
+                })() : null}
               </div>
             </div>
           );

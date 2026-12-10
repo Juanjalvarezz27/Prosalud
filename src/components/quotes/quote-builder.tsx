@@ -100,11 +100,7 @@ export function QuoteBuilder({
     documentLabel: "la cotización",
   });
 
-  const draftStorageKey = mode === "create" ? "prosalud:draft:quote" : null;
-  const restoredRef = React.useRef(false);
   const submitIdempotencyKeyRef = React.useRef<string | null>(null);
-
-  const { setLines, setGlobalDiscountType, setGlobalDiscountValue } = draft;
 
   // Borrador local deshabilitado: al cerrar el modal se descarta la información.
 

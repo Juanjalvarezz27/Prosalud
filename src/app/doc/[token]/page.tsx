@@ -186,12 +186,12 @@ async function PublicDocContent({ params }: PublicDocPageProps) {
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
                 <a
                   href={pdfInlineUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="ps-pressable inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--ps-teal-700)] px-5 text-sm font-semibold text-white shadow-sm hover:bg-[var(--ps-teal-800)]"
+                  className="ps-pressable inline-flex min-h-10.5 items-center justify-center gap-2 rounded-[var(--ps-radius-md)] bg-[var(--ps-teal-700)] px-4 text-sm font-semibold text-white shadow-sm hover:bg-[var(--ps-teal-800)] sm:min-h-11 sm:px-5"
                 >
                   <ExternalLink className="h-4 w-4" aria-hidden="true" />
                   <span>Ver PDF</span>
@@ -199,7 +199,7 @@ async function PublicDocContent({ params }: PublicDocPageProps) {
                 <a
                   href={pdfDownloadUrl}
                   download={`${quote.quoteNumber}.pdf`}
-                  className="ps-pressable inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--ps-green-700)] px-5 text-sm font-semibold text-white shadow-sm hover:bg-[var(--ps-green-800)]"
+                  className="ps-pressable inline-flex min-h-10.5 items-center justify-center gap-2 rounded-[var(--ps-radius-md)] bg-[var(--ps-green-700)] px-4 text-sm font-semibold text-white shadow-sm hover:bg-[var(--ps-green-800)] sm:min-h-11 sm:px-5"
                 >
                   <FileDown className="h-4 w-4" aria-hidden="true" />
                   <span>Descargar PDF</span>
@@ -308,12 +308,12 @@ async function PublicDocContent({ params }: PublicDocPageProps) {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
               <a
                 href={pdfInlineUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="ps-pressable inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--ps-teal-700)] px-5 text-sm font-semibold text-white shadow-sm hover:bg-[var(--ps-teal-800)]"
+                className="ps-pressable inline-flex min-h-10.5 items-center justify-center gap-2 rounded-[var(--ps-radius-md)] bg-[var(--ps-teal-700)] px-4 text-sm font-semibold text-white shadow-sm hover:bg-[var(--ps-teal-800)] sm:min-h-11 sm:px-5"
               >
                 <ExternalLink className="h-4 w-4" aria-hidden="true" />
                 <span>Ver PDF</span>
@@ -321,7 +321,7 @@ async function PublicDocContent({ params }: PublicDocPageProps) {
               <a
                 href={pdfDownloadUrl}
                 download={`Nota-${note.noteNumber}.pdf`}
-                className="ps-pressable inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--ps-green-700)] px-5 text-sm font-semibold text-white shadow-sm hover:bg-[var(--ps-green-800)]"
+                className="ps-pressable inline-flex min-h-10.5 items-center justify-center gap-2 rounded-[var(--ps-radius-md)] bg-[var(--ps-green-700)] px-4 text-sm font-semibold text-white shadow-sm hover:bg-[var(--ps-green-800)] sm:min-h-11 sm:px-5"
               >
                 <FileDown className="h-4 w-4" aria-hidden="true" />
                 <span>Descargar PDF</span>
@@ -329,49 +329,69 @@ async function PublicDocContent({ params }: PublicDocPageProps) {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 tabular-nums">
-            <div className="ps-inset rounded-2xl p-4">
-              <p className="text-xs text-[var(--ps-text-secondary)]">
-                Total en efectivo $
-              </p>
-              <p className="mt-1 text-xl font-bold text-[var(--ps-green-800)]">
-                ${formatNumberVe(note.totalDivisas)}
-              </p>
-            </div>
-            <div className="ps-inset rounded-2xl p-4">
-              <p className="text-xs text-[var(--ps-text-secondary)]">
-                Total en Bolívares
-              </p>
-              <p className="mt-1 text-xl font-bold text-[var(--ps-teal-700)]">
-                {formatNumberVe(note.totalBs)} Bs.
-              </p>
-              <p className="mt-0.5 text-[11px] text-[var(--ps-text-secondary)]">
-                Tasa BCV {formatNumberVe(note.bcvRate, 2)} Bs/$
-              </p>
-            </div>
-            <div className="ps-inset rounded-2xl p-4">
-              <p className="text-xs text-[var(--ps-text-secondary)]">
-                {note.pendingRefBalance > 0 && note.status !== "VOIDED"
-                  ? "Saldo pendiente"
-                  : "Estado"}
-              </p>
-              {note.pendingRefBalance > 0 && note.status !== "VOIDED" ? (
-                <>
-                  <p className="mt-1 text-sm font-bold text-[var(--ps-warn-text)]">
-                    ${formatNumberVe(note.pendingDivisas)} efec. $ o $
-                    {formatNumberVe(note.pendingRefBalance)} ref.
+          {(() => {
+            const isPaidSingleCash =
+              note.status === "PAID" && note.paidBreakdown?.mode === "CASH_USD";
+            const isPaidSingleBs =
+              note.status === "PAID" && note.paidBreakdown?.mode === "BS";
+            const showDivisasTotal = !isPaidSingleBs;
+            const showBsTotal = !isPaidSingleCash;
+            const singleCurrency = !showDivisasTotal || !showBsTotal;
+
+            return (
+              <div
+                className={`grid grid-cols-1 gap-3 tabular-nums ${
+                  singleCurrency ? "sm:grid-cols-2" : "sm:grid-cols-3"
+                }`}
+              >
+                {showDivisasTotal ? (
+                  <div className="ps-inset rounded-2xl p-4">
+                    <p className="text-xs text-[var(--ps-text-secondary)]">
+                      Total en efectivo $
+                    </p>
+                    <p className="mt-1 text-xl font-bold text-[var(--ps-green-800)]">
+                      ${formatNumberVe(note.totalDivisas)}
+                    </p>
+                  </div>
+                ) : null}
+                {showBsTotal ? (
+                  <div className="ps-inset rounded-2xl p-4">
+                    <p className="text-xs text-[var(--ps-text-secondary)]">
+                      Total en Bolívares
+                    </p>
+                    <p className="mt-1 text-xl font-bold text-[var(--ps-teal-700)]">
+                      {formatNumberVe(note.totalBs)} Bs.
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[var(--ps-text-secondary)]">
+                      Tasa BCV {formatNumberVe(note.bcvRate, 2)} Bs/$
+                    </p>
+                  </div>
+                ) : null}
+                <div className="ps-inset rounded-2xl p-4">
+                  <p className="text-xs text-[var(--ps-text-secondary)]">
+                    {note.pendingRefBalance > 0 && note.status !== "VOIDED"
+                      ? "Saldo pendiente"
+                      : "Estado"}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-[var(--ps-text-secondary)]">
-                    Vence el {formatDateVe(getCaracasDayStartUtc(note.dueDate))}
-                  </p>
-                </>
-              ) : (
-                <p className="mt-1 text-sm font-semibold text-[var(--ps-text)]">
-                  {statusMeta.label} · Emitida el {formatDateVe(note.issuedAt)}
-                </p>
-              )}
-            </div>
-          </div>
+                  {note.pendingRefBalance > 0 && note.status !== "VOIDED" ? (
+                    <>
+                      <p className="mt-1 text-sm font-bold text-[var(--ps-warn-text)]">
+                        ${formatNumberVe(note.pendingDivisas)} efec. $ o $
+                        {formatNumberVe(note.pendingRefBalance)} ref.
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-[var(--ps-text-secondary)]">
+                        Vence el {formatDateVe(getCaracasDayStartUtc(note.dueDate))}
+                      </p>
+                    </>
+                  ) : (
+                    <p className="mt-1 text-sm font-semibold text-[var(--ps-text)]">
+                      {statusMeta.label} · Emitida el {formatDateVe(note.issuedAt)}
+                    </p>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
 
           <DesktopPdfFrame
             src={pdfInlineUrl}

@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, FileCheck2, FileText, Pencil, Trash2 } from "lucide-react";
 import { DocumentPdfActions } from "@/src/components/pdf/document-pdf-actions";
@@ -250,24 +249,16 @@ export function QuoteDetailModal({
                     <FileCheck2 className="h-4 w-4" />
                     <span>Convertir en nota</span>
                   </Button>
-                  {bcvIndicator ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="gap-1.5"
-                      onClick={() => void handleStartEdit()}
-                    >
-                      <Pencil className="h-4 w-4" />
-                      <span>Editar</span>
-                    </Button>
-                  ) : (
-                    <Link href={`/cotizaciones/${quote.id}/editar`}>
-                      <Button size="sm" variant="outline" className="gap-1.5">
-                        <Pencil className="h-4 w-4" />
-                        <span>Editar</span>
-                      </Button>
-                    </Link>
-                  )}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="gap-1.5"
+                    disabled={!bcvIndicator}
+                    onClick={() => void handleStartEdit()}
+                  >
+                    <Pencil className="h-4 w-4" />
+                    <span>Editar</span>
+                  </Button>
                 </>
               ) : null}
               {!quote.isConverted && canDelete ? (

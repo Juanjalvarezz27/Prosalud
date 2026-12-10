@@ -308,7 +308,7 @@ export function OrderLinesEditor({
                       onLineDiscountChange(discountModalLine.productId, null);
                       setDiscountModalProductId(null);
                     }}
-                    className="mr-auto gap-1 text-[var(--ps-danger-text)]"
+                    className="gap-1 text-[var(--ps-danger-text)] sm:mr-auto"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     Quitar descuento
@@ -404,7 +404,8 @@ export function OrderLinesEditor({
                     Descuento aplicado
                   </span>
                   <Badge variant="warning">
-                    -{formatUsd(discountModalCalc.discountRefCents)} ref.
+                    -{formatUsd(discountModalCalc.discountDivisasCents)} efec. · -
+                    {formatUsd(discountModalCalc.discountRefCents)} ref.
                   </Badge>
                 </div>
               ) : null}
@@ -494,7 +495,8 @@ export function OrderLinesEditor({
                           </Button>
                           {calc && calc.discountRefCents > 0n ? (
                             <Badge variant="warning">
-                              -{formatUsd(calc.discountRefCents)} ref.
+                              -{formatUsd(calc.discountDivisasCents)} efec. · -
+                              {formatUsd(calc.discountRefCents)} ref.
                             </Badge>
                           ) : null}
                           <button
@@ -594,7 +596,8 @@ export function OrderLinesEditor({
                   </Badge>
                   {totals.globalDiscountRefCents > 0n ? (
                     <span className="text-xs font-medium tabular-nums text-[var(--ps-teal-700)]">
-                      (-{formatUsd(totals.globalDiscountRefCents)} ref.)
+                      (-{formatUsd(totals.globalDiscountDivisasCents)} efec. · -
+                      {formatUsd(totals.globalDiscountRefCents)} ref.)
                     </span>
                   ) : null}
                 </div>

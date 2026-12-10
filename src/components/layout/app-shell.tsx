@@ -211,6 +211,8 @@ export function AppShell({
   // El scroll vive dentro de <main>, así que cada cambio de ruta debe volver arriba
   React.useEffect(() => {
     mainRef.current?.scrollTo({ top: 0 });
+    // En mobile el scroll vive en la ventana (no en <main>)
+    window.scrollTo({ top: 0 });
   }, [pathname]);
 
   async function handleRetryBcv() {

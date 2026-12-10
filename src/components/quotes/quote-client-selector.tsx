@@ -56,7 +56,6 @@ export function QuoteClientSelector({
   const [hasNextPage, setHasNextPage] = React.useState(false);
   const [total, setTotal] = React.useState(0);
   const [loading, setLoading] = React.useState(false);
-  const [loadingMore, setLoadingMore] = React.useState(false);
   const [createOpen, setCreateOpen] = React.useState(false);
   const [clientDebtInfo, setClientDebtInfo] = React.useState<{
     clientId: string;
@@ -104,11 +103,7 @@ export function QuoteClientSelector({
       append: boolean,
       requestId: number
     ) => {
-      if (append) {
-        setLoadingMore(true);
-      } else {
-        setLoading(true);
-      }
+      setLoading(true);
 
       try {
         const params = new URLSearchParams({
@@ -141,7 +136,6 @@ export function QuoteClientSelector({
       } finally {
         if (requestId === searchRequestId.current) {
           setLoading(false);
-          setLoadingMore(false);
         }
       }
     },

@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import {
   CalendarDays,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock3,
   Eye,
   FileText,
@@ -226,7 +228,7 @@ export function ReceivablesClient({
             <div className="flex items-start justify-between gap-2.5">
               <div className="min-w-0">
                 <p className="text-xs font-medium text-[var(--ps-text-secondary)]">
-                  Total cobrado
+                  Cobrado en el mes
                 </p>
                 <p className="mt-1.5 text-xl font-bold leading-tight tabular-nums text-[var(--ps-green-800)] sm:text-2xl">
                   ${formatNumberVe(summary.totalCollectedCashUsd)}{" "}
@@ -248,11 +250,53 @@ export function ReceivablesClient({
             <div className="mt-2.5 flex min-w-0 items-center justify-between gap-2 border-t border-[var(--ps-border)] pt-2.5 text-xs">
               <span className="min-w-0 truncate text-[var(--ps-text-secondary)]">
                 {formatNumberVe(summary.collectedCount, 0)}{" "}
-                {summary.collectedCount === 1 ? "cobro registrado" : "cobros registrados"}
+                {summary.collectedCount === 1 ? "cobro" : "cobros"}
               </span>
-              <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--ps-green-soft)] px-2.5 py-0.5 font-semibold text-[var(--ps-green-800)]">
-                Recaudado
-              </span>
+              <div className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)]/75 px-1 py-0.5 font-semibold text-[var(--ps-green-800)]">
+                <button
+                  type="button"
+                  aria-label="Mes anterior"
+                  disabled={isPending}
+                  onClick={() => {
+                    const [yStr, mStr] = summary.collectedMonthKey.split("-");
+                    let y = Number(yStr);
+                    let m = Number(mStr) - 1;
+                    if (m < 1) {
+                      m = 12;
+                      y -= 1;
+                    }
+                    applyFilter({
+                      collectedMonth: `${y}-${String(m).padStart(2, "0")}`,
+                    });
+                  }}
+                  className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full hover:bg-white/70 disabled:opacity-50"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+                <span className="px-1 text-[11px] tabular-nums">
+                  {summary.collectedMonthLabel}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Mes siguiente"
+                  disabled={isPending || summary.isCurrentCollectedMonth}
+                  onClick={() => {
+                    const [yStr, mStr] = summary.collectedMonthKey.split("-");
+                    let y = Number(yStr);
+                    let m = Number(mStr) + 1;
+                    if (m > 12) {
+                      m = 1;
+                      y += 1;
+                    }
+                    applyFilter({
+                      collectedMonth: `${y}-${String(m).padStart(2, "0")}`,
+                    });
+                  }}
+                  className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full hover:bg-white/70 disabled:cursor-not-allowed disabled:opacity-35"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
             </div>
           </div>
 

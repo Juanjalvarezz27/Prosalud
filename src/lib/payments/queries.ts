@@ -4,6 +4,7 @@ import {
   formatCalendarDateIso,
   formatCaracasIsoDate,
   getCaracasCalendarDate,
+  getCaracasMonthRange,
   getCreditDaysRemaining,
 } from "../dates.ts";
 import {
@@ -53,6 +54,9 @@ export interface ReceivablesSummary {
   totalCollectedBs: number;
   totalCollectedRef: number;
   collectedCount: number;
+  collectedMonthKey: string;
+  collectedMonthLabel: string;
+  isCurrentCollectedMonth: boolean;
   openCount: number;
   overdueCount: number;
   dueSoonCount: number;
@@ -139,10 +143,63 @@ export interface ClientAccountSummary {
   }>;
 }
 
+const SHORT_MONTH_NAMES_ES = [
+  "Ene",
+  "Feb",
+  "Mar",
+  "Abr",
+  "May",
+  "Jun",
+  "Jul",
+  "Ago",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dic",
+];
+
+function resolveCollectedMonth(
+  rawMonth: string | undefined,
+  todayCal: { year: number; month: number }
+) {
+  let year = todayCal.year;
+  let month = todayCal.month;
+
+  if (rawMonth && /^\d{4}-\d{2}$/.test(rawMonth.trim())) {
+    const [yStr, mStr] = rawMonth.trim().split("-");
+    const parsedYear = Number(yStr);
+    const parsedMonth = Number(mStr);
+    if (
+      parsedYear >= 2020 &&
+      parsedMonth >= 1 &&
+      parsedMonth <= 12 &&
+      (parsedYear < todayCal.year ||
+        (parsedYear === todayCal.year && parsedMonth <= todayCal.month))
+    ) {
+      year = parsedYear;
+      month = parsedMonth;
+    }
+  }
+
+  const { start, endExclusive } = getCaracasMonthRange(year, month);
+  const monthKey = `${year}-${String(month).padStart(2, "0")}`;
+  const currentMonthKey = `${todayCal.year}-${String(todayCal.month).padStart(2, "0")}`;
+  const monthLabel = `${SHORT_MONTH_NAMES_ES[month - 1]} ${year}`;
+
+  return {
+    start,
+    endExclusive,
+    monthKey,
+    monthLabel,
+    isCurrentMonth: monthKey === currentMonthKey,
+  };
+}
+
 // Consolida el resumen global de cuentas por cobrar en 1 sola consulta SQL (5.6 / R16)
 async function getOpenReceivablesSummary(
   todayIso: string,
-  in3DaysIso: string
+  in3DaysIso: string,
+  collectedMonth: ReturnType<typeof resolveCollectedMonth>
 ): Promise<ReceivablesSummary> {
   const [rows, collectedRows] = await Promise.all([
     prisma.$queryRaw<
@@ -211,6 +268,8 @@ async function getOpenReceivablesSummary(
       FROM "Payment" p
       INNER JOIN "DeliveryNote" dn ON dn."id" = p."deliveryNoteId"
       WHERE dn."status" <> 'VOIDED'::"DeliveryNoteStatus"
+        AND p."paidAt" >= ${collectedMonth.start}
+        AND p."paidAt" < ${collectedMonth.endExclusive}
     `),
   ]);
 
@@ -225,6 +284,9 @@ async function getOpenReceivablesSummary(
     totalCollectedBs: Number(BigInt(collectedRow?.bsCents ?? "0")) / 100,
     totalCollectedRef: Number(BigInt(collectedRow?.refCents ?? "0")) / 100,
     collectedCount: Number(collectedRow?.paymentsCount ?? 0),
+    collectedMonthKey: collectedMonth.monthKey,
+    collectedMonthLabel: collectedMonth.monthLabel,
+    isCurrentCollectedMonth: collectedMonth.isCurrentMonth,
     openCount: Number(row?.openCount ?? 0),
     overdueCount: Number(row?.overdueCount ?? 0),
     dueSoonCount: Number(row?.dueSoonCount ?? 0),
@@ -327,7 +389,11 @@ export async function listReceivables(
         },
       },
     }),
-    getOpenReceivablesSummary(todayIso, in3DaysIso),
+    getOpenReceivablesSummary(
+      todayIso,
+      in3DaysIso,
+      resolveCollectedMonth(getParam("collectedMonth"), todayCal)
+    ),
   ]);
 
   const items: ReceivableItem[] = rows.map((row) => {
@@ -450,7 +516,11 @@ export async function listClientReceivables(
       ${orderSql}
       LIMIT ${take} OFFSET ${skip}
     `),
-    getOpenReceivablesSummary(todayIso, in3DaysIso),
+    getOpenReceivablesSummary(
+      todayIso,
+      in3DaysIso,
+      resolveCollectedMonth(getParam("collectedMonth"), todayCal)
+    ),
   ]);
 
   let totalGroups = groupRows[0]?.totalGroups ?? 0;

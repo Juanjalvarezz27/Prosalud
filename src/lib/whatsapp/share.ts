@@ -155,6 +155,11 @@ export function buildQuoteWhatsAppMessage({
     `Saludos *${clientName}*, adjuntamos el resumen de su cotización solicitada a *ProSalud*.`,
     `Estimado(a) *${clientName}*, ya se encuentra lista su cotización de *ProSalud Servicios Integrales*.`,
     `Hola *${clientName}*, gracias por cotizar con *ProSalud Servicios Integrales*.`,
+    `Qué tal *${clientName}*, le hacemos llegar su cotización de parte de *ProSalud*.`,
+    `Cordial saludo *${clientName}*. Compartimos con usted su cotización de *ProSalud Servicios Integrales*.`,
+    `Hola *${clientName}*, por acá le remitimos el presupuesto solicitado a *ProSalud*.`,
+    `Buen día *${clientName}*, aquí tiene el detalle de su cotización de *ProSalud Servicios Integrales*.`,
+    `Estimado(a) *${clientName}*, le enviamos los datos de su presupuesto de *ProSalud*.`,
   ];
 
   const greeting = greetings[idx % greetings.length];
@@ -250,6 +255,11 @@ export function buildDeliveryNoteWhatsAppMessage({
     `Saludos *${clientName}*, por aquí le remitimos su Nota de Entrega de *ProSalud*.`,
     `Estimado(a) *${clientName}*, ya tiene disponible su Nota de Entrega de *ProSalud Servicios Integrales*.`,
     `Hola *${clientName}*, gracias por su compra en *ProSalud Servicios Integrales*.`,
+    `Qué tal *${clientName}*, le hacemos llegar su Nota de Entrega de *ProSalud*.`,
+    `Cordial saludo *${clientName}*. Le compartimos su Nota de Entrega de *ProSalud Servicios Integrales*.`,
+    `Hola *${clientName}*, de *ProSalud* le remitimos el comprobante de su Nota de Entrega.`,
+    `Buen día *${clientName}*, aquí tiene el resumen de su Nota de Entrega de *ProSalud Servicios Integrales*.`,
+    `Estimado(a) *${clientName}*, le enviamos los datos de su Nota de Entrega de *ProSalud*.`,
   ];
 
   const greeting = greetings[idx % greetings.length];
@@ -312,6 +322,12 @@ export function buildCollectionReminderWhatsAppMessage({
     `Buen día *${clientName}*, de *ProSalud Servicios Integrales* le compartimos un recordatorio amable sobre su saldo pendiente.`,
     `Estimado(a) *${clientName}*, le enviamos el detalle actualizado de su cuenta por pagar en *ProSalud*.`,
     `Saludos *${clientName}*, le hacemos llegar el resumen de sus notas pendientes con *ProSalud Servicios Integrales*.`,
+    `Hola *${clientName}*, por acá le recordamos el saldo pendiente en su cuenta de *ProSalud*.`,
+    `Cordial saludo *${clientName}*. Le compartimos el corte de su estado de cuenta con *ProSalud Servicios Integrales*.`,
+    `Qué tal *${clientName}*, le escribimos de *ProSalud* para recordarle las notas abiertas en su cuenta.`,
+    `Estimado(a) *${clientName}*, le remitimos su recordatorio de cobro de *ProSalud Servicios Integrales*.`,
+    `Hola *${clientName}*, de parte de administración de *ProSalud* le enviamos el detalle de su saldo actual.`,
+    `Buen día *${clientName}*, le compartimos los montos y vencimientos pendientes en *ProSalud Servicios Integrales*.`,
   ];
 
   const greeting = greetings[idx % greetings.length];
