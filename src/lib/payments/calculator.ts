@@ -13,6 +13,7 @@ export interface PayableNoteLine {
   description: string;
   totalRefCents: Cents;
   totalDivisasCents: Cents;
+  totalRefForaneoCents?: Cents | null;
   pendingRefCents: Cents;
 }
 
@@ -21,6 +22,7 @@ export type PaymentAllocationInput =
       mode: "BY_PRODUCTS";
       cashUsdLineIds: string[];
       bsLineIds?: string[];
+      bsForaneoLineIds?: string[];
       bsCents?: Cents;
     }
   | {
@@ -100,12 +102,13 @@ export function calculatePaymentAllocation(params: {
   if (input.mode === "BY_PRODUCTS") {
     const cashLineSet = new Set(input.cashUsdLineIds);
     const bsLineSet = new Set(input.bsLineIds ?? []);
+    const bsForaneoLineSet = new Set(input.bsForaneoLineIds ?? []);
 
     for (const id of cashLineSet) {
-      if (bsLineSet.has(id)) {
+      if (bsLineSet.has(id) || bsForaneoLineSet.has(id)) {
         return {
           ok: false,
-          error: "Una misma línea no puede marcarse simultáneamente en divisas y en Bs. dentro del modo por productos.",
+          error: "Una misma línea no puede marcarse con dos tarifas de pago simultáneamente.",
         };
       }
       const entry = stateByLine.get(id);
@@ -128,9 +131,15 @@ export function calculatePaymentAllocation(params: {
       totalCashUsdCents += cashNeeded;
     }
 
-    if (bsLineSet.size > 0) {
+    if (bsLineSet.size > 0 || bsForaneoLineSet.size > 0) {
       let bsLinesRefSum = 0n;
       for (const id of bsLineSet) {
+        if (bsForaneoLineSet.has(id)) {
+          return {
+            ok: false,
+            error: "Una misma línea no puede marcarse simultáneamente en Bs. Ref. y Bs. Foráneo.",
+          };
+        }
         const entry = stateByLine.get(id);
         if (!entry || entry.remainingRefCents <= 0n) {
           return {
@@ -142,6 +151,32 @@ export function calculatePaymentAllocation(params: {
         bsLinesRefSum += entry.remainingRefCents;
         entry.remainingRefCents = 0n;
       }
+
+      for (const id of bsForaneoLineSet) {
+        const entry = stateByLine.get(id);
+        if (!entry || entry.remainingRefCents <= 0n) {
+          return {
+            ok: false,
+            error: "Una de las líneas seleccionadas en Bs. Foráneo no existe o ya no tiene saldo pendiente.",
+          };
+        }
+        const totalForaneo = entry.line.totalRefForaneoCents;
+        if (totalForaneo === null || totalForaneo === undefined || totalForaneo <= 0n) {
+          return {
+            ok: false,
+            error: `El producto "${entry.line.description}" no tiene precio Referencial Foráneo registrado.`,
+          };
+        }
+        const foraneoNeeded = calculateCashUsdNeededForRemainingRef({
+          lineRemainingRefCents: entry.remainingRefCents,
+          lineTotalRefCents: entry.line.totalRefCents,
+          lineTotalDivisasCents: totalForaneo,
+        });
+        entry.refCanceledByBsCents += entry.remainingRefCents;
+        bsLinesRefSum += foraneoNeeded;
+        entry.remainingRefCents = 0n;
+      }
+
       totalBsCents = convertRefCentsToBsCents(bsLinesRefSum, bcvRate);
     } else if (input.bsCents && input.bsCents > 0n) {
       totalBsCents = input.bsCents;

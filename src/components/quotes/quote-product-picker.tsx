@@ -263,6 +263,15 @@ export function QuoteProductPicker({
                         <span className="font-semibold text-[var(--ps-teal-700)]">
                           ${formatNumberVe(product.priceReferencial ?? 0)}
                         </span>
+                        {product.priceReferencialForaneo ? (
+                          <>
+                            {" "}
+                            · Foráneo{" "}
+                            <span className="font-semibold text-indigo-700">
+                              ${formatNumberVe(product.priceReferencialForaneo)}
+                            </span>
+                          </>
+                        ) : null}
                       </p>
                     ) : (
                       <div className="mt-1.5">

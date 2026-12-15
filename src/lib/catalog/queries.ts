@@ -18,6 +18,7 @@ export interface ProductListItem {
   categoryName: string;
   priceDivisas: string | null;
   priceReferencial: string | null;
+  priceReferencialForaneo: string | null;
   priceStatus: ProductPriceStatus;
   isActive: boolean;
   updatedAt: string;
@@ -84,6 +85,7 @@ export async function listProductsPaginated(
         },
         priceDivisas: true,
         priceReferencial: true,
+        priceReferencialForaneo: true,
         priceStatus: true,
         isActive: true,
         updatedAt: true,
@@ -108,6 +110,9 @@ export async function listProductsPaginated(
     priceDivisas: row.priceDivisas ? row.priceDivisas.toFixed(2) : null,
     priceReferencial: row.priceReferencial
       ? row.priceReferencial.toFixed(2)
+      : null,
+    priceReferencialForaneo: row.priceReferencialForaneo
+      ? row.priceReferencialForaneo.toFixed(2)
       : null,
     priceStatus: row.priceStatus,
     isActive: row.isActive,
@@ -185,6 +190,7 @@ export async function getProductDetailById(
       },
       priceDivisas: true,
       priceReferencial: true,
+      priceReferencialForaneo: true,
       priceStatus: true,
       isActive: true,
       createdAt: true,
@@ -209,6 +215,9 @@ export async function getProductDetailById(
     priceDivisas: row.priceDivisas ? row.priceDivisas.toFixed(2) : null,
     priceReferencial: row.priceReferencial
       ? row.priceReferencial.toFixed(2)
+      : null,
+    priceReferencialForaneo: row.priceReferencialForaneo
+      ? row.priceReferencialForaneo.toFixed(2)
       : null,
     priceStatus: row.priceStatus,
     isActive: row.isActive,

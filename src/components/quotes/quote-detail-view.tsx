@@ -25,6 +25,12 @@ import {
   getQuoteValidUntil,
 } from "@/src/lib/dates";
 import { formatNumberVe } from "@/src/lib/format";
+import {
+  centsToNumber,
+  convertRefCentsToBsCents,
+  parseCents,
+  parseRate,
+} from "@/src/lib/money";
 import type { QuoteDetail } from "@/src/lib/quotes/queries";
 import {
   buildQuoteWhatsAppMessage,
@@ -71,6 +77,24 @@ export function QuoteDetailView({
   userRole = "admin",
 }: QuoteDetailViewProps) {
   const [convertOpen, setConvertOpen] = React.useState(false);
+
+  const partialForaneo = React.useMemo(() => {
+    if (quote.totalBsForaneo != null) return null;
+    const withForaneo = quote.items.filter((i) => i.totalRefForaneo != null);
+    if (withForaneo.length === 0 || quote.bcvRate <= 0) return null;
+    const refCents = withForaneo.reduce(
+      (acc, i) => acc + parseCents(i.totalRefForaneo!.toFixed(2)),
+      0n
+    );
+    const bsCents = convertRefCentsToBsCents(refCents, parseRate(quote.bcvRate));
+    return {
+      count: withForaneo.length,
+      totalItems: quote.items.length,
+      totalRef: centsToNumber(refCents),
+      totalBs: centsToNumber(bsCents),
+      firstProductName: withForaneo[0].description,
+    };
+  }, [quote.totalBsForaneo, quote.items, quote.bcvRate]);
 
   const detailContent = (
     <div className="space-y-5">
@@ -198,8 +222,8 @@ export function QuoteDetailView({
                 })() : null}
               </div>
 
-              <div className="grid w-full grid-cols-2 gap-2 tabular-nums sm:w-auto sm:min-w-64">
-                <div className="rounded-[var(--ps-radius-sm)] border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)]/70 px-3 py-2 text-center">
+              <div className="grid w-full grid-cols-3 gap-2 tabular-nums sm:w-auto sm:min-w-80">
+                <div className="rounded-[var(--ps-radius-sm)] border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)]/70 px-2.5 py-2 text-center">
                   <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ps-green-800)]">
                     Divisas
                   </p>
@@ -207,12 +231,22 @@ export function QuoteDetailView({
                     ${formatNumberVe(item.totalDivisas)}
                   </p>
                 </div>
-                <div className="rounded-[var(--ps-radius-sm)] border border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)]/70 px-3 py-2 text-center">
+                <div className="rounded-[var(--ps-radius-sm)] border border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)]/70 px-2.5 py-2 text-center">
                   <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ps-teal-700)]">
-                    Referencial
+                    Ref.
                   </p>
                   <p className="mt-0.5 text-sm font-bold text-[var(--ps-teal-700)]">
                     ${formatNumberVe(item.totalRef)}
+                  </p>
+                </div>
+                <div className="rounded-[var(--ps-radius-sm)] border border-indigo-200 bg-indigo-50/70 px-2.5 py-2 text-center">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-indigo-700">
+                    Foráneo
+                  </p>
+                  <p className="mt-0.5 text-sm font-bold text-indigo-700">
+                    {item.totalRefForaneo != null
+                      ? `$${formatNumberVe(item.totalRefForaneo)}`
+                      : "—"}
                   </p>
                 </div>
               </div>
@@ -223,7 +257,7 @@ export function QuoteDetailView({
 
     {/* Totales dobles congelados y tasa BCV original (R2 / R3 / R16) */ }
     < section className = "ps-layer-2 rounded-[var(--ps-radius-xl)] border border-[var(--ps-border)] p-4 sm:p-5 space-y-3" >
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 sm:gap-4">
         <div className="text-left sm:text-center">
           <p className="text-[11px] sm:text-xs text-[var(--ps-text-secondary)]">
             Total en efectivo $
@@ -240,6 +274,32 @@ export function QuoteDetailView({
           <p className="mt-0.5 text-xl sm:text-2xl font-bold tabular-nums text-[var(--ps-teal-700)]">
             {formatNumberVe(quote.totalBs)} Bs.
           </p>
+        </div>
+
+        <div className="col-span-2 min-w-0 text-left sm:col-span-1 sm:text-center">
+          <p className="text-[11px] sm:text-xs text-[var(--ps-text-secondary)]">
+            {quote.totalRefForaneo != null
+              ? `Total Bs Foráneo ($${formatNumberVe(quote.totalRefForaneo)} ref.)`
+              : partialForaneo
+                ? `Bs Foráneo ($${formatNumberVe(partialForaneo.totalRef)} · ${partialForaneo.count}/${partialForaneo.totalItems})`
+                : "Total Bs Foráneo"}
+          </p>
+          <p className="mt-0.5 text-xl sm:text-2xl font-bold tabular-nums text-indigo-700">
+            {quote.totalBsForaneo != null
+              ? `${formatNumberVe(quote.totalBsForaneo)} Bs.`
+              : partialForaneo
+                ? `${formatNumberVe(partialForaneo.totalBs)} Bs.`
+                : "—"}
+          </p>
+          {partialForaneo ? (
+            <p
+              title={partialForaneo.firstProductName}
+              className="mt-0.5 max-w-full truncate text-[11px] text-[var(--ps-text-secondary)] sm:mx-auto"
+            >
+              Solo {partialForaneo.firstProductName}
+              {partialForaneo.count > 1 ? ` (+${partialForaneo.count - 1})` : ""}
+            </p>
+          ) : null}
         </div>
 
         <div className="col-span-2 border-t border-[var(--ps-border)] pt-2.5 text-left sm:col-span-1 sm:border-t-0 sm:pt-0 sm:text-center">

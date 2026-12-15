@@ -607,21 +607,29 @@ export function CategoriesManager({
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2 border-t border-[var(--ps-border)] pt-2.5">
-                      <div className="rounded-[var(--ps-radius-sm)] border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)]/65 px-2.5 py-2 text-center">
+                    <div className="grid grid-cols-3 gap-1.5 border-t border-[var(--ps-border)] pt-2.5">
+                      <div className="rounded-[var(--ps-radius-sm)] border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)]/65 px-2 py-2 text-center">
                         <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ps-green-800)]">
-                          Divisas ($)
+                          Divisas
                         </p>
                         <p className="ps-tabular mt-0.5 text-sm font-bold text-[var(--ps-green-800)]">
                           {formatOptionalUsd(product.priceDivisas)}
                         </p>
                       </div>
-                      <div className="rounded-[var(--ps-radius-sm)] border border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)]/65 px-2.5 py-2 text-center">
+                      <div className="rounded-[var(--ps-radius-sm)] border border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)]/65 px-2 py-2 text-center">
                         <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ps-teal-700)]">
-                          Referencial ($)
+                          Ref.
                         </p>
                         <p className="ps-tabular mt-0.5 text-sm font-bold text-[var(--ps-teal-700)]">
                           {formatOptionalUsd(product.priceReferencial)}
+                        </p>
+                      </div>
+                      <div className="rounded-[var(--ps-radius-sm)] border border-indigo-200 bg-indigo-50/65 px-2 py-2 text-center">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-indigo-700">
+                          Foráneo
+                        </p>
+                        <p className="ps-tabular mt-0.5 text-sm font-bold text-indigo-700">
+                          {formatOptionalUsd(product.priceReferencialForaneo)}
                         </p>
                       </div>
                     </div>

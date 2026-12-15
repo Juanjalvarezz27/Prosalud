@@ -18,6 +18,7 @@ export interface RegisterPaymentPayload {
   methods: RawPaymentMethodEntry[];
   cashUsdLineIds?: string[];
   bsLineIds?: string[];
+  bsForaneoLineIds?: string[];
   selectedCashLineIds?: string[];
 }
 
@@ -26,6 +27,7 @@ export interface InitialPaymentPayload {
   methods: RawPaymentMethodEntry[];
   cashUsdLineIndexes?: number[];
   bsLineIndexes?: number[];
+  bsForaneoLineIndexes?: number[];
   selectedCashLineIndexes?: number[];
 }
 
@@ -36,6 +38,7 @@ export interface ValidatedPaymentRequest {
   bsCents: bigint;
   cashUsdLineIds?: string[];
   bsLineIds?: string[];
+  bsForaneoLineIds?: string[];
   selectedCashLineIds?: string[];
 }
 
@@ -114,6 +117,13 @@ export function validateRegisterPaymentPayload(
   if (!bsLineIdsCheck.ok) {
     return { ok: false, error: bsLineIdsCheck.error };
   }
+  const bsForaneoLineIdsCheck = parseOptionalLineIdArray(
+    payload.bsForaneoLineIds,
+    "de productos en Bs. Foráneo"
+  );
+  if (!bsForaneoLineIdsCheck.ok) {
+    return { ok: false, error: bsForaneoLineIdsCheck.error };
+  }
   const selectedCashCheck = parseOptionalLineIdArray(
     payload.selectedCashLineIds,
     "de selección de efectivo"
@@ -136,6 +146,7 @@ export function validateRegisterPaymentPayload(
       bsCents: methodsCheck.bsCents,
       cashUsdLineIds: cashLineIdsCheck.ids,
       bsLineIds: bsLineIdsCheck.ids,
+      bsForaneoLineIds: bsForaneoLineIdsCheck.ids,
       selectedCashLineIds: selectedCashCheck.ids,
     },
   };
@@ -179,6 +190,11 @@ export function resolveInitialPaymentPayload(
   if (!cashIds.ok) return cashIds;
   const bsIds = mapIndexes(payload.bsLineIndexes, "de productos en Bs.");
   if (!bsIds.ok) return bsIds;
+  const bsForaneoIds = mapIndexes(
+    payload.bsForaneoLineIndexes,
+    "de productos en Bs. Foráneo"
+  );
+  if (!bsForaneoIds.ok) return bsForaneoIds;
   const selectedCashIds = mapIndexes(
     payload.selectedCashLineIndexes,
     "de selección de efectivo"
@@ -192,6 +208,7 @@ export function resolveInitialPaymentPayload(
       methods: payload.methods,
       cashUsdLineIds: cashIds.ids,
       bsLineIds: bsIds.ids,
+      bsForaneoLineIds: bsForaneoIds.ids,
       selectedCashLineIds: selectedCashIds.ids,
     },
   };
@@ -234,16 +251,18 @@ export async function applyValidatedPaymentInTx(params: {
   const currentPending = parseCents(note.pendingRefBalance.toString());
   if (currentPending <= 0n) throw new Error("NOTE_ALREADY_PAID");
 
+  const hasSelectedBsLines =
+    (validated.bsLineIds && validated.bsLineIds.length > 0) ||
+    (validated.bsForaneoLineIds && validated.bsForaneoLineIds.length > 0);
+
   const calcInput: PaymentAllocationInput =
     validated.mode === "BY_PRODUCTS"
       ? {
           mode: "BY_PRODUCTS",
           cashUsdLineIds: validated.cashUsdLineIds ?? [],
           bsLineIds: validated.bsLineIds,
-          bsCents:
-            !validated.bsLineIds || validated.bsLineIds.length === 0
-              ? validated.bsCents
-              : undefined,
+          bsForaneoLineIds: validated.bsForaneoLineIds,
+          bsCents: !hasSelectedBsLines ? validated.bsCents : undefined,
         }
       : {
           mode: "BY_AMOUNT",
@@ -259,6 +278,10 @@ export async function applyValidatedPaymentInTx(params: {
       description: item.descriptionSnapshot,
       totalRefCents: parseCents(item.totalRef.toString()),
       totalDivisasCents: parseCents(item.totalDivisas.toString()),
+      totalRefForaneoCents:
+        item.totalRefForaneo !== null
+          ? parseCents(item.totalRefForaneo.toString())
+          : null,
       pendingRefCents: parseCents(item.pendingRefBalance.toString()),
     })),
     bcvRate: rateScaled,
@@ -275,11 +298,7 @@ export async function applyValidatedPaymentInTx(params: {
         `CALC_ERROR:El monto en efectivo $ (${centsToDecimalString(validated.cashUsdCents)}) debe coincidir con el total de las líneas marcadas en divisas ($${centsToDecimalString(calc.totalCashUsdCents)}).`
       );
     }
-    if (
-      validated.bsLineIds &&
-      validated.bsLineIds.length > 0 &&
-      validated.bsCents !== calc.totalBsCents
-    ) {
+    if (hasSelectedBsLines && validated.bsCents !== calc.totalBsCents) {
       throw new Error(
         `CALC_ERROR:El monto en Bs. (${centsToDecimalString(validated.bsCents)}) debe coincidir con las líneas marcadas en Bs. (${centsToDecimalString(calc.totalBsCents)} Bs.).`
       );

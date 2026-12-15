@@ -64,15 +64,26 @@ export interface QuoteConversionPreview {
   quotedBcvRate: string;
   quotedBcvRateDate: string;
   quotedTotalBs: string;
+  quotedTotalBsForaneo: string | null;
   currentBcvRate: string;
   currentBcvRateDate: string;
   newTotalBs: string;
   totalRef: string;
   totalDivisas: string;
+  totalRefForaneo: string | null;
+  newTotalBsForaneo: string | null;
+  partialForaneo: {
+    count: number;
+    totalItems: number;
+    totalRef: string;
+    totalBs: string;
+    firstProductName: string;
+  } | null;
   lines: Array<{
     description: string;
     totalRef: string;
     totalDivisas: string;
+    totalRefForaneo: string | null;
   }>;
 }
 
@@ -191,9 +202,21 @@ export async function createDirectDeliveryNote(
           discountTotalRef: centsToDecimalString(totals.globalDiscountRefCents),
           subtotalRef: centsToDecimalString(totals.subtotalRefCents),
           subtotalDivisas: centsToDecimalString(totals.subtotalDivisasCents),
+          subtotalRefForaneo:
+            totals.subtotalForaneoCents !== null
+              ? centsToDecimalString(totals.subtotalForaneoCents)
+              : null,
           totalRef: centsToDecimalString(totals.totalRefCents),
           totalDivisas: centsToDecimalString(totals.totalDivisasCents),
           totalBs: centsToDecimalString(totals.totalBsCents),
+          totalRefForaneo:
+            totals.totalForaneoCents !== null
+              ? centsToDecimalString(totals.totalForaneoCents)
+              : null,
+          totalBsForaneo:
+            totals.totalBsForaneoCents !== null
+              ? centsToDecimalString(totals.totalBsForaneoCents)
+              : null,
           pendingRefBalance: centsToDecimalString(totals.totalRefCents),
           status: "PENDING",
           dueDate,
@@ -209,11 +232,16 @@ export async function createDirectDeliveryNote(
               quantity: item.quantity,
               priceDivisasSnapshot: item.priceDivisasSnapshot,
               priceRefSnapshot: item.priceRefSnapshot,
+              priceRefForaneoSnapshot: item.priceRefForaneoSnapshot,
               discountType: item.discountType,
               discountValue: item.discountValue,
               discountLineRef: item.discountLineRef,
               totalRef: centsToDecimalString(allocations[idx].netRefCents),
               totalDivisas: centsToDecimalString(allocations[idx].netDivisasCents),
+              totalRefForaneo:
+                allocations[idx].netForaneoCents !== null
+                  ? centsToDecimalString(allocations[idx].netForaneoCents)
+                  : null,
               pendingRefBalance: centsToDecimalString(allocations[idx].pendingRefCents),
             })),
           },
@@ -309,10 +337,13 @@ export async function getQuoteConversionPreview(
       bcvRateDateSnapshot: true,
       subtotalRef: true,
       subtotalDivisas: true,
+      subtotalRefForaneo: true,
       discountTotalRef: true,
       totalRef: true,
       totalDivisas: true,
       totalBs: true,
+      totalRefForaneo: true,
+      totalBsForaneo: true,
       createdAt: true,
       convertedAt: true,
       convertedToNoteNumber: true,
@@ -324,9 +355,11 @@ export async function getQuoteConversionPreview(
           quantity: true,
           priceDivisasSnapshot: true,
           priceRefSnapshot: true,
+          priceRefForaneoSnapshot: true,
           discountLineRef: true,
           totalRef: true,
           totalDivisas: true,
+          totalRefForaneo: true,
         },
       },
     },
@@ -367,6 +400,22 @@ export async function getQuoteConversionPreview(
       ? convertRefCentsToBsCents(totalRefCents, parseRate(currentRateStr))
       : 0n;
 
+  const totalRefForaneoCents =
+    quote.totalRefForaneo !== null
+      ? parseCents(quote.totalRefForaneo.toString())
+      : null;
+  const newTotalBsForaneoCents =
+    totalRefForaneoCents !== null
+      ? totalRefForaneoCents > 0n
+        ? convertRefCentsToBsCents(totalRefForaneoCents, parseRate(currentRateStr))
+        : 0n
+      : null;
+
+  const hasCompleteForaneo =
+    quote.subtotalRefForaneo !== null &&
+    quote.totalRefForaneo !== null &&
+    quote.items.every((item) => item.totalRefForaneo !== null);
+
   const clientActive = Boolean(quote.clientId && quote.client?.isActive);
   const allocations = computeDeliveryNoteLineAllocations({
     lines: quote.items.map((item, idx) => ({
@@ -374,25 +423,70 @@ export async function getQuoteConversionPreview(
       quantity: item.quantity,
       unitDivisasCents: parseCents(item.priceDivisasSnapshot.toString()),
       unitRefCents: parseCents(item.priceRefSnapshot.toString()),
+      unitForaneoCents:
+        item.priceRefForaneoSnapshot !== null
+          ? parseCents(item.priceRefForaneoSnapshot.toString())
+          : null,
       baseDivisasCents: 0n,
       baseRefCents: 0n,
+      baseForaneoCents: null,
       discountDivisasCents: 0n,
       discountRefCents: parseCents(item.discountLineRef.toString()),
+      discountForaneoCents: null,
       totalDivisasCents: parseCents(item.totalDivisas.toString()),
       totalRefCents: parseCents(item.totalRef.toString()),
+      totalForaneoCents:
+        item.totalRefForaneo !== null
+          ? parseCents(item.totalRefForaneo.toString())
+          : null,
     })),
     subtotalDivisasCents: parseCents(quote.subtotalDivisas.toString()),
     subtotalRefCents: parseCents(quote.subtotalRef.toString()),
+    subtotalForaneoCents:
+      quote.subtotalRefForaneo !== null
+        ? parseCents(quote.subtotalRefForaneo.toString())
+        : null,
     globalDiscountDivisasCents:
       parseCents(quote.subtotalDivisas.toString()) -
       parseCents(quote.totalDivisas.toString()),
     globalDiscountRefCents: parseCents(quote.discountTotalRef.toString()),
+    globalDiscountForaneoCents:
+      hasCompleteForaneo &&
+      quote.subtotalRefForaneo !== null &&
+      quote.totalRefForaneo !== null
+        ? parseCents(quote.subtotalRefForaneo.toString()) -
+          parseCents(quote.totalRefForaneo.toString())
+        : null,
     totalDivisasCents: parseCents(quote.totalDivisas.toString()),
     totalRefCents: totalRefCents,
+    totalForaneoCents: totalRefForaneoCents,
     totalBsCents: newTotalBsCents,
+    totalBsForaneoCents: newTotalBsForaneoCents,
+    hasCompleteForaneo,
+    missingForaneoCount: quote.items.filter((i) => i.totalRefForaneo === null).length,
     rateScaled: parseRate(currentRateStr),
     isValidTotal: true,
   });
+
+  const foraneoItems = quote.items.filter((i) => i.totalRefForaneo !== null);
+  let partialForaneo: QuoteConversionPreview["partialForaneo"] = null;
+  if (quote.totalRefForaneo === null && foraneoItems.length > 0) {
+    const partialRefCents = foraneoItems.reduce(
+      (acc, i) => acc + parseCents(i.totalRefForaneo!.toString()),
+      0n
+    );
+    const partialBsCents =
+      partialRefCents > 0n
+        ? convertRefCentsToBsCents(partialRefCents, parseRate(currentRateStr))
+        : 0n;
+    partialForaneo = {
+      count: foraneoItems.length,
+      totalItems: quote.items.length,
+      totalRef: centsToDecimalString(partialRefCents),
+      totalBs: centsToDecimalString(partialBsCents),
+      firstProductName: foraneoItems[0].descriptionSnapshot,
+    };
+  }
 
   return {
     ok: true,
@@ -407,15 +501,28 @@ export async function getQuoteConversionPreview(
       quotedBcvRate: quotedRateStr,
       quotedBcvRateDate: quote.bcvRateDateSnapshot,
       quotedTotalBs: quote.totalBs.toString(),
+      quotedTotalBsForaneo:
+        quote.totalBsForaneo !== null ? quote.totalBsForaneo.toString() : null,
       currentBcvRate: currentRateStr,
       currentBcvRateDate: activeRate.rate.effectiveDate,
       newTotalBs: centsToDecimalString(newTotalBsCents),
       totalRef: quote.totalRef.toString(),
       totalDivisas: quote.totalDivisas.toString(),
+      totalRefForaneo:
+        quote.totalRefForaneo !== null ? quote.totalRefForaneo.toString() : null,
+      newTotalBsForaneo:
+        newTotalBsForaneoCents !== null
+          ? centsToDecimalString(newTotalBsForaneoCents)
+          : null,
+      partialForaneo,
       lines: quote.items.map((item, idx) => ({
         description: item.descriptionSnapshot,
         totalRef: centsToDecimalString(allocations[idx].netRefCents),
         totalDivisas: centsToDecimalString(allocations[idx].netDivisasCents),
+        totalRefForaneo:
+          allocations[idx].netForaneoCents !== null
+            ? centsToDecimalString(allocations[idx].netForaneoCents)
+            : null,
       })),
     },
   };
@@ -548,28 +655,76 @@ export async function convertQuoteToDeliveryNote(
           100_000_000n;
       const totalBsStr = centsToDecimalString(totalBsCents);
 
+      const totalBsForaneoCents =
+        quote.totalRefForaneo !== null
+          ? !rateChangedInTx && preview.newTotalBsForaneo !== null
+            ? parseCents(preview.newTotalBsForaneo)
+            : convertRefCentsToBsCents(
+                parseCents(quote.totalRefForaneo.toString()),
+                activeRateScaled
+              )
+          : null;
+      const totalBsForaneoStr =
+        totalBsForaneoCents !== null
+          ? centsToDecimalString(totalBsForaneoCents)
+          : null;
+      const hasCompleteForaneo =
+        quote.subtotalRefForaneo !== null &&
+        quote.totalRefForaneo !== null &&
+        quote.items.every((item) => item.totalRefForaneo !== null);
+
       const totalsForAllocation: CalculatedQuoteTotals = {
         lines: quote.items.map((item) => ({
           productId: item.productId ?? item.id,
           quantity: item.quantity,
           unitDivisasCents: parseCents(item.priceDivisasSnapshot.toString()),
           unitRefCents: parseCents(item.priceRefSnapshot.toString()),
+          unitForaneoCents:
+            item.priceRefForaneoSnapshot !== null
+              ? parseCents(item.priceRefForaneoSnapshot.toString())
+              : null,
           baseDivisasCents: 0n,
           baseRefCents: 0n,
+          baseForaneoCents: null,
           discountDivisasCents: 0n,
           discountRefCents: parseCents(item.discountLineRef.toString()),
+          discountForaneoCents: null,
           totalDivisasCents: parseCents(item.totalDivisas.toString()),
           totalRefCents: parseCents(item.totalRef.toString()),
+          totalForaneoCents:
+            item.totalRefForaneo !== null
+              ? parseCents(item.totalRefForaneo.toString())
+              : null,
         })),
         subtotalDivisasCents: parseCents(quote.subtotalDivisas.toString()),
         subtotalRefCents: parseCents(quote.subtotalRef.toString()),
+        subtotalForaneoCents:
+          quote.subtotalRefForaneo !== null
+            ? parseCents(quote.subtotalRefForaneo.toString())
+            : null,
         globalDiscountDivisasCents:
           parseCents(quote.subtotalDivisas.toString()) -
           parseCents(quote.totalDivisas.toString()),
         globalDiscountRefCents: parseCents(quote.discountTotalRef.toString()),
+        globalDiscountForaneoCents:
+          hasCompleteForaneo &&
+          quote.subtotalRefForaneo !== null &&
+          quote.totalRefForaneo !== null
+            ? parseCents(quote.subtotalRefForaneo.toString()) -
+              parseCents(quote.totalRefForaneo.toString())
+            : null,
         totalDivisasCents: parseCents(quote.totalDivisas.toString()),
         totalRefCents: parseCents(quote.totalRef.toString()),
+        totalForaneoCents:
+          quote.totalRefForaneo !== null
+            ? parseCents(quote.totalRefForaneo.toString())
+            : null,
         totalBsCents,
+        totalBsForaneoCents,
+        hasCompleteForaneo,
+        missingForaneoCount: quote.items.filter(
+          (item) => item.totalRefForaneo === null
+        ).length,
         rateScaled: activeRateScaled,
         isValidTotal: true,
       };
@@ -611,9 +766,16 @@ export async function convertQuoteToDeliveryNote(
           discountTotalRef: quote.discountTotalRef.toString(),
           subtotalRef: quote.subtotalRef.toString(),
           subtotalDivisas: quote.subtotalDivisas.toString(),
+          subtotalRefForaneo:
+            quote.subtotalRefForaneo !== null
+              ? quote.subtotalRefForaneo.toString()
+              : null,
           totalRef: quote.totalRef.toString(),
           totalDivisas: quote.totalDivisas.toString(),
           totalBs: totalBsStr,
+          totalRefForaneo:
+            quote.totalRefForaneo !== null ? quote.totalRefForaneo.toString() : null,
+          totalBsForaneo: totalBsForaneoStr,
           pendingRefBalance: quote.totalRef.toString(),
           status: "PENDING",
           dueDate,
@@ -629,11 +791,19 @@ export async function convertQuoteToDeliveryNote(
               quantity: item.quantity,
               priceDivisasSnapshot: item.priceDivisasSnapshot.toString(),
               priceRefSnapshot: item.priceRefSnapshot.toString(),
+              priceRefForaneoSnapshot:
+                item.priceRefForaneoSnapshot !== null
+                  ? item.priceRefForaneoSnapshot.toString()
+                  : null,
               discountType: item.discountType as DiscountType | null,
               discountValue: item.discountValue ? item.discountValue.toString() : null,
               discountLineRef: item.discountLineRef.toString(),
               totalRef: centsToDecimalString(allocations[idx].netRefCents),
               totalDivisas: centsToDecimalString(allocations[idx].netDivisasCents),
+              totalRefForaneo:
+                allocations[idx].netForaneoCents !== null
+                  ? centsToDecimalString(allocations[idx].netForaneoCents)
+                  : null,
               pendingRefBalance: centsToDecimalString(allocations[idx].pendingRefCents),
             })),
           },

@@ -24,6 +24,7 @@ export interface ExistingProductSnapshot {
   normalizedDescription: string;
   priceDivisas: string | null;
   priceReferencial: string | null;
+  priceReferencialForaneo?: string | null;
 }
 
 export interface PlannedImportRow {
@@ -35,6 +36,7 @@ export interface PlannedImportRow {
   normalizedDescription: string;
   priceDivisas: string | null;
   priceReferencial: string | null;
+  priceReferencialForaneo: string | null;
   priceStatus: CatalogPriceStatus;
   existingProductId: string | null;
   priceDiff: PriceChangeComparison | null;
@@ -171,6 +173,7 @@ export function planProductImport(
         normalizedDescription: "",
         priceDivisas: null,
         priceReferencial: null,
+        priceReferencialForaneo: null,
         priceStatus: "SIN_PRECIO",
         existingProductId: null,
         priceDiff: null,
@@ -192,6 +195,7 @@ export function planProductImport(
         normalizedDescription: "",
         priceDivisas: null,
         priceReferencial: null,
+        priceReferencialForaneo: null,
         priceStatus: "SIN_PRECIO",
         existingProductId: null,
         priceDiff: null,
@@ -214,6 +218,7 @@ export function planProductImport(
         normalizedDescription: normalizeCatalogKey(description),
         priceDivisas: null,
         priceReferencial: null,
+        priceReferencialForaneo: null,
         priceStatus: "SIN_PRECIO",
         existingProductId: null,
         priceDiff: null,
@@ -234,12 +239,39 @@ export function planProductImport(
         normalizedDescription: normalizeCatalogKey(description),
         priceDivisas: divisasRes.value,
         priceReferencial: null,
+        priceReferencialForaneo: null,
         priceStatus: "SIN_PRECIO",
         existingProductId: null,
         priceDiff: null,
         reason: refRes.error,
       });
       continue;
+    }
+
+    const hasForaneoColumn = Boolean(raw.hasForaneoColumn);
+    let parsedForaneo: string | null = null;
+    if (hasForaneoColumn) {
+      const foraneoRes = parseExcelPriceCell(raw.rawForaneo, "PVP Ref. Foráneo ($)");
+      if (!foraneoRes.ok) {
+        summary.errors += 1;
+        rows.push({
+          rowNumber: raw.rowNumber,
+          action: "ERROR",
+          categoryName,
+          normalizedCategoryName: normalizeCatalogKey(categoryName),
+          description,
+          normalizedDescription: normalizeCatalogKey(description),
+          priceDivisas: divisasRes.value,
+          priceReferencial: refRes.value,
+          priceReferencialForaneo: null,
+          priceStatus: "SIN_PRECIO",
+          existingProductId: null,
+          priceDiff: null,
+          reason: foraneoRes.error,
+        });
+        continue;
+      }
+      parsedForaneo = foraneoRes.value;
     }
 
     const normalizedCategoryName = normalizeCatalogKey(categoryName);
@@ -261,6 +293,7 @@ export function planProductImport(
         normalizedDescription,
         priceDivisas: divisasRes.value,
         priceReferencial: refRes.value,
+        priceReferencialForaneo: parsedForaneo,
         priceStatus,
         existingProductId: null,
         priceDiff: null,
@@ -287,6 +320,7 @@ export function planProductImport(
         normalizedDescription,
         priceDivisas: divisasRes.value,
         priceReferencial: refRes.value,
+        priceReferencialForaneo: parsedForaneo,
         priceStatus,
         existingProductId: null,
         priceDiff: null,
@@ -295,11 +329,16 @@ export function planProductImport(
       continue;
     }
 
+    const existingForaneo = existing.priceReferencialForaneo ?? null;
+    const effectiveForaneo = hasForaneoColumn ? parsedForaneo : existingForaneo;
+
     const priceDiff = compareProductPrices({
       previousDivisas: existing.priceDivisas,
       nextDivisas: divisasRes.value,
       previousReferencial: existing.priceReferencial,
       nextReferencial: refRes.value,
+      previousForaneo: existingForaneo,
+      nextForaneo: hasForaneoColumn ? parsedForaneo : undefined,
     });
 
     if (priceDiff.anyChanged) {
@@ -313,6 +352,7 @@ export function planProductImport(
         normalizedDescription,
         priceDivisas: divisasRes.value,
         priceReferencial: refRes.value,
+        priceReferencialForaneo: effectiveForaneo,
         priceStatus,
         existingProductId: existing.id,
         priceDiff,
@@ -329,6 +369,7 @@ export function planProductImport(
         normalizedDescription,
         priceDivisas: divisasRes.value,
         priceReferencial: refRes.value,
+        priceReferencialForaneo: effectiveForaneo,
         priceStatus,
         existingProductId: existing.id,
         priceDiff: null,

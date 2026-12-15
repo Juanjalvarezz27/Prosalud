@@ -277,7 +277,7 @@ export function DeliveryNoteBuilder({
           <aside className="rounded-[var(--ps-radius-xl)] border border-[var(--ps-border)] bg-[#edf4f6]/95 p-4 shadow-lg backdrop-blur-xl lg:sticky lg:bottom-0 lg:z-20">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div
-                className={`grid gap-3 sm:flex sm:items-center sm:gap-0 sm:divide-x sm:divide-[var(--ps-border)] ${
+                className={`grid gap-3 sm:flex sm:flex-wrap sm:items-center sm:gap-0 sm:divide-x sm:divide-[var(--ps-border)] ${
                   singleCurrency ? "grid-cols-1" : "grid-cols-2 gap-4"
                 }`}
               >
@@ -298,6 +298,20 @@ export function DeliveryNoteBuilder({
                     </p>
                     <p className="text-lg font-bold tabular-nums text-[var(--ps-teal-700)]">
                       {formatBs(draft.totals.totalBsCents)}
+                    </p>
+                  </div>
+                ) : null}
+                {showBsTotal ? (
+                  <div className="sm:px-5">
+                    <p className="text-[11px] font-medium text-[var(--ps-text-secondary)]">
+                      {draft.totals.totalForaneoCents !== null
+                        ? `Bs Foráneo (${formatUsd(draft.totals.totalForaneoCents)} ref.)`
+                        : "Bs Foráneo"}
+                    </p>
+                    <p className="text-lg font-bold tabular-nums text-indigo-700">
+                      {draft.totals.totalBsForaneoCents !== null
+                        ? formatBs(draft.totals.totalBsForaneoCents)
+                        : "—"}
                     </p>
                   </div>
                 ) : null}

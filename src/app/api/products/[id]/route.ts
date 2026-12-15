@@ -40,6 +40,7 @@ export async function GET(_request: NextRequest, context: RouteContext) {
     const pricing = computeProductPriceSummary({
       priceDivisas: product.priceDivisas,
       priceReferencial: product.priceReferencial,
+      priceReferencialForaneo: product.priceReferencialForaneo,
       bcvRateValue: bcv.value,
     });
 
@@ -162,6 +163,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       description?: unknown;
       priceDivisas?: unknown;
       priceReferencial?: unknown;
+      priceReferencialForaneo?: unknown;
       isActive?: unknown;
     } | null;
 
@@ -183,6 +185,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
           category: { select: { name: true } },
           priceDivisas: true,
           priceReferencial: true,
+          priceReferencialForaneo: true,
           priceStatus: true,
           isActive: true,
           updatedAt: true,
@@ -201,6 +204,9 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
           priceReferencial: updated.priceReferencial
             ? updated.priceReferencial.toFixed(2)
             : null,
+          priceReferencialForaneo: updated.priceReferencialForaneo
+            ? updated.priceReferencialForaneo.toFixed(2)
+            : null,
           priceStatus: updated.priceStatus,
           isActive: updated.isActive,
           updatedAt: updated.updatedAt.toISOString(),
@@ -217,6 +223,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       description: body?.description,
       priceDivisas: body?.priceDivisas,
       priceReferencial: body?.priceReferencial,
+      priceReferencialForaneo: body?.priceReferencialForaneo,
     });
 
     if (!validated.ok) {
@@ -270,6 +277,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
           normalizedDescription: validated.data.normalizedDescription,
           priceDivisas: validated.data.priceDivisas,
           priceReferencial: validated.data.priceReferencial,
+          priceReferencialForaneo: validated.data.priceReferencialForaneo,
           priceStatus: validated.data.priceStatus,
         },
         select: {
@@ -279,6 +287,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
           category: { select: { name: true } },
           priceDivisas: true,
           priceReferencial: true,
+          priceReferencialForaneo: true,
           priceStatus: true,
           isActive: true,
           updatedAt: true,
@@ -305,6 +314,9 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
           : null,
         priceReferencial: updated.priceReferencial
           ? updated.priceReferencial.toFixed(2)
+          : null,
+        priceReferencialForaneo: updated.priceReferencialForaneo
+          ? updated.priceReferencialForaneo.toFixed(2)
           : null,
         priceStatus: updated.priceStatus,
         isActive: updated.isActive,

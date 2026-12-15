@@ -36,6 +36,12 @@ import {
   resolvePublicDocUrl,
 } from "@/src/lib/whatsapp/share";
 import { formatNumberVe } from "@/src/lib/format";
+import {
+  centsToNumber,
+  convertRefCentsToBsCents,
+  parseCents,
+  parseRate,
+} from "@/src/lib/money";
 import type { DeliveryNoteDetail } from "@/src/lib/delivery-notes/queries";
 import { RegisterPaymentModal } from "./register-payment-modal";
 
@@ -87,6 +93,24 @@ export function DeliveryNoteDetailView({
   const router = useRouter();
   const [payOpen, setPayOpen] = React.useState(false);
   const statusMeta = getDeliveryNoteStatusMeta(note.status);
+
+  const partialForaneo = React.useMemo(() => {
+    if (note.totalBsForaneo != null) return null;
+    const withForaneo = note.items.filter((i) => i.totalRefForaneo != null);
+    if (withForaneo.length === 0 || note.bcvRate <= 0) return null;
+    const refCents = withForaneo.reduce(
+      (acc, i) => acc + parseCents(i.totalRefForaneo!.toFixed(2)),
+      0n
+    );
+    const bsCents = convertRefCentsToBsCents(refCents, parseRate(note.bcvRate));
+    return {
+      count: withForaneo.length,
+      totalItems: note.items.length,
+      totalRef: centsToNumber(refCents),
+      totalBs: centsToNumber(bsCents),
+      firstProductName: withForaneo[0].description,
+    };
+  }, [note.totalBsForaneo, note.items, note.bcvRate]);
 
   const content = (
     <div className="space-y-5">
@@ -197,9 +221,9 @@ export function DeliveryNoteDetailView({
                 })() : null}
               </div>
 
-              <div className="w-full tabular-nums sm:w-auto sm:min-w-64">
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="rounded-[var(--ps-radius-sm)] border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)]/70 px-3 py-2 text-center">
+              <div className="w-full tabular-nums sm:w-auto sm:min-w-80">
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="rounded-[var(--ps-radius-sm)] border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)]/70 px-2.5 py-2 text-center">
                     <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ps-green-800)]">
                       Divisas
                     </p>
@@ -207,12 +231,22 @@ export function DeliveryNoteDetailView({
                       ${formatNumberVe(item.totalDivisas)}
                     </p>
                   </div>
-                  <div className="rounded-[var(--ps-radius-sm)] border border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)]/70 px-3 py-2 text-center">
+                  <div className="rounded-[var(--ps-radius-sm)] border border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)]/70 px-2.5 py-2 text-center">
                     <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ps-teal-700)]">
-                      Referencial
+                      Ref.
                     </p>
                     <p className="mt-0.5 text-sm font-bold text-[var(--ps-teal-700)]">
                       ${formatNumberVe(item.totalRef)}
+                    </p>
+                  </div>
+                  <div className="rounded-[var(--ps-radius-sm)] border border-indigo-200 bg-indigo-50/70 px-2.5 py-2 text-center">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-indigo-700">
+                      Foráneo
+                    </p>
+                    <p className="mt-0.5 text-sm font-bold text-indigo-700">
+                      {item.totalRefForaneo != null
+                        ? `$${formatNumberVe(item.totalRefForaneo)}`
+                        : "—"}
                     </p>
                   </div>
                 </div>
@@ -231,14 +265,17 @@ export function DeliveryNoteDetailView({
             note.status === "PAID" && note.paidBreakdown?.mode === "BS";
           const showDivisasTotal = !isPaidSingleBs;
           const showBsTotal = !isPaidSingleCash;
+          const showForaneoTotal = showBsTotal;
           const singleCurrency = !showDivisasTotal || !showBsTotal;
 
           return (
             <div
               className={
                 singleCurrency
-                  ? "grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4"
-                  : "grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4"
+                  ? showForaneoTotal
+                    ? "grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4"
+                    : "grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4"
+                  : "grid grid-cols-2 gap-3 lg:grid-cols-4 sm:gap-4"
               }
             >
               {showDivisasTotal ? (
@@ -260,6 +297,34 @@ export function DeliveryNoteDetailView({
                   <p className="mt-0.5 text-xl sm:text-2xl font-bold tabular-nums text-[var(--ps-teal-700)]">
                     {formatNumberVe(note.totalBs)} Bs.
                   </p>
+                </div>
+              ) : null}
+
+              {showForaneoTotal ? (
+                <div className="col-span-2 min-w-0 text-left sm:col-span-1 sm:text-center">
+                  <p className="text-[11px] sm:text-xs text-[var(--ps-text-secondary)]">
+                    {note.totalRefForaneo != null
+                      ? `Total Bs Foráneo ($${formatNumberVe(note.totalRefForaneo)} ref.)`
+                      : partialForaneo
+                        ? `Bs Foráneo ($${formatNumberVe(partialForaneo.totalRef)} · ${partialForaneo.count}/${partialForaneo.totalItems})`
+                        : "Total Bs Foráneo"}
+                  </p>
+                  <p className="mt-0.5 text-xl sm:text-2xl font-bold tabular-nums text-indigo-700">
+                    {note.totalBsForaneo != null
+                      ? `${formatNumberVe(note.totalBsForaneo)} Bs.`
+                      : partialForaneo
+                        ? `${formatNumberVe(partialForaneo.totalBs)} Bs.`
+                        : "—"}
+                  </p>
+                  {partialForaneo ? (
+                    <p
+                      title={partialForaneo.firstProductName}
+                      className="mt-0.5 max-w-full truncate text-[11px] text-[var(--ps-text-secondary)] sm:mx-auto"
+                    >
+                      Solo {partialForaneo.firstProductName}
+                      {partialForaneo.count > 1 ? ` (+${partialForaneo.count - 1})` : ""}
+                    </p>
+                  ) : null}
                 </div>
               ) : null}
 

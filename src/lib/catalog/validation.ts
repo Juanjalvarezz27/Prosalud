@@ -18,6 +18,7 @@ export interface ValidatedProductInput {
   normalizedDescription: string;
   priceDivisas: string | null;
   priceReferencial: string | null;
+  priceReferencialForaneo: string | null;
   priceStatus: CatalogPriceStatus;
 }
 
@@ -85,6 +86,7 @@ export function validateProductInput(input: {
   description: unknown;
   priceDivisas?: unknown;
   priceReferencial?: unknown;
+  priceReferencialForaneo?: unknown;
 }): ValidationResult<ValidatedProductInput> {
   const rawDesc = typeof input.description === "string" ? input.description : "";
   const description = cleanCatalogText(rawDesc);
@@ -102,6 +104,12 @@ export function validateProductInput(input: {
   const refRes = parseOptionalProductPrice(input.priceReferencial, "Precio Referencial");
   if (!refRes.ok) return refRes;
 
+  const foraneoRes = parseOptionalProductPrice(
+    input.priceReferencialForaneo,
+    "Precio Referencial Foráneo"
+  );
+  if (!foraneoRes.ok) return foraneoRes;
+
   const priceStatus = computePriceStatus(divisasRes.data, refRes.data);
 
   return {
@@ -111,6 +119,7 @@ export function validateProductInput(input: {
       normalizedDescription: normalizeCatalogKey(description),
       priceDivisas: divisasRes.data,
       priceReferencial: refRes.data,
+      priceReferencialForaneo: foraneoRes.data,
       priceStatus,
     },
   };

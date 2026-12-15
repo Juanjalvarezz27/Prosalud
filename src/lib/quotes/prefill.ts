@@ -62,6 +62,7 @@ export async function getQuotePrefillForBuilder(
             description: true,
             priceDivisas: true,
             priceReferencial: true,
+            priceReferencialForaneo: true,
             priceStatus: true,
             isActive: true,
             category: { select: { name: true } },
@@ -104,7 +105,14 @@ export async function getQuotePrefillForBuilder(
 
     const currentDiv = Number(product.priceDivisas!).toFixed(2);
     const currentRef = Number(product.priceReferencial!).toFixed(2);
-    if (currentDiv !== item.priceDivisas || currentRef !== item.priceReferencial) {
+    const currentForaneo = product.priceReferencialForaneo
+      ? Number(product.priceReferencialForaneo).toFixed(2)
+      : null;
+    if (
+      currentDiv !== item.priceDivisas ||
+      currentRef !== item.priceReferencial ||
+      currentForaneo !== item.priceReferencialForaneo
+    ) {
       priceChangedCount += 1;
     }
 
@@ -114,6 +122,9 @@ export async function getQuotePrefillForBuilder(
       categoryName: product.category.name,
       priceDivisas: product.priceDivisas!.toString(),
       priceReferencial: product.priceReferencial!.toString(),
+      priceReferencialForaneo: product.priceReferencialForaneo
+        ? product.priceReferencialForaneo.toString()
+        : null,
       quantity: item.quantity,
       discount:
         item.discountType && item.discountValue

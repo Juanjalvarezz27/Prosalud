@@ -10,6 +10,8 @@ export interface RawExcelProductRow {
   rawDescription: unknown;
   rawDivisas: unknown;
   rawReferencial: unknown;
+  hasForaneoColumn?: boolean;
+  rawForaneo?: unknown;
 }
 
 export interface ExcelReadResult {
@@ -33,6 +35,7 @@ interface ColumnMap {
   descriptionCol: number;
   divisasCol: number;
   referencialCol: number;
+  foraneoCol: number;
 }
 
 function normalizeHeader(cell: unknown): string {
@@ -53,6 +56,7 @@ function matchColumnMap(rows: unknown[][]): ColumnMap | null {
     let descriptionCol = -1;
     let divisasCol = -1;
     let referencialCol = -1;
+    let foraneoCol = -1;
 
     row.forEach((cell, colIndex) => {
       const h = normalizeHeader(cell);
@@ -76,6 +80,8 @@ function matchColumnMap(rows: unknown[][]): ColumnMap | null {
         (h.includes("divisas") || h === "pvp divisas")
       ) {
         divisasCol = colIndex;
+      } else if (foraneoCol === -1 && h.includes("foraneo")) {
+        foraneoCol = colIndex;
       } else if (
         referencialCol === -1 &&
         (h.includes("pvp bs") || h.includes("referencial"))
@@ -96,6 +102,7 @@ function matchColumnMap(rows: unknown[][]): ColumnMap | null {
         descriptionCol,
         divisasCol,
         referencialCol,
+        foraneoCol,
       };
     }
   }
@@ -219,6 +226,8 @@ export async function readProductsExcelBuffer(
       rawDescription: row[colMap.descriptionCol],
       rawDivisas: row[colMap.divisasCol],
       rawReferencial: row[colMap.referencialCol],
+      hasForaneoColumn: colMap.foraneoCol !== -1,
+      rawForaneo: colMap.foraneoCol !== -1 ? row[colMap.foraneoCol] : undefined,
     });
 
     if (rows.length > MAX_EXCEL_ROWS) {

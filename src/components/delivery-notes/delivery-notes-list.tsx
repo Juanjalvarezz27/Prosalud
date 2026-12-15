@@ -103,7 +103,10 @@ export function DeliveryNotesList({
   );
 
   const activeStatus = data.filters.status;
-  const hasActiveFilters = Boolean(data.filters.q || activeStatus !== "open");
+  const activeDate = data.filters.date ?? "";
+  const hasActiveFilters = Boolean(
+    data.filters.q || activeStatus !== "open" || activeDate
+  );
 
   return (
     <div className="space-y-5">
@@ -124,7 +127,7 @@ export function DeliveryNotesList({
         aria-label="Filtros de notas de entrega"
         className="rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-3 shadow-xs sm:p-4"
       >
-        <div className="grid gap-3 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="grid gap-3 md:grid-cols-[minmax(0,2.5fr)_minmax(0,1.4fr)_minmax(0,1.4fr)]">
           <Input
             label="Buscar nota de entrega"
             aria-label="Buscar notas por número, cliente, RIF o creador"
@@ -145,8 +148,31 @@ export function DeliveryNotesList({
             }}
             options={STATUS_TABS}
           />
+          <Input
+            type="date"
+            label="Filtrar por fecha"
+            aria-label="Filtrar notas de entrega por fecha de emisión"
+            surface="white"
+            value={activeDate}
+            onChange={(e) => applyFilter({ date: e.target.value || null })}
+          />
         </div>
-        <div className="mt-3 flex justify-end">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            {hasActiveFilters ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setQuery("");
+                  applyFilter({ q: null, status: null, date: null });
+                }}
+              >
+                Limpiar filtros
+              </Button>
+            ) : null}
+          </div>
           <p className="text-xs text-[var(--ps-text-secondary)]">
             {formatNumberVe(data.pagination.total, 0)}{" "}
             {data.pagination.total === 1 ? "resultado" : "resultados"}
@@ -172,7 +198,7 @@ export function DeliveryNotesList({
                 variant="secondary"
                 onClick={() => {
                   setQuery("");
-                  applyFilter({ q: null, status: null });
+                  applyFilter({ q: null, status: null, date: null });
                 }}
               >
                 Quitar filtros

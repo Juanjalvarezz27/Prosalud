@@ -54,6 +54,9 @@ function ProductFormBody({
   const [priceReferencial, setPriceReferencial] = React.useState(
     () => product?.priceReferencial ?? ""
   );
+  const [priceReferencialForaneo, setPriceReferencialForaneo] = React.useState(
+    () => product?.priceReferencialForaneo ?? ""
+  );
   const [formError, setFormError] = React.useState<string | null>(null);
 
   const previewStatus = computePriceStatus(priceDivisas, priceReferencial);
@@ -84,6 +87,7 @@ function ProductFormBody({
           description,
           priceDivisas: priceDivisas.trim() || null,
           priceReferencial: priceReferencial.trim() || null,
+          priceReferencialForaneo: priceReferencialForaneo.trim() || null,
         }),
       });
 
@@ -129,18 +133,24 @@ function ProductFormBody({
         required
       />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Input
           label="PVP Divisas ($)"
-          placeholder="Opcional, ej. 17,28"
+          placeholder="Ej. 17,28"
           value={priceDivisas}
           onChange={(e) => setPriceDivisas(e.target.value)}
         />
         <Input
           label="PVP Referencial ($)"
-          placeholder="Opcional, ej. 21,77"
+          placeholder="Ej. 21,77"
           value={priceReferencial}
           onChange={(e) => setPriceReferencial(e.target.value)}
+        />
+        <Input
+          label="PVP Ref. Foráneo ($)"
+          placeholder="Ej. 24,50"
+          value={priceReferencialForaneo}
+          onChange={(e) => setPriceReferencialForaneo(e.target.value)}
         />
       </div>
 

@@ -72,11 +72,13 @@ export async function prepareValidatedQuote(
       quantity: number;
       priceDivisasSnapshot: string;
       priceRefSnapshot: string;
+      priceRefForaneoSnapshot: string | null;
       discountType: DiscountType | null;
       discountValue: string | null;
       discountLineRef: string;
       totalRef: string;
       totalDivisas: string;
+      totalRefForaneo: string | null;
     }>;
     globalDiscount: QuoteDiscountInput | null;
     totals: ReturnType<typeof calculateQuoteTotals>;
@@ -193,6 +195,7 @@ export async function prepareValidatedQuote(
       description: true,
       priceDivisas: true,
       priceReferencial: true,
+      priceReferencialForaneo: true,
       priceStatus: true,
       isActive: true,
     },
@@ -205,6 +208,7 @@ export async function prepareValidatedQuote(
     quantity: number;
     priceDivisas: string;
     priceReferencial: string;
+    priceReferencialForaneo: string | null;
     discount: QuoteDiscountInput | null;
   }> = [];
 
@@ -243,6 +247,9 @@ export async function prepareValidatedQuote(
       quantity: qtyCheck.quantity,
       priceDivisas: product.priceDivisas!.toString(),
       priceReferencial: product.priceReferencial!.toString(),
+      priceReferencialForaneo: product.priceReferencialForaneo
+        ? product.priceReferencialForaneo.toString()
+        : null,
       discount: normalizeDiscountInput(rawLine.discount),
     });
   }
@@ -273,11 +280,16 @@ export async function prepareValidatedQuote(
       quantity: input.quantity,
       priceDivisasSnapshot: input.priceDivisas,
       priceRefSnapshot: input.priceReferencial,
+      priceRefForaneoSnapshot: input.priceReferencialForaneo,
       discountType: input.discount?.type ?? null,
       discountValue: input.discount ? String(input.discount.value).replace(",", ".") : null,
       discountLineRef: centsToDecimalString(calcLine.discountRefCents),
       totalRef: centsToDecimalString(calcLine.totalRefCents),
       totalDivisas: centsToDecimalString(calcLine.totalDivisasCents),
+      totalRefForaneo:
+        calcLine.totalForaneoCents !== null
+          ? centsToDecimalString(calcLine.totalForaneoCents)
+          : null,
     };
   });
 
@@ -328,9 +340,21 @@ export async function createQuote(
         discountTotalRef: centsToDecimalString(totals.globalDiscountRefCents),
         subtotalRef: centsToDecimalString(totals.subtotalRefCents),
         subtotalDivisas: centsToDecimalString(totals.subtotalDivisasCents),
+        subtotalRefForaneo:
+          totals.subtotalForaneoCents !== null
+            ? centsToDecimalString(totals.subtotalForaneoCents)
+            : null,
         totalRef: centsToDecimalString(totals.totalRefCents),
         totalDivisas: centsToDecimalString(totals.totalDivisasCents),
         totalBs: centsToDecimalString(totals.totalBsCents),
+        totalRefForaneo:
+          totals.totalForaneoCents !== null
+            ? centsToDecimalString(totals.totalForaneoCents)
+            : null,
+        totalBsForaneo:
+          totals.totalBsForaneoCents !== null
+            ? centsToDecimalString(totals.totalBsForaneoCents)
+            : null,
         createdById: actor.id,
         creatorNameSnapshot: actor.name,
         items: {
@@ -413,9 +437,21 @@ export async function updateQuote(
           discountTotalRef: centsToDecimalString(totals.globalDiscountRefCents),
           subtotalRef: centsToDecimalString(totals.subtotalRefCents),
           subtotalDivisas: centsToDecimalString(totals.subtotalDivisasCents),
+          subtotalRefForaneo:
+            totals.subtotalForaneoCents !== null
+              ? centsToDecimalString(totals.subtotalForaneoCents)
+              : null,
           totalRef: centsToDecimalString(totals.totalRefCents),
           totalDivisas: centsToDecimalString(totals.totalDivisasCents),
           totalBs: centsToDecimalString(totals.totalBsCents),
+          totalRefForaneo:
+            totals.totalForaneoCents !== null
+              ? centsToDecimalString(totals.totalForaneoCents)
+              : null,
+          totalBsForaneo:
+            totals.totalBsForaneoCents !== null
+              ? centsToDecimalString(totals.totalBsForaneoCents)
+              : null,
           items: {
             create: preparedItems,
           },

@@ -303,12 +303,20 @@ export function ConvertQuotePanel({
         {(() => {
           const showDivisasTotal = paymentState.preset !== "BS_FULL";
           const showBsTotal = paymentState.preset !== "CASH_FULL";
-          const singleCurrency = !showDivisasTotal || !showBsTotal;
+          const showForaneoTotal = showBsTotal;
+          const visibleCards =
+            (showDivisasTotal ? 1 : 0) +
+            (showBsTotal ? 1 : 0) +
+            (showForaneoTotal ? 1 : 0);
 
           return (
             <div
               className={`grid grid-cols-1 gap-3 tabular-nums ${
-                singleCurrency ? "" : "sm:grid-cols-2"
+                visibleCards === 3
+                  ? "sm:grid-cols-3"
+                  : visibleCards === 2
+                    ? "sm:grid-cols-2"
+                    : ""
               }`}
             >
               {showDivisasTotal ? (
@@ -333,6 +341,40 @@ export function ConvertQuotePanel({
                   {preview.rateChanged ? (
                     <span className="mt-0.5 block text-[11px] font-medium text-[var(--ps-warn-text)]">
                       Antes: {formatNumberVe(preview.quotedTotalBs)} Bs.
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {showForaneoTotal ? (
+                <div className="rounded-[var(--ps-radius-lg)] border border-indigo-200 bg-indigo-50/55 p-4">
+                  <span className="block text-xs font-medium text-[var(--ps-text-secondary)]">
+                    {preview.totalRefForaneo !== null
+                      ? `Total Bs Foráneo ($${formatNumberVe(preview.totalRefForaneo)} ref.)`
+                      : preview.partialForaneo
+                        ? `Bs Foráneo ($${formatNumberVe(preview.partialForaneo.totalRef)} · ${preview.partialForaneo.count}/${preview.partialForaneo.totalItems})`
+                        : "Total Bs Foráneo"}
+                  </span>
+                  <span className="mt-1 block text-2xl font-bold text-indigo-700">
+                    {preview.newTotalBsForaneo !== null
+                      ? `${formatNumberVe(preview.newTotalBsForaneo)} Bs.`
+                      : preview.partialForaneo
+                        ? `${formatNumberVe(preview.partialForaneo.totalBs)} Bs.`
+                        : "—"}
+                  </span>
+                  {preview.rateChanged && preview.quotedTotalBsForaneo !== null ? (
+                    <span className="mt-0.5 block text-[11px] font-medium text-[var(--ps-warn-text)]">
+                      Antes: {formatNumberVe(preview.quotedTotalBsForaneo)} Bs.
+                    </span>
+                  ) : preview.partialForaneo ? (
+                    <span
+                      title={preview.partialForaneo.firstProductName}
+                      className="mt-0.5 block truncate text-[11px] text-[var(--ps-text-secondary)]"
+                    >
+                      Solo {preview.partialForaneo.firstProductName}
+                      {preview.partialForaneo.count > 1
+                        ? ` (+${preview.partialForaneo.count - 1})`
+                        : ""}
                     </span>
                   ) : null}
                 </div>

@@ -31,6 +31,7 @@ export interface QuoteDraftLine {
   categoryName: string;
   priceDivisas: string;
   priceReferencial: string;
+  priceReferencialForaneo?: string | null;
   quantity: number;
   discount?: QuoteDraftDiscount | null;
 }
@@ -78,6 +79,7 @@ export function useOrderLinesDraft({
           quantity: line.quantity,
           priceDivisas: line.priceDivisas,
           priceReferencial: line.priceReferencial,
+          priceReferencialForaneo: line.priceReferencialForaneo ?? null,
           discount: line.discount?.value.trim() ? line.discount : null,
         })),
         bcvRateValue,
@@ -148,6 +150,7 @@ export function useOrderLinesDraft({
         categoryName: product.categoryName,
         priceDivisas: product.priceDivisas ?? "0.00",
         priceReferencial: product.priceReferencial ?? "0.00",
+        priceReferencialForaneo: product.priceReferencialForaneo ?? null,
         quantity: 1,
         discount: null,
       },
@@ -556,7 +559,7 @@ export function OrderLinesEditor({
                           Total
                         </p>
                         {calc ? (
-                          <div className="grid grid-cols-2 gap-3">
+                          <div className="grid grid-cols-3 gap-3">
                             <div>
                               <span className="text-[10px] text-[var(--ps-text-secondary)]">
                                 Divisas
@@ -571,6 +574,16 @@ export function OrderLinesEditor({
                               </span>
                               <p className="text-sm font-bold tabular-nums text-[var(--ps-teal-700)]">
                                 {formatUsd(calc.totalRefCents)}
+                              </p>
+                            </div>
+                            <div className="border-l border-[var(--ps-border)] pl-3">
+                              <span className="text-[10px] text-[var(--ps-text-secondary)]">
+                                Foráneo
+                              </span>
+                              <p className="text-sm font-bold tabular-nums text-indigo-700">
+                                {calc.totalForaneoCents !== null
+                                  ? formatUsd(calc.totalForaneoCents)
+                                  : "—"}
                               </p>
                             </div>
                           </div>

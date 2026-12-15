@@ -35,6 +35,7 @@ export async function POST(request: NextRequest) {
       description?: unknown;
       priceDivisas?: unknown;
       priceReferencial?: unknown;
+      priceReferencialForaneo?: unknown;
     } | null;
 
     const categoryId =
@@ -50,6 +51,7 @@ export async function POST(request: NextRequest) {
       description: body?.description,
       priceDivisas: body?.priceDivisas,
       priceReferencial: body?.priceReferencial,
+      priceReferencialForaneo: body?.priceReferencialForaneo,
     });
 
     if (!validated.ok) {
@@ -97,6 +99,7 @@ export async function POST(request: NextRequest) {
           normalizedDescription: validated.data.normalizedDescription,
           priceDivisas: validated.data.priceDivisas,
           priceReferencial: validated.data.priceReferencial,
+          priceReferencialForaneo: validated.data.priceReferencialForaneo,
           priceStatus: validated.data.priceStatus,
           isActive: true,
         },
@@ -107,6 +110,7 @@ export async function POST(request: NextRequest) {
           category: { select: { name: true } },
           priceDivisas: true,
           priceReferencial: true,
+          priceReferencialForaneo: true,
           priceStatus: true,
           isActive: true,
           updatedAt: true,
@@ -134,6 +138,9 @@ export async function POST(request: NextRequest) {
             : null,
           priceReferencial: created.priceReferencial
             ? created.priceReferencial.toFixed(2)
+            : null,
+          priceReferencialForaneo: created.priceReferencialForaneo
+            ? created.priceReferencialForaneo.toFixed(2)
             : null,
           priceStatus: created.priceStatus,
           isActive: created.isActive,

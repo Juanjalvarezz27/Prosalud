@@ -48,7 +48,7 @@ export interface PaymentCollectionFormProps {
   ) => React.ReactNode;
 }
 
-type LineChoice = "pending" | "cash" | "bs";
+type LineChoice = "pending" | "cash" | "bs" | "bs_foraneo";
 
 const METHOD_LABELS: Record<PaymentMethodType, string> = {
   CASH_USD: "Dólares ($)",
@@ -101,6 +101,10 @@ export function PaymentCollectionForm({
           description: i.description,
           totalRefCents: parseCents(i.totalRef.toFixed(2)),
           totalDivisasCents: parseCents(i.totalDivisas.toFixed(2)),
+          totalRefForaneoCents:
+            i.totalRefForaneo != null
+              ? parseCents(i.totalRefForaneo.toFixed(2))
+              : null,
           pendingRefCents: parseCents(i.pendingRefBalance.toFixed(2)),
         })),
     [note.items]
@@ -219,6 +223,13 @@ export function PaymentCollectionForm({
     () => pendingLines.filter((l) => lineChoices[l.id] === "bs").map((l) => l.id),
     [pendingLines, lineChoices]
   );
+  const bsForaneoLineIds = React.useMemo(
+    () =>
+      pendingLines
+        .filter((l) => lineChoices[l.id] === "bs_foraneo")
+        .map((l) => l.id),
+    [pendingLines, lineChoices]
+  );
 
   const preview = React.useMemo(() => {
     if (!rateScaled) {
@@ -226,11 +237,16 @@ export function PaymentCollectionForm({
     }
 
     if (mode === "BY_PRODUCTS") {
-      if (cashLineIds.length === 0 && bsLineIds.length === 0) {
+      if (
+        cashLineIds.length === 0 &&
+        bsLineIds.length === 0 &&
+        bsForaneoLineIds.length === 0
+      ) {
         return {
           ok: false as const,
           silent: true,
-          error: "Selecciona al menos un producto en Dólares ($) o en Bolívares (Bs.).",
+          error:
+            "Selecciona al menos un producto en Dólares ($), Bolívares Ref. o Bolívares Foráneo.",
         };
       }
 
@@ -241,6 +257,7 @@ export function PaymentCollectionForm({
           mode: "BY_PRODUCTS",
           cashUsdLineIds: cashLineIds,
           bsLineIds,
+          bsForaneoLineIds,
         },
       });
 
@@ -413,6 +430,8 @@ export function PaymentCollectionForm({
           methods: preview.methods,
           cashUsdLineIds: mode === "BY_PRODUCTS" ? cashLineIds : undefined,
           bsLineIds: mode === "BY_PRODUCTS" ? bsLineIds : undefined,
+          bsForaneoLineIds:
+            mode === "BY_PRODUCTS" ? bsForaneoLineIds : undefined,
           selectedCashLineIds:
             mode === "BY_AMOUNT" && manualCashOrder ? selectedCashLineIds : undefined,
         }),
@@ -445,6 +464,7 @@ export function PaymentCollectionForm({
     }
   }, [
     bsLineIds,
+    bsForaneoLineIds,
     cashLineIds,
     manualCashOrder,
     mode,
@@ -572,6 +592,21 @@ export function PaymentCollectionForm({
                 const bsNeeded = rateScaled
                   ? convertRefCentsToBsCents(line.pendingRefCents, rateScaled)
                   : null;
+                const hasForaneo =
+                  line.totalRefForaneoCents !== null &&
+                  line.totalRefForaneoCents !== undefined &&
+                  line.totalRefForaneoCents > 0n;
+                const foraneoRefNeeded = hasForaneo
+                  ? calculateCashUsdNeededForRemainingRef({
+                      lineRemainingRefCents: line.pendingRefCents,
+                      lineTotalRefCents: line.totalRefCents,
+                      lineTotalDivisasCents: line.totalRefForaneoCents!,
+                    })
+                  : null;
+                const bsForaneoNeeded =
+                  rateScaled && foraneoRefNeeded !== null
+                    ? convertRefCentsToBsCents(foraneoRefNeeded, rateScaled)
+                    : null;
 
                 return (
                   <div
@@ -584,7 +619,7 @@ export function PaymentCollectionForm({
                       </p>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                       <button
                         type="button"
                         aria-pressed={choice === "pending"}
@@ -649,10 +684,48 @@ export function PaymentCollectionForm({
                       >
                         <span className="flex items-center justify-center gap-1">
                           {choice === "bs" ? <CheckCircle2 className="h-3 w-3 shrink-0" /> : null}
-                          <span>Bolívares ({formatUsd(line.pendingRefCents)})</span>
+                          <span>Bs. Ref ({formatUsd(line.pendingRefCents)})</span>
                         </span>
                         <span className="mt-1 block whitespace-nowrap text-sm font-bold tabular-nums sm:mt-0.5 sm:text-[13px]">
                           {bsNeeded ? formatBs(bsNeeded) : "—"}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={!hasForaneo}
+                        aria-pressed={choice === "bs_foraneo"}
+                        onClick={() =>
+                          setLineChoices((prev) => ({
+                            ...prev,
+                            [line.id]:
+                              prev[line.id] === "bs_foraneo"
+                                ? "pending"
+                                : "bs_foraneo",
+                          }))
+                        }
+                        className={`col-span-2 rounded-[var(--ps-radius-md)] border px-2.5 py-2.5 text-center text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 sm:col-span-1 sm:py-2 ${
+                          choice === "bs_foraneo"
+                            ? "border-indigo-300 bg-indigo-50 text-indigo-800 shadow-xs"
+                            : "border-[var(--ps-border)] bg-white/60 text-[var(--ps-text-secondary)] hover:bg-white"
+                        }`}
+                      >
+                        <span className="flex items-center justify-center gap-1">
+                          {choice === "bs_foraneo" ? (
+                            <CheckCircle2 className="h-3 w-3 shrink-0" />
+                          ) : null}
+                          <span>
+                            {foraneoRefNeeded !== null
+                              ? `Bs. Foráneo (${formatUsd(foraneoRefNeeded)})`
+                              : "Bs. Foráneo"}
+                          </span>
+                        </span>
+                        <span className="mt-1 block whitespace-nowrap text-sm font-bold tabular-nums sm:mt-0.5 sm:text-[13px]">
+                          {hasForaneo
+                            ? bsForaneoNeeded
+                              ? formatBs(bsForaneoNeeded)
+                              : "—"
+                            : "Sin precio"}
                         </span>
                       </button>
                     </div>

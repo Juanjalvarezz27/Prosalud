@@ -34,10 +34,13 @@ export interface QuoteListItem {
   clientRif: string | null;
   subtotalRef: number;
   subtotalDivisas: number;
+  subtotalRefForaneo?: number | null;
   discountTotalRef: number;
   totalRef: number;
   totalDivisas: number;
   totalBs: number;
+  totalRefForaneo?: number | null;
+  totalBsForaneo?: number | null;
   bcvRate: number;
   bcvRateDate: string;
   itemsCount: number;
@@ -61,11 +64,13 @@ export interface QuoteDetailItemLine {
   quantity: number;
   priceDivisas: string;
   priceReferencial: string;
+  priceReferencialForaneo?: string | null;
   discountType: "PERCENTAGE" | "FIXED_AMOUNT" | null;
   discountValue: string | null;
   discountLineRef: number;
   totalRef: number;
   totalDivisas: number;
+  totalRefForaneo?: number | null;
 }
 
 export interface QuoteDetail extends QuoteListItem {
@@ -205,19 +210,34 @@ function resolveQuoteBcvMetrics(
     convertedAt: Date | null;
     totalRef: { toString(): string };
     totalBs: { toString(): string };
+    totalRefForaneo?: { toString(): string } | null;
+    totalBsForaneo?: { toString(): string } | null;
     bcvRateSnapshot: { toString(): string };
     bcvRateDateSnapshot: string;
   },
   activeRate: ActiveBcvRateResult | null
-): { totalBs: number; bcvRate: number; bcvRateDate: string } {
+): {
+  totalBs: number;
+  totalBsForaneo: number | null;
+  bcvRate: number;
+  bcvRateDate: string;
+} {
   if (!row.convertedAt && activeRate) {
     const totalRefCents = parseCents(row.totalRef.toString());
     const rateScaled = parseRate(activeRate.rate.value);
     const totalBsCents =
       totalRefCents > 0n ? convertRefCentsToBsCents(totalRefCents, rateScaled) : 0n;
 
+    let totalBsForaneo: number | null = null;
+    if (row.totalRefForaneo !== null && row.totalRefForaneo !== undefined) {
+      const fCents = parseCents(row.totalRefForaneo.toString());
+      const fBsCents = fCents > 0n ? convertRefCentsToBsCents(fCents, rateScaled) : 0n;
+      totalBsForaneo = Number(centsToDecimalString(fBsCents));
+    }
+
     return {
       totalBs: Number(centsToDecimalString(totalBsCents)),
+      totalBsForaneo,
       bcvRate: Number(activeRate.rate.value),
       bcvRateDate: activeRate.rate.effectiveDate,
     };
@@ -225,6 +245,10 @@ function resolveQuoteBcvMetrics(
 
   return {
     totalBs: Number(row.totalBs),
+    totalBsForaneo:
+      row.totalBsForaneo !== null && row.totalBsForaneo !== undefined
+        ? Number(row.totalBsForaneo)
+        : null,
     bcvRate: Number(row.bcvRateSnapshot),
     bcvRateDate: row.bcvRateDateSnapshot,
   };
@@ -275,10 +299,13 @@ export async function listQuotes(
         clientRifSnapshot: true,
         subtotalRef: true,
         subtotalDivisas: true,
+        subtotalRefForaneo: true,
         discountTotalRef: true,
         totalRef: true,
         totalDivisas: true,
         totalBs: true,
+        totalRefForaneo: true,
+        totalBsForaneo: true,
         bcvRateSnapshot: true,
         bcvRateDateSnapshot: true,
         convertedAt: true,
@@ -307,10 +334,15 @@ export async function listQuotes(
       clientRif: row.clientRifSnapshot,
       subtotalRef: Number(row.subtotalRef),
       subtotalDivisas: Number(row.subtotalDivisas),
+      subtotalRefForaneo:
+        row.subtotalRefForaneo !== null ? Number(row.subtotalRefForaneo) : null,
       discountTotalRef: Number(row.discountTotalRef),
       totalRef: Number(row.totalRef),
       totalDivisas: Number(row.totalDivisas),
       totalBs: bcvMetrics.totalBs,
+      totalRefForaneo:
+        row.totalRefForaneo !== null ? Number(row.totalRefForaneo) : null,
+      totalBsForaneo: bcvMetrics.totalBsForaneo,
       bcvRate: bcvMetrics.bcvRate,
       bcvRateDate: bcvMetrics.bcvRateDate,
       itemsCount: row._count.items,
@@ -371,12 +403,17 @@ async function getQuoteDetailByWhere(
     clientPhone: row.clientPhoneSnapshot,
     subtotalRef: Number(row.subtotalRef),
     subtotalDivisas: Number(row.subtotalDivisas),
+    subtotalRefForaneo:
+      row.subtotalRefForaneo !== null ? Number(row.subtotalRefForaneo) : null,
     discountType: row.discountType,
     discountValue: row.discountValue ? row.discountValue.toString() : null,
     discountTotalRef: Number(row.discountTotalRef),
     totalRef: Number(row.totalRef),
     totalDivisas: Number(row.totalDivisas),
     totalBs: bcvMetrics.totalBs,
+    totalRefForaneo:
+      row.totalRefForaneo !== null ? Number(row.totalRefForaneo) : null,
+    totalBsForaneo: bcvMetrics.totalBsForaneo,
     bcvRate: bcvMetrics.bcvRate,
     bcvRateDate: bcvMetrics.bcvRateDate,
     itemsCount: row.items.length,
@@ -397,11 +434,17 @@ async function getQuoteDetailByWhere(
       quantity: item.quantity,
       priceDivisas: Number(item.priceDivisasSnapshot).toFixed(2),
       priceReferencial: Number(item.priceRefSnapshot).toFixed(2),
+      priceReferencialForaneo:
+        item.priceRefForaneoSnapshot !== null
+          ? Number(item.priceRefForaneoSnapshot).toFixed(2)
+          : null,
       discountType: item.discountType,
       discountValue: item.discountValue ? item.discountValue.toString() : null,
       discountLineRef: Number(item.discountLineRef),
       totalRef: Number(item.totalRef),
       totalDivisas: Number(item.totalDivisas),
+      totalRefForaneo:
+        item.totalRefForaneo !== null ? Number(item.totalRefForaneo) : null,
     })),
   };
 }

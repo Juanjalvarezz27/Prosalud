@@ -78,6 +78,8 @@ export interface DeliveryNoteListItem {
   totalRef: number;
   totalDivisas: number;
   totalBs: number;
+  totalRefForaneo?: number | null;
+  totalBsForaneo?: number | null;
   pendingRefBalance: number;
   pendingDivisas: number;
   paidBreakdown?: PaidBreakdown | null;
@@ -103,11 +105,13 @@ export interface DeliveryNoteDetailItemLine {
   quantity: number;
   priceDivisas: string;
   priceReferencial: string;
+  priceReferencialForaneo?: string | null;
   discountType: "PERCENTAGE" | "FIXED_AMOUNT" | null;
   discountValue: string | null;
   discountLineRef: number;
   totalRef: number;
   totalDivisas: number;
+  totalRefForaneo?: number | null;
   pendingRefBalance: number;
 }
 
@@ -116,6 +120,7 @@ export interface DeliveryNoteDetail extends DeliveryNoteListItem {
   clientPhone: string | null;
   subtotalRef: number;
   subtotalDivisas: number;
+  subtotalRefForaneo?: number | null;
   discountType: "PERCENTAGE" | "FIXED_AMOUNT" | null;
   discountValue: string | null;
   discountTotalRef: number;
@@ -272,6 +277,8 @@ function resolveDeliveryNoteBcvMetrics(
     status: DeliveryNoteStatus;
     totalRef: { toString(): string };
     totalBs: { toString(): string };
+    totalRefForaneo?: { toString(): string } | null;
+    totalBsForaneo?: { toString(): string } | null;
     bcvRateSnapshot: { toString(): string };
     bcvRateDateSnapshot: string;
     payments?: Array<{
@@ -281,7 +288,21 @@ function resolveDeliveryNoteBcvMetrics(
   },
   pendingRef: number,
   activeRate: ActiveBcvRateResult | null
-): { totalBs: number; bcvRate: number; bcvRateDate: string } {
+): {
+  totalBs: number;
+  totalBsForaneo: number | null;
+  bcvRate: number;
+  bcvRateDate: string;
+} {
+  const computeForaneoBs = (rateScaled: bigint): number | null => {
+    if (row.totalRefForaneo === null || row.totalRefForaneo === undefined) {
+      return null;
+    }
+    const fCents = parseCents(row.totalRefForaneo.toString());
+    const fBsCents = fCents > 0n ? convertRefCentsToBsCents(fCents, rateScaled) : 0n;
+    return Number(centsToDecimalString(fBsCents));
+  };
+
   if (row.status !== "VOIDED" && pendingRef > 0 && activeRate) {
     const totalRefCents = parseCents(row.totalRef.toString());
     const rateScaled = parseRate(activeRate.rate.value);
@@ -290,6 +311,7 @@ function resolveDeliveryNoteBcvMetrics(
 
     return {
       totalBs: Number(centsToDecimalString(totalBsCents)),
+      totalBsForaneo: computeForaneoBs(rateScaled),
       bcvRate: Number(activeRate.rate.value),
       bcvRateDate: activeRate.rate.effectiveDate,
     };
@@ -305,6 +327,7 @@ function resolveDeliveryNoteBcvMetrics(
 
     return {
       totalBs: Number(centsToDecimalString(totalBsCents)),
+      totalBsForaneo: computeForaneoBs(rateScaled),
       bcvRate: Number(rateStr),
       bcvRateDate: latestPayment.bcvRateDateSnapshot,
     };
@@ -312,6 +335,10 @@ function resolveDeliveryNoteBcvMetrics(
 
   return {
     totalBs: Number(row.totalBs),
+    totalBsForaneo:
+      row.totalBsForaneo !== null && row.totalBsForaneo !== undefined
+        ? Number(row.totalBsForaneo)
+        : null,
     bcvRate: Number(row.bcvRateSnapshot),
     bcvRateDate: row.bcvRateDateSnapshot,
   };
@@ -360,6 +387,8 @@ export async function listDeliveryNotes(
         totalRef: true,
         totalDivisas: true,
         totalBs: true,
+        totalRefForaneo: true,
+        totalBsForaneo: true,
         pendingRefBalance: true,
         bcvRateSnapshot: true,
         bcvRateDateSnapshot: true,
@@ -422,6 +451,9 @@ export async function listDeliveryNotes(
       totalRef,
       totalDivisas: Number(row.totalDivisas),
       totalBs: bcvMetrics.totalBs,
+      totalRefForaneo:
+        row.totalRefForaneo !== null ? Number(row.totalRefForaneo) : null,
+      totalBsForaneo: bcvMetrics.totalBsForaneo,
       pendingRefBalance: pendingRef,
       pendingDivisas,
       paidBreakdown:
@@ -498,12 +530,17 @@ async function getDeliveryNoteDetailByWhere(
     clientPhone: row.clientPhoneSnapshot,
     subtotalRef: Number(row.subtotalRef),
     subtotalDivisas: Number(row.subtotalDivisas),
+    subtotalRefForaneo:
+      row.subtotalRefForaneo !== null ? Number(row.subtotalRefForaneo) : null,
     discountType: row.discountType,
     discountValue: row.discountValue ? row.discountValue.toString() : null,
     discountTotalRef: Number(row.discountTotalRef),
     totalRef,
     totalDivisas: Number(row.totalDivisas),
     totalBs: bcvMetrics.totalBs,
+    totalRefForaneo:
+      row.totalRefForaneo !== null ? Number(row.totalRefForaneo) : null,
+    totalBsForaneo: bcvMetrics.totalBsForaneo,
     pendingRefBalance: pendingRef,
     pendingDivisas,
     paidBreakdown:
@@ -534,11 +571,17 @@ async function getDeliveryNoteDetailByWhere(
       quantity: item.quantity,
       priceDivisas: Number(item.priceDivisasSnapshot).toFixed(2),
       priceReferencial: Number(item.priceRefSnapshot).toFixed(2),
+      priceReferencialForaneo:
+        item.priceRefForaneoSnapshot !== null
+          ? Number(item.priceRefForaneoSnapshot).toFixed(2)
+          : null,
       discountType: item.discountType,
       discountValue: item.discountValue ? item.discountValue.toString() : null,
       discountLineRef: Number(item.discountLineRef),
       totalRef: Number(item.totalRef),
       totalDivisas: Number(item.totalDivisas),
+      totalRefForaneo:
+        item.totalRefForaneo !== null ? Number(item.totalRefForaneo) : null,
       pendingRefBalance: Number(item.pendingRefBalance),
     })),
     payments: row.payments.map((p) => ({

@@ -3,11 +3,14 @@ import { parseCents } from "../money.ts";
 export interface PriceChangeComparison {
   divisasChanged: boolean;
   referencialChanged: boolean;
+  foraneoChanged: boolean;
   anyChanged: boolean;
   previousDivisas: string | null;
   nextDivisas: string | null;
   previousReferencial: string | null;
   nextReferencial: string | null;
+  previousForaneo: string | null;
+  nextForaneo: string | null;
 }
 
 function normalizeDecimalOrNull(value: string | null | undefined): string | null {
@@ -27,22 +30,31 @@ export function compareProductPrices(params: {
   nextDivisas: string | null;
   previousReferencial: string | null;
   nextReferencial: string | null;
+  previousForaneo?: string | null;
+  nextForaneo?: string | null;
 }): PriceChangeComparison {
   const previousDivisas = normalizeDecimalOrNull(params.previousDivisas);
   const nextDivisas = normalizeDecimalOrNull(params.nextDivisas);
   const previousReferencial = normalizeDecimalOrNull(params.previousReferencial);
   const nextReferencial = normalizeDecimalOrNull(params.nextReferencial);
+  const previousForaneo = normalizeDecimalOrNull(params.previousForaneo);
+  const nextForaneo = normalizeDecimalOrNull(params.nextForaneo);
 
   const divisasChanged = previousDivisas !== nextDivisas;
   const referencialChanged = previousReferencial !== nextReferencial;
+  const foraneoChanged =
+    params.nextForaneo !== undefined && previousForaneo !== nextForaneo;
 
   return {
     divisasChanged,
     referencialChanged,
-    anyChanged: divisasChanged || referencialChanged,
+    foraneoChanged,
+    anyChanged: divisasChanged || referencialChanged || foraneoChanged,
     previousDivisas,
     nextDivisas,
     previousReferencial,
     nextReferencial,
+    previousForaneo,
+    nextForaneo,
   };
 }

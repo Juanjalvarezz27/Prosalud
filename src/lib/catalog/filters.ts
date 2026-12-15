@@ -12,6 +12,12 @@ const ALLOWED_PRICE_STATUSES = new Set<ProductPriceStatus>([
   "SIN_PRECIO",
 ]);
 
+export type ProductPriceFilterValue =
+  | ""
+  | ProductPriceStatus
+  | "CON_FORANEO"
+  | "SIN_FORANEO";
+
 // Construye el filtro Prisma y los valores normalizados de búsqueda desde la URL
 export function parseProductListFilters(searchParams?: RawSearchParams) {
   const { page, pageSize, q } = parsePaginationParams(searchParams, {
@@ -21,11 +27,12 @@ export function parseProductListFilters(searchParams?: RawSearchParams) {
   const cleanQ = cleanCatalogText(q);
   const categoryId = getSearchParam(searchParams, "categoryId");
   const rawPriceStatus = getSearchParam(searchParams, "priceStatus").toUpperCase();
-  const priceStatus = ALLOWED_PRICE_STATUSES.has(
-    rawPriceStatus as ProductPriceStatus
-  )
-    ? (rawPriceStatus as ProductPriceStatus)
-    : "";
+  const priceStatus: ProductPriceFilterValue =
+    rawPriceStatus === "CON_FORANEO" || rawPriceStatus === "SIN_FORANEO"
+      ? rawPriceStatus
+      : ALLOWED_PRICE_STATUSES.has(rawPriceStatus as ProductPriceStatus)
+        ? (rawPriceStatus as ProductPriceStatus)
+        : "";
 
   const rawStatus = getSearchParam(searchParams, "status").toLowerCase();
   const status =
@@ -54,7 +61,11 @@ export function parseProductListFilters(searchParams?: RawSearchParams) {
     where.categoryId = categoryId;
   }
 
-  if (priceStatus) {
+  if (priceStatus === "CON_FORANEO") {
+    where.priceReferencialForaneo = { not: null };
+  } else if (priceStatus === "SIN_FORANEO") {
+    where.priceReferencialForaneo = null;
+  } else if (priceStatus) {
     where.priceStatus = priceStatus;
   }
 

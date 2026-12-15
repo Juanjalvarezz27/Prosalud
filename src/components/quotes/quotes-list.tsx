@@ -18,6 +18,7 @@ import {
   IconActionButton,
   Input,
   Pagination,
+  Select,
   Skeleton,
   SkeletonPagination,
   type BadgeVariant,
@@ -31,7 +32,14 @@ import type { BcvIndicatorData } from "@/src/lib/bcv/labels";
 import type {
   QuoteListItem,
   QuoteListResponse,
+  QuoteStatusFilter,
 } from "@/src/lib/quotes/queries";
+
+const QUOTE_STATUS_OPTIONS: Array<{ value: QuoteStatusFilter; label: string }> = [
+  { value: "all", label: "Todas" },
+  { value: "active", label: "Vigentes" },
+  { value: "converted", label: "Convertidas" },
+];
 
 export interface QuotesListProps {
   data: QuoteListResponse;
@@ -105,10 +113,12 @@ export function QuotesList({
     data.filters.q
   );
 
+  const activeStatus = data.filters.status;
   const activeCreatorId = data.filters.createdById ?? "";
   const activeDate = data.filters.date ?? "";
   const hasActiveFilters = Boolean(
     data.filters.q ||
+      activeStatus !== "active" ||
       activeCreatorId ||
       activeDate ||
       data.filters.clientId
@@ -127,22 +137,24 @@ export function QuotesList({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <span className="flex h-12 min-w-12 items-center justify-center rounded-2xl bg-[var(--ps-teal-soft)] px-2 text-lg font-bold tabular-nums text-[var(--ps-teal-700)]">
-            {formatNumberVe(data.pagination.total, 0)}
-          </span>
-          <div>
-            <p className="text-sm font-semibold text-[var(--ps-text)]">
-              {data.pagination.total === 1
-                ? "cotización encontrada"
-                : "cotizaciones encontradas"}
-            </p>
-          </div>
-        </div>
+      <div className="flex items-center gap-3">
+        <span className="flex h-12 min-w-12 items-center justify-center rounded-2xl bg-[var(--ps-teal-soft)] px-2 text-lg font-bold tabular-nums text-[var(--ps-teal-700)]">
+          {formatNumberVe(data.pagination.total, 0)}
+        </span>
+        <p className="text-sm font-semibold text-[var(--ps-text)]">
+          {data.pagination.total === 1
+            ? "cotización encontrada"
+            : "cotizaciones encontradas"}
+        </p>
+      </div>
 
-        <div className="w-full sm:max-w-sm">
+      <section
+        aria-label="Filtros de cotizaciones"
+        className="rounded-[var(--ps-radius-lg)] border border-[var(--ps-border)] bg-white p-3 shadow-xs sm:p-4"
+      >
+        <div className="grid gap-3 md:grid-cols-[minmax(0,2.5fr)_minmax(0,1.4fr)_minmax(0,1.4fr)]">
           <Input
+            label="Buscar cotización"
             aria-label="Buscar cotizaciones por número, cliente, RIF o creador"
             placeholder="Número, cliente, RIF o creador…"
             surface="white"
@@ -150,8 +162,46 @@ export function QuotesList({
             onChange={(e) => setQuery(e.target.value)}
             leftIcon={<Search className="h-4 w-4" />}
           />
+          <Select
+            label="Filtrar por estado"
+            value={activeStatus}
+            onChange={(event) => {
+              const status =
+                QUOTE_STATUS_OPTIONS.find(
+                  (option) => option.value === event.target.value
+                )?.value ?? "active";
+              applyFilter({ status: status === "active" ? null : status });
+            }}
+            options={QUOTE_STATUS_OPTIONS}
+          />
+          <Input
+            type="date"
+            label="Filtrar por fecha"
+            aria-label="Filtrar cotizaciones por fecha de emisión"
+            surface="white"
+            value={activeDate}
+            onChange={(e) => applyFilter({ date: e.target.value || null })}
+          />
         </div>
-      </div>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            {hasActiveFilters ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleClearAll}
+              >
+                Limpiar filtros
+              </Button>
+            ) : null}
+          </div>
+          <p className="text-xs text-[var(--ps-text-secondary)]">
+            {formatNumberVe(data.pagination.total, 0)}{" "}
+            {data.pagination.total === 1 ? "resultado" : "resultados"}
+          </p>
+        </div>
+      </section>
 
       {/* Listado de tarjetas de cotización (D8 / 5.6) */}
       {isPending ? (

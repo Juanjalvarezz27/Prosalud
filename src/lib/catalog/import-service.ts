@@ -42,6 +42,7 @@ export async function loadExistingProductsSnapshot(
       normalizedDescription: true,
       priceDivisas: true,
       priceReferencial: true,
+      priceReferencialForaneo: true,
       category: {
         select: {
           name: true,
@@ -60,6 +61,9 @@ export async function loadExistingProductsSnapshot(
     priceDivisas: row.priceDivisas ? row.priceDivisas.toFixed(2) : null,
     priceReferencial: row.priceReferencial
       ? row.priceReferencial.toFixed(2)
+      : null,
+    priceReferencialForaneo: row.priceReferencialForaneo
+      ? row.priceReferencialForaneo.toFixed(2)
       : null,
   }));
 }
@@ -170,6 +174,7 @@ export async function applyProductsImportFromBuffer(params: {
             normalizedDescription: row.normalizedDescription,
             priceDivisas: row.priceDivisas,
             priceReferencial: row.priceReferencial,
+            priceReferencialForaneo: row.priceReferencialForaneo,
             priceStatus: row.priceStatus,
             isActive: true,
           })),
@@ -177,11 +182,12 @@ export async function applyProductsImportFromBuffer(params: {
         });
       }
 
-      // 3. Actualizar solo productos con cambio de precio mediante UNNEST (4 parámetros totales)
+      // 3. Actualizar solo productos con cambio de precio mediante UNNEST (5 parámetros totales)
       if (updateRows.length > 0) {
         const ids = updateRows.map((row) => row.existingProductId!);
         const pdList = updateRows.map((row) => row.priceDivisas);
         const prList = updateRows.map((row) => row.priceReferencial);
+        const pfList = updateRows.map((row) => row.priceReferencialForaneo);
         const psList = updateRows.map((row) => row.priceStatus);
 
         await tx.$executeRaw`
@@ -189,14 +195,16 @@ export async function applyProductsImportFromBuffer(params: {
           SET
             "priceDivisas" = v.pd::numeric(14, 2),
             "priceReferencial" = v.pr::numeric(14, 2),
+            "priceReferencialForaneo" = v.pf::numeric(14, 2),
             "priceStatus" = v.ps::"ProductPriceStatus",
             "updatedAt" = NOW()
           FROM UNNEST(
             ${ids}::text[],
             ${pdList}::text[],
             ${prList}::text[],
+            ${pfList}::text[],
             ${psList}::text[]
-          ) AS v(id, pd, pr, ps)
+          ) AS v(id, pd, pr, pf, ps)
           WHERE p."id" = v.id
         `;
       }

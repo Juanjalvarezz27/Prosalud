@@ -1,6 +1,7 @@
 import {
   calculateCashUsdNeededForRemainingRef,
   parseCents,
+  roundHalfUp,
   type Cents,
 } from "../money.ts";
 import type { CalculatedQuoteTotals } from "../quotes/totals.ts";
@@ -9,6 +10,7 @@ export interface DeliveryNoteLineAllocation {
   productId: string;
   netRefCents: Cents;
   netDivisasCents: Cents;
+  netForaneoCents: Cents | null;
   pendingRefCents: Cents;
 }
 
@@ -72,13 +74,40 @@ export function computeDeliveryNoteLineAllocations(
     totals.globalDiscountDivisasCents
   );
 
+  const globalForaneoDiscounts =
+    totals.hasCompleteForaneo && totals.globalDiscountForaneoCents !== null
+      ? distributeAmountProportionally(
+          totals.lines.map((line) => line.totalForaneoCents ?? 0n),
+          totals.globalDiscountForaneoCents
+        )
+      : null;
+
   return totals.lines.map((line, index) => {
     const netRefCents = line.totalRefCents - globalRefDiscounts[index];
     const netDivisasCents = line.totalDivisasCents - globalDivDiscounts[index];
+
+    let netForaneoCents: Cents | null = null;
+    if (line.totalForaneoCents !== null) {
+      if (globalForaneoDiscounts) {
+        netForaneoCents = line.totalForaneoCents - globalForaneoDiscounts[index];
+      } else if (totals.globalDiscountRefCents > 0n && totals.subtotalRefCents > 0n) {
+        let df = roundHalfUp(
+          line.totalForaneoCents * totals.globalDiscountRefCents,
+          totals.subtotalRefCents,
+          0
+        );
+        if (df > line.totalForaneoCents) df = line.totalForaneoCents;
+        netForaneoCents = line.totalForaneoCents - df;
+      } else {
+        netForaneoCents = line.totalForaneoCents;
+      }
+    }
+
     return {
       productId: line.productId,
       netRefCents,
       netDivisasCents,
+      netForaneoCents,
       pendingRefCents: netRefCents,
     };
   });

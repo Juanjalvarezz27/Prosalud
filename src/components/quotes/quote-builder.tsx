@@ -294,7 +294,7 @@ export function QuoteBuilder({
         )}
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="grid grid-cols-2 gap-4 sm:flex sm:items-center sm:gap-0 sm:divide-x sm:divide-[var(--ps-border)]">
+          <div className="grid grid-cols-2 gap-4 sm:flex sm:flex-wrap sm:items-center sm:gap-0 sm:divide-x sm:divide-[var(--ps-border)]">
             <div className="sm:pr-5">
               <p className="text-[11px] font-medium text-[var(--ps-text-secondary)]">
                 Pagando en efectivo $
@@ -309,6 +309,18 @@ export function QuoteBuilder({
               </p>
               <p className="text-lg font-bold tabular-nums text-[var(--ps-teal-700)]">
                 {formatBs(draft.totals.totalBsCents)}
+              </p>
+            </div>
+            <div className="sm:px-5">
+              <p className="text-[11px] font-medium text-[var(--ps-text-secondary)]">
+                {draft.totals.totalForaneoCents !== null
+                  ? `Bs Foráneo (${formatUsd(draft.totals.totalForaneoCents)} ref.)`
+                  : "Bs Foráneo"}
+              </p>
+              <p className="text-lg font-bold tabular-nums text-indigo-700">
+                {draft.totals.totalBsForaneoCents !== null
+                  ? formatBs(draft.totals.totalBsForaneoCents)
+                  : "—"}
               </p>
             </div>
             <div className="col-span-2 sm:col-span-1 sm:pl-5">
