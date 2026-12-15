@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   CalendarDays,
@@ -194,6 +195,14 @@ export function ReceivablesClient({
       bcvIndicator={bcvIndicator}
       userName={userName}
       userRole={userRole}
+      headerActions={
+        <Link href="/notas?status=paid">
+          <Button size="sm" variant="secondary" className="gap-1.5">
+            <FileText className="h-4 w-4" aria-hidden="true" />
+            <span>Ver notas pagadas</span>
+          </Button>
+        </Link>
+      }
     >
       <div className="space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">

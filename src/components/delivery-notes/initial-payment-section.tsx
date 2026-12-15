@@ -21,6 +21,7 @@ export type EmissionPaymentPreset =
   | "CREDIT_NONE"
   | "CASH_FULL"
   | "BS_FULL"
+  | "BS_FORANEO_FULL"
   | "MIXED_PARTIAL";
 
 interface DraftMethodRow {
@@ -34,6 +35,7 @@ export interface InitialPaymentLineInput {
   description: string;
   totalRefCents: Cents;
   totalDivisasCents: Cents;
+  totalRefForaneoCents?: Cents | null;
 }
 
 export interface InitialPaymentEvaluation {
@@ -53,7 +55,8 @@ const PRESET_OPTIONS: Array<{
 }> = [
   { id: "CREDIT_NONE", label: "A crédito", hint: "Plazo 10 días" },
   { id: "CASH_FULL", label: "Contado $", hint: "Todo efectivo" },
-  { id: "BS_FULL", label: "Contado Bs.", hint: "Pago móvil / trans." },
+  { id: "BS_FULL", label: "Contado Bs.", hint: "Ref. normal" },
+  { id: "BS_FORANEO_FULL", label: "Contado Foráneo", hint: "Bs. foráneo" },
   { id: "MIXED_PARTIAL", label: "Abono / mixto", hint: "Parcial o combinado" },
 ];
 
@@ -135,6 +138,7 @@ export function evaluateInitialPayment(params: {
     description: line.description,
     totalRefCents: line.totalRefCents,
     totalDivisasCents: line.totalDivisasCents,
+    totalRefForaneoCents: line.totalRefForaneoCents ?? null,
     pendingRefCents: line.totalRefCents,
   }));
 
@@ -160,6 +164,40 @@ export function evaluateInitialPayment(params: {
         reference: state.bsReference,
       },
     ];
+  } else if (state.preset === "BS_FORANEO_FULL") {
+    const missingForaneo = lines.some(
+      (line) =>
+        line.totalRefForaneoCents === null ||
+        line.totalRefForaneoCents === undefined ||
+        line.totalRefForaneoCents <= 0n
+    );
+    if (missingForaneo) {
+      return {
+        isValid: false,
+        error:
+          "Todos los productos deben tener Precio Ref. Foráneo para usar Contado Foráneo.",
+        payload: null,
+        resultingTerm: "CREDITO",
+        remainingRefCents: totalRefCents,
+        remainingDivisasCents: totalDivisasCents,
+        canceledRefCents: 0n,
+      };
+    }
+    const totalForaneoCents = lines.reduce(
+      (acc, line) => acc + (line.totalRefForaneoCents ?? 0n),
+      0n
+    );
+    const fullBsForaneoCents = convertRefCentsToBsCents(
+      totalForaneoCents,
+      rateScaled
+    );
+    rawMethods = [
+      {
+        method: state.bsMethod,
+        amount: centsToDecimalString(fullBsForaneoCents),
+        reference: state.bsReference,
+      },
+    ];
   } else {
     rawMethods = state.mixedRows.map((row) => ({
       method: row.method,
@@ -181,14 +219,21 @@ export function evaluateInitialPayment(params: {
     };
   }
 
+  const isForaneoPreset = state.preset === "BS_FORANEO_FULL";
   const calc = calculatePaymentAllocation({
     lines: payableLines,
     bcvRate: rateScaled,
-    input: {
-      mode: "BY_AMOUNT",
-      cashUsdCents: methodsCheck.cashUsdCents,
-      bsCents: methodsCheck.bsCents,
-    },
+    input: isForaneoPreset
+      ? {
+          mode: "BY_PRODUCTS",
+          cashUsdLineIds: [],
+          bsForaneoLineIds: payableLines.map((l) => l.id),
+        }
+      : {
+          mode: "BY_AMOUNT",
+          cashUsdCents: methodsCheck.cashUsdCents,
+          bsCents: methodsCheck.bsCents,
+        },
   });
 
   if (!calc.ok) {
@@ -206,10 +251,16 @@ export function evaluateInitialPayment(params: {
   return {
     isValid: true,
     error: null,
-    payload: {
-      mode: "BY_AMOUNT",
-      methods: rawMethods,
-    },
+    payload: isForaneoPreset
+      ? {
+          mode: "BY_PRODUCTS",
+          methods: rawMethods,
+          bsForaneoLineIndexes: lines.map((_, idx) => idx),
+        }
+      : {
+          mode: "BY_AMOUNT",
+          methods: rawMethods,
+        },
     resultingTerm: calc.newNotePendingRefCents === 0n ? "CONTADO" : "CREDITO",
     remainingRefCents: calc.newNotePendingRefCents,
     remainingDivisasCents: calc.newNotePendingDivisasCents,
@@ -223,16 +274,18 @@ export interface InitialPaymentSectionProps {
   evaluation: InitialPaymentEvaluation;
   totalDivisasCents: Cents;
   totalBsCents: Cents;
+  totalBsForaneoCents?: Cents | null;
   disabled?: boolean;
 }
 
-// Bloque opcional de pago al emitir: contado ($) / contado (Bs.) / abono parcial o crédito 10 días (7.6)
+// Bloque opcional de pago al emitir: contado ($ / Bs. / Foráneo) / abono parcial o crédito 10 días (7.6)
 export function InitialPaymentSection({
   stepTitle = "4. Condición y pago al emitir",
   state,
   evaluation,
   totalDivisasCents,
   totalBsCents,
+  totalBsForaneoCents = null,
   disabled = false,
 }: InitialPaymentSectionProps) {
   const {
@@ -287,29 +340,33 @@ export function InitialPaymentSection({
       <div
         role="radiogroup"
         aria-label="Condición de pago al emitir"
-        className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+        className="grid grid-cols-2 gap-2 sm:grid-cols-5"
       >
         {PRESET_OPTIONS.map((opt) => {
           const active = preset === opt.id;
+          const foraneoUnavailable =
+            opt.id === "BS_FORANEO_FULL" && totalBsForaneoCents === null;
           return (
             <button
               key={opt.id}
               type="button"
               role="radio"
               aria-checked={active}
-              disabled={disabled}
+              disabled={disabled || foraneoUnavailable}
               onClick={() => setPreset(opt.id)}
               className={`cursor-pointer rounded-[var(--ps-radius-md)] border px-3 py-2.5 text-left transition ${
                 active
-                  ? "border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)]/70 shadow-xs ring-1 ring-[var(--ps-teal-border)]"
+                  ? opt.id === "BS_FORANEO_FULL"
+                    ? "border-indigo-300 bg-indigo-50/80 shadow-xs ring-1 ring-indigo-300"
+                    : "border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)]/70 shadow-xs ring-1 ring-[var(--ps-teal-border)]"
                   : "border-[var(--ps-border)] bg-white hover:bg-[var(--ps-surface-subtle)]"
-              } disabled:cursor-not-allowed disabled:opacity-60`}
+              } disabled:cursor-not-allowed disabled:opacity-55`}
             >
               <span className="block text-xs font-bold text-[var(--ps-text)]">
                 {opt.label}
               </span>
               <span className="block text-[11px] text-[var(--ps-text-secondary)]">
-                {opt.hint}
+                {foraneoUnavailable ? "Sin precio completo" : opt.hint}
               </span>
             </button>
           );
@@ -331,10 +388,31 @@ export function InitialPaymentSection({
         </div>
       ) : null}
 
-      {preset === "BS_FULL" ? (
-        <div className="space-y-3 rounded-[var(--ps-radius-md)] border border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)]/40 p-3.5">
-          <p className="text-xs font-medium text-[var(--ps-teal-800)] tabular-nums">
-            Pago de contado en bolívares: <strong>{formatBs(totalBsCents)}</strong>
+      {preset === "BS_FULL" || preset === "BS_FORANEO_FULL" ? (
+        <div
+          className={`space-y-3 rounded-[var(--ps-radius-md)] border p-3.5 ${
+            preset === "BS_FORANEO_FULL"
+              ? "border-indigo-200 bg-indigo-50/45"
+              : "border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)]/40"
+          }`}
+        >
+          <p
+            className={`text-xs font-medium tabular-nums ${
+              preset === "BS_FORANEO_FULL"
+                ? "text-indigo-800"
+                : "text-[var(--ps-teal-800)]"
+            }`}
+          >
+            {preset === "BS_FORANEO_FULL"
+              ? "Pago de contado en bolívares (Foráneo): "
+              : "Pago de contado en bolívares: "}
+            <strong>
+              {preset === "BS_FORANEO_FULL"
+                ? totalBsForaneoCents !== null
+                  ? formatBs(totalBsForaneoCents)
+                  : "—"
+                : formatBs(totalBsCents)}
+            </strong>
           </p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="block space-y-1">

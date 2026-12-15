@@ -607,6 +607,7 @@ export function DeliveryNoteDetailView({
                   clientName: note.clientName,
                   totalDivisas: note.totalDivisas,
                   totalBs: note.totalBs,
+                  totalBsForaneo: note.totalBsForaneo,
                   bcvRate: note.bcvRate,
                   pendingRefBalance: note.pendingRefBalance,
                   pendingDivisas: note.pendingDivisas,

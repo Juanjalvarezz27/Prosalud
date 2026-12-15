@@ -129,6 +129,8 @@ export function ConvertQuotePanel({
         description: line.description,
         totalRefCents: parseCents(line.totalRef),
         totalDivisasCents: parseCents(line.totalDivisas),
+        totalRefForaneoCents:
+          line.totalRefForaneo !== null ? parseCents(line.totalRefForaneo) : null,
       })),
       totalRefCents: parseCents(preview.totalRef),
       totalDivisasCents: parseCents(preview.totalDivisas),
@@ -301,9 +303,15 @@ export function ConvertQuotePanel({
         </div>
 
         {(() => {
-          const showDivisasTotal = paymentState.preset !== "BS_FULL";
-          const showBsTotal = paymentState.preset !== "CASH_FULL";
-          const showForaneoTotal = showBsTotal;
+          const showDivisasTotal =
+            paymentState.preset !== "BS_FULL" &&
+            paymentState.preset !== "BS_FORANEO_FULL";
+          const showBsTotal =
+            paymentState.preset !== "CASH_FULL" &&
+            paymentState.preset !== "BS_FORANEO_FULL";
+          const showForaneoTotal =
+            paymentState.preset !== "CASH_FULL" &&
+            paymentState.preset !== "BS_FULL";
           const visibleCards =
             (showDivisasTotal ? 1 : 0) +
             (showBsTotal ? 1 : 0) +
@@ -405,6 +413,11 @@ export function ConvertQuotePanel({
         evaluation={paymentEvaluation}
         totalDivisasCents={parseCents(preview.totalDivisas)}
         totalBsCents={parseCents(preview.newTotalBs)}
+        totalBsForaneoCents={
+          preview.newTotalBsForaneo !== null
+            ? parseCents(preview.newTotalBsForaneo)
+            : null
+        }
         disabled={submitting}
       />
 

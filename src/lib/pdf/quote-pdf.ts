@@ -372,7 +372,10 @@ export async function buildQuotePdf(
 
   // Resumen premium de totales (alineado a la derecha, tipográfico, sin cajas anidadas)
   const hasGlobalDiscount = quote.discountTotalRef > 0;
-  const totalsNeedHeight = hasGlobalDiscount ? 96 : 78;
+  const hasForaneoTotal =
+    quote.totalRefForaneo != null && quote.totalBsForaneo != null;
+  const totalsNeedHeight =
+    (hasGlobalDiscount ? 96 : 78) + (hasForaneoTotal ? 34 : 0);
   if (cursorY - totalsNeedHeight - 16 < PDF_LETTER.marginBottom) {
     page = pdfDoc.addPage([PDF_LETTER.width, PDF_LETTER.height]);
     cursorY = drawCompanyDocumentHeader(page, {
@@ -485,6 +488,45 @@ export async function buildQuotePdf(
     size: 15.5,
     color: PDF_COLORS.tealDark,
   });
+
+  if (hasForaneoTotal) {
+    tY -= 16;
+    page.drawLine({
+      start: { x: summaryX, y: tY },
+      end: { x: rightEdge, y: tY },
+      thickness: 0.5,
+      color: PDF_COLORS.border,
+    });
+    tY -= 18;
+
+    page.drawText("Total en Bs. (Foráneo)", {
+      x: summaryX,
+      y: tY + 4,
+      size: 9.2,
+      font: fonts.medium,
+      color: PDF_COLORS.textSecondary,
+    });
+    page.drawText(
+      safePdfText(
+        `Ref. Foráneo $${formatNumberVe(quote.totalRefForaneo!)} · Tasa ${bcvRateFormatted}`,
+        fonts.regular
+      ),
+      {
+        x: summaryX,
+        y: tY - 7,
+        size: 7.4,
+        font: fonts.regular,
+        color: PDF_COLORS.textSecondary,
+      }
+    );
+    drawRightAlignedText(page, `${formatNumberVe(quote.totalBsForaneo!)} Bs.`, {
+      rightX: rightEdge,
+      y: tY - 1,
+      font: fonts.bold,
+      size: 15.5,
+      color: PDF_COLORS.tealDark,
+    });
+  }
 
   drawPageFooters(pdfDoc, {
     company,

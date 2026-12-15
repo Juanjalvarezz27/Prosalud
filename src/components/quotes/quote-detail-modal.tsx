@@ -231,6 +231,7 @@ export function QuoteDetailModal({
                       clientName: quote.clientName,
                       totalDivisas: quote.totalDivisas,
                       totalBs: quote.totalBs,
+                      totalBsForaneo: quote.totalBsForaneo,
                       bcvRate: quote.bcvRate,
                       createdAt: quote.createdAt,
                       isConverted: quote.isConverted,

@@ -26,6 +26,7 @@ export interface QuoteWhatsAppMessageInput {
   clientName: string;
   totalDivisas: number;
   totalBs: number;
+  totalBsForaneo?: number | null;
   bcvRate: number;
   createdAt?: string | null;
   isConverted?: boolean;
@@ -39,6 +40,7 @@ export interface DeliveryNoteWhatsAppMessageInput {
   clientName: string;
   totalDivisas: number;
   totalBs: number;
+  totalBsForaneo?: number | null;
   bcvRate: number;
   pendingRefBalance: number;
   pendingDivisas: number;
@@ -129,6 +131,7 @@ export function buildQuoteWhatsAppMessage({
   clientName,
   totalDivisas,
   totalBs,
+  totalBsForaneo,
   bcvRate,
   createdAt,
   isConverted = false,
@@ -167,6 +170,9 @@ export function buildQuoteWhatsAppMessage({
     `*Cotización:* ${quoteNumber}`,
     `*Total en efectivo ($):* ${usdStr}`,
     `*Total en Bs.:* ${bsStr} _(Tasa BCV ${rateStr})_`,
+    ...(totalBsForaneo != null && totalBsForaneo > 0
+      ? [`*Total Bs. Foráneo:* ${formatNumberVe(totalBsForaneo)} Bs. _(Tasa BCV ${rateStr})_`]
+      : []),
     ...(validLabel ? [`*Válida hasta:* ${validLabel}`] : []),
   ];
 
@@ -185,6 +191,7 @@ export function buildDeliveryNoteWhatsAppMessage({
   clientName,
   totalDivisas,
   totalBs,
+  totalBsForaneo,
   bcvRate,
   pendingRefBalance,
   pendingDivisas,
@@ -267,6 +274,9 @@ export function buildDeliveryNoteWhatsAppMessage({
     `*Nota de Entrega:* N° ${noteNumber}`,
     `*Total en efectivo ($):* ${usdStr}`,
     `*Total en Bs.:* ${bsStr} _(Tasa BCV ${rateStr})_`,
+    ...(totalBsForaneo != null && totalBsForaneo > 0
+      ? [`*Total Bs. Foráneo:* ${formatNumberVe(totalBsForaneo)} Bs. _(Tasa BCV ${rateStr})_`]
+      : []),
     hasBalance
       ? `*Saldo pendiente:* ${pendingUsdStr} efec. $ o ${pendingRefStr} ref. _(vence el ${dueLabel})_`
       : `*Estado:* Pagada`,

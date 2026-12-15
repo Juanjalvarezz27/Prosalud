@@ -68,6 +68,7 @@ export function DeliveryNoteBuilder({
       description: line.description,
       totalRefCents: allocations[idx]?.netRefCents ?? 0n,
       totalDivisasCents: allocations[idx]?.netDivisasCents ?? 0n,
+      totalRefForaneoCents: allocations[idx]?.netForaneoCents ?? null,
     }));
     return evaluateInitialPayment({
       state: paymentState,
@@ -264,14 +265,26 @@ export function DeliveryNoteBuilder({
         evaluation={paymentEvaluation}
         totalDivisasCents={draft.totals.totalDivisasCents}
         totalBsCents={draft.totals.totalBsCents}
+        totalBsForaneoCents={draft.totals.totalBsForaneoCents}
         disabled={submitting}
       />
 
       {/* Pie sticky con totales inteligentes según condición de pago */}
       {(() => {
-        const showDivisasTotal = paymentState.preset !== "BS_FULL";
-        const showBsTotal = paymentState.preset !== "CASH_FULL";
-        const singleCurrency = !showDivisasTotal || !showBsTotal;
+        const showDivisasTotal =
+          paymentState.preset !== "BS_FULL" &&
+          paymentState.preset !== "BS_FORANEO_FULL";
+        const showBsTotal =
+          paymentState.preset !== "CASH_FULL" &&
+          paymentState.preset !== "BS_FORANEO_FULL";
+        const showForaneoTotal =
+          paymentState.preset !== "CASH_FULL" &&
+          paymentState.preset !== "BS_FULL";
+        const visibleCount =
+          (showDivisasTotal ? 1 : 0) +
+          (showBsTotal ? 1 : 0) +
+          (showForaneoTotal ? 1 : 0);
+        const singleCurrency = visibleCount === 1;
 
         return (
           <aside className="rounded-[var(--ps-radius-xl)] border border-[var(--ps-border)] bg-[#edf4f6]/95 p-4 shadow-lg backdrop-blur-xl lg:sticky lg:bottom-0 lg:z-20">
@@ -301,8 +314,8 @@ export function DeliveryNoteBuilder({
                     </p>
                   </div>
                 ) : null}
-                {showBsTotal ? (
-                  <div className="sm:px-5">
+                {showForaneoTotal ? (
+                  <div className={showDivisasTotal || showBsTotal ? "sm:px-5" : "sm:pr-5"}>
                     <p className="text-[11px] font-medium text-[var(--ps-text-secondary)]">
                       {draft.totals.totalForaneoCents !== null
                         ? `Bs Foráneo (${formatUsd(draft.totals.totalForaneoCents)} ref.)`
