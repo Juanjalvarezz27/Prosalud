@@ -9,6 +9,7 @@ import {
 } from "../dates.ts";
 import type { DeliveryNoteDetail } from "../delivery-notes/queries.ts";
 import { formatNumberVe } from "../format.ts";
+import { convertRefCentsToBsCents, parseCents, parseRate } from "../money.ts";
 import { embedCompanyLogo, loadPdfThemeFonts } from "./assets.ts";
 import {
   drawCompanyDocumentHeader,
@@ -362,7 +363,13 @@ export async function buildDeliveryNotePdf(
   note.items.forEach((item, index) => {
     const descLines = wrapText(item.description, fonts.medium, 8.3, TABLE_COLS.descMaxW);
     const hasDiscount = item.discountLineRef > 0;
-    const rowHeight = Math.max(23, descLines.length * 10.5 + (hasDiscount ? 11 : 0) + 11);
+    const hasForaneoItem =
+      item.priceReferencialForaneo != null && item.totalRefForaneo != null;
+    const extraMetaLines = (hasDiscount ? 1 : 0) + (hasForaneoItem ? 1 : 0);
+    const rowHeight = Math.max(
+      23,
+      descLines.length * 10.5 + extraMetaLines * 10.5 + 11
+    );
 
     ensureSpace(rowHeight, true);
 
@@ -423,6 +430,23 @@ export async function buildDeliveryNotePdf(
           color: PDF_COLORS.warnText,
         }
       );
+      lineY -= 10.5;
+    }
+
+    if (hasForaneoItem) {
+      page.drawText(
+        safePdfText(
+          `Ref. Foráneo: $${formatNumberVe(item.priceReferencialForaneo!)} unit. · $${formatNumberVe(item.totalRefForaneo!)} tot.`,
+          fonts.medium
+        ),
+        {
+          x: TABLE_COLS.descX,
+          y: lineY,
+          size: 7.2,
+          font: fonts.medium,
+          color: PDF_COLORS.tealDark,
+        }
+      );
     }
 
     drawRightAlignedText(page, `$${formatNumberVe(item.priceDivisas)}`, {
@@ -461,8 +485,21 @@ export async function buildDeliveryNotePdf(
   const hasGlobalDiscount = note.discountTotalRef > 0;
   const hasForaneoTotal =
     note.totalRefForaneo != null && note.totalBsForaneo != null;
+  const foraneoItems = note.items.filter((i) => i.totalRefForaneo != null);
+  let partialForaneoRef: number | null = null;
+  let partialForaneoBs: number | null = null;
+  if (!hasForaneoTotal && foraneoItems.length > 0 && note.bcvRate > 0) {
+    const refCents = foraneoItems.reduce(
+      (acc, i) => acc + parseCents(i.totalRefForaneo!.toFixed(2)),
+      0n
+    );
+    const bsCents = convertRefCentsToBsCents(refCents, parseRate(note.bcvRate));
+    partialForaneoRef = Number(refCents) / 100;
+    partialForaneoBs = Number(bsCents) / 100;
+  }
+  const hasAnyForaneoSummary = hasForaneoTotal || partialForaneoBs !== null;
   const totalsNeedHeight =
-    (hasGlobalDiscount ? 96 : 78) + (hasForaneoTotal ? 34 : 0);
+    (hasGlobalDiscount ? 96 : 78) + (hasAnyForaneoSummary ? 34 : 0);
   ensureSpace(totalsNeedHeight + 20, false);
 
   cursorY -= 16;
@@ -564,7 +601,13 @@ export async function buildDeliveryNotePdf(
     color: PDF_COLORS.tealDark,
   });
 
-  if (hasForaneoTotal) {
+  if (hasAnyForaneoSummary) {
+    const displayRef = hasForaneoTotal ? note.totalRefForaneo! : partialForaneoRef!;
+    const displayBs = hasForaneoTotal ? note.totalBsForaneo! : partialForaneoBs!;
+    const titleLabel = hasForaneoTotal
+      ? "Total en Bs. (Foráneo)"
+      : `Bs. Foráneo (${foraneoItems.length}/${note.items.length} prod.)`;
+
     tY -= 16;
     page.drawLine({
       start: { x: summaryX, y: tY },
@@ -574,7 +617,7 @@ export async function buildDeliveryNotePdf(
     });
     tY -= 18;
 
-    page.drawText("Total en Bs. (Foráneo)", {
+    page.drawText(safePdfText(titleLabel, fonts.medium), {
       x: summaryX,
       y: tY + 4,
       size: 9.2,
@@ -583,7 +626,7 @@ export async function buildDeliveryNotePdf(
     });
     page.drawText(
       safePdfText(
-        `Ref. Foráneo $${formatNumberVe(note.totalRefForaneo!)} · Tasa ${bcvRateFormatted}`,
+        `Ref. Foráneo $${formatNumberVe(displayRef)} · Tasa ${bcvRateFormatted}`,
         fonts.regular
       ),
       {
@@ -594,7 +637,7 @@ export async function buildDeliveryNotePdf(
         color: PDF_COLORS.textSecondary,
       }
     );
-    drawRightAlignedText(page, `${formatNumberVe(note.totalBsForaneo!)} Bs.`, {
+    drawRightAlignedText(page, `${formatNumberVe(displayBs)} Bs.`, {
       rightX: rightEdge,
       y: tY - 1,
       font: fonts.bold,

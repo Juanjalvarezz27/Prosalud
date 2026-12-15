@@ -8,6 +8,7 @@ import {
   getQuoteValidUntil,
 } from "../dates.ts";
 import { formatNumberVe } from "../format.ts";
+import { convertRefCentsToBsCents, parseCents, parseRate } from "../money.ts";
 import type { QuoteDetail } from "../quotes/queries.ts";
 import { embedCompanyLogo, loadPdfThemeFonts } from "./assets.ts";
 import {
@@ -265,7 +266,13 @@ export async function buildQuotePdf(
   quote.items.forEach((item, index) => {
     const descLines = wrapText(item.description, fonts.medium, 8.3, TABLE_COLS.descMaxW);
     const hasDiscount = item.discountLineRef > 0;
-    const rowHeight = Math.max(23, descLines.length * 10.5 + (hasDiscount ? 11 : 0) + 11);
+    const hasForaneoItem =
+      item.priceReferencialForaneo != null && item.totalRefForaneo != null;
+    const extraMetaLines = (hasDiscount ? 1 : 0) + (hasForaneoItem ? 1 : 0);
+    const rowHeight = Math.max(
+      23,
+      descLines.length * 10.5 + extraMetaLines * 10.5 + 11
+    );
 
     if (cursorY - rowHeight < PDF_LETTER.marginBottom + 12) {
       page = pdfDoc.addPage([PDF_LETTER.width, PDF_LETTER.height]);
@@ -336,6 +343,23 @@ export async function buildQuotePdf(
           color: PDF_COLORS.warnText,
         }
       );
+      lineY -= 10.5;
+    }
+
+    if (hasForaneoItem) {
+      page.drawText(
+        safePdfText(
+          `Ref. Foráneo: $${formatNumberVe(item.priceReferencialForaneo!)} unit. · $${formatNumberVe(item.totalRefForaneo!)} tot.`,
+          fonts.medium
+        ),
+        {
+          x: TABLE_COLS.descX,
+          y: lineY,
+          size: 7.2,
+          font: fonts.medium,
+          color: PDF_COLORS.tealDark,
+        }
+      );
     }
 
     drawRightAlignedText(page, `$${formatNumberVe(item.priceDivisas)}`, {
@@ -374,8 +398,21 @@ export async function buildQuotePdf(
   const hasGlobalDiscount = quote.discountTotalRef > 0;
   const hasForaneoTotal =
     quote.totalRefForaneo != null && quote.totalBsForaneo != null;
+  const foraneoItems = quote.items.filter((i) => i.totalRefForaneo != null);
+  let partialForaneoRef: number | null = null;
+  let partialForaneoBs: number | null = null;
+  if (!hasForaneoTotal && foraneoItems.length > 0 && quote.bcvRate > 0) {
+    const refCents = foraneoItems.reduce(
+      (acc, i) => acc + parseCents(i.totalRefForaneo!.toFixed(2)),
+      0n
+    );
+    const bsCents = convertRefCentsToBsCents(refCents, parseRate(quote.bcvRate));
+    partialForaneoRef = Number(refCents) / 100;
+    partialForaneoBs = Number(bsCents) / 100;
+  }
+  const hasAnyForaneoSummary = hasForaneoTotal || partialForaneoBs !== null;
   const totalsNeedHeight =
-    (hasGlobalDiscount ? 96 : 78) + (hasForaneoTotal ? 34 : 0);
+    (hasGlobalDiscount ? 96 : 78) + (hasAnyForaneoSummary ? 34 : 0);
   if (cursorY - totalsNeedHeight - 16 < PDF_LETTER.marginBottom) {
     page = pdfDoc.addPage([PDF_LETTER.width, PDF_LETTER.height]);
     cursorY = drawCompanyDocumentHeader(page, {
@@ -489,7 +526,13 @@ export async function buildQuotePdf(
     color: PDF_COLORS.tealDark,
   });
 
-  if (hasForaneoTotal) {
+  if (hasAnyForaneoSummary) {
+    const displayRef = hasForaneoTotal ? quote.totalRefForaneo! : partialForaneoRef!;
+    const displayBs = hasForaneoTotal ? quote.totalBsForaneo! : partialForaneoBs!;
+    const titleLabel = hasForaneoTotal
+      ? "Total en Bs. (Foráneo)"
+      : `Bs. Foráneo (${foraneoItems.length}/${quote.items.length} prod.)`;
+
     tY -= 16;
     page.drawLine({
       start: { x: summaryX, y: tY },
@@ -499,7 +542,7 @@ export async function buildQuotePdf(
     });
     tY -= 18;
 
-    page.drawText("Total en Bs. (Foráneo)", {
+    page.drawText(safePdfText(titleLabel, fonts.medium), {
       x: summaryX,
       y: tY + 4,
       size: 9.2,
@@ -508,7 +551,7 @@ export async function buildQuotePdf(
     });
     page.drawText(
       safePdfText(
-        `Ref. Foráneo $${formatNumberVe(quote.totalRefForaneo!)} · Tasa ${bcvRateFormatted}`,
+        `Ref. Foráneo $${formatNumberVe(displayRef)} · Tasa ${bcvRateFormatted}`,
         fonts.regular
       ),
       {
@@ -519,7 +562,7 @@ export async function buildQuotePdf(
         color: PDF_COLORS.textSecondary,
       }
     );
-    drawRightAlignedText(page, `${formatNumberVe(quote.totalBsForaneo!)} Bs.`, {
+    drawRightAlignedText(page, `${formatNumberVe(displayBs)} Bs.`, {
       rightX: rightEdge,
       y: tY - 1,
       font: fonts.bold,

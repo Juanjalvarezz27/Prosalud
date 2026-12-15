@@ -33,6 +33,7 @@ import {
 } from "@/src/lib/dates";
 import {
   buildDeliveryNoteWhatsAppMessage,
+  buildPartialForaneoWhatsAppLabel,
   resolvePublicDocUrl,
 } from "@/src/lib/whatsapp/share";
 import { formatNumberVe } from "@/src/lib/format";
@@ -608,6 +609,10 @@ export function DeliveryNoteDetailView({
                   totalDivisas: note.totalDivisas,
                   totalBs: note.totalBs,
                   totalBsForaneo: note.totalBsForaneo,
+                  partialForaneoLabel:
+                    note.totalBsForaneo == null
+                      ? buildPartialForaneoWhatsAppLabel(note.items, note.bcvRate)
+                      : null,
                   bcvRate: note.bcvRate,
                   pendingRefBalance: note.pendingRefBalance,
                   pendingDivisas: note.pendingDivisas,

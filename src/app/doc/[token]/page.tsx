@@ -18,6 +18,12 @@ import {
 } from "@/src/lib/delivery-notes/queries";
 import { formatNumberVe } from "@/src/lib/format";
 import {
+  centsToNumber,
+  convertRefCentsToBsCents,
+  parseCents,
+  parseRate,
+} from "@/src/lib/money";
+import {
   getQuoteDetail,
   getQuoteDetailByNumber,
 } from "@/src/lib/quotes/queries";
@@ -207,35 +213,83 @@ async function PublicDocContent({ params }: PublicDocPageProps) {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 tabular-nums">
-              <div className="ps-inset rounded-2xl p-4">
-                <p className="text-xs text-[var(--ps-text-secondary)]">
-                  Total en efectivo $
-                </p>
-                <p className="mt-1 text-xl font-bold text-[var(--ps-green-800)]">
-                  ${formatNumberVe(quote.totalDivisas)}
-                </p>
-              </div>
-              <div className="ps-inset rounded-2xl p-4">
-                <p className="text-xs text-[var(--ps-text-secondary)]">
-                  Total en Bolívares
-                </p>
-                <p className="mt-1 text-xl font-bold text-[var(--ps-teal-700)]">
-                  {formatNumberVe(quote.totalBs)} Bs.
-                </p>
-                <p className="mt-0.5 text-[11px] text-[var(--ps-text-secondary)]">
-                  Tasa BCV {formatNumberVe(quote.bcvRate, 2)} Bs/$
-                </p>
-              </div>
-              <div className="ps-inset rounded-2xl p-4">
-                <p className="text-xs text-[var(--ps-text-secondary)]">Vigencia</p>
-                <p className="mt-1 text-sm font-semibold text-[var(--ps-text)]">
-                  {quote.isConverted
-                    ? `Convertida en Nota N° ${quote.convertedToNoteNumber ?? ""}`
-                    : `Válida hasta el ${formatDateVe(getCaracasDayStartUtc(validUntilIso))}`}
-                </p>
-              </div>
-            </div>
+            {(() => {
+              const foraneoItems = quote.items.filter(
+                (i) => i.totalRefForaneo != null
+              );
+              let partialForaneoBs: number | null = null;
+              if (
+                quote.totalBsForaneo == null &&
+                foraneoItems.length > 0 &&
+                quote.bcvRate > 0
+              ) {
+                const refCents = foraneoItems.reduce(
+                  (acc, i) => acc + parseCents(i.totalRefForaneo!.toFixed(2)),
+                  0n
+                );
+                partialForaneoBs = centsToNumber(
+                  convertRefCentsToBsCents(refCents, parseRate(quote.bcvRate))
+                );
+              }
+              const showForaneo =
+                quote.totalBsForaneo != null || partialForaneoBs !== null;
+
+              return (
+                <div
+                  className={`grid grid-cols-1 gap-3 tabular-nums ${
+                    showForaneo ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"
+                  }`}
+                >
+                  <div className="ps-inset rounded-2xl p-4">
+                    <p className="text-xs text-[var(--ps-text-secondary)]">
+                      Total en efectivo $
+                    </p>
+                    <p className="mt-1 text-xl font-bold text-[var(--ps-green-800)]">
+                      ${formatNumberVe(quote.totalDivisas)}
+                    </p>
+                  </div>
+                  <div className="ps-inset rounded-2xl p-4">
+                    <p className="text-xs text-[var(--ps-text-secondary)]">
+                      Total en Bolívares
+                    </p>
+                    <p className="mt-1 text-xl font-bold text-[var(--ps-teal-700)]">
+                      {formatNumberVe(quote.totalBs)} Bs.
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[var(--ps-text-secondary)]">
+                      Tasa BCV {formatNumberVe(quote.bcvRate, 2)} Bs/$
+                    </p>
+                  </div>
+                  {showForaneo ? (
+                    <div className="ps-inset rounded-2xl p-4">
+                      <p className="text-xs text-[var(--ps-text-secondary)]">
+                        {quote.totalBsForaneo != null
+                          ? "Total Bs. Foráneo"
+                          : `Bs. Foráneo (${foraneoItems.length}/${quote.items.length})`}
+                      </p>
+                      <p className="mt-1 text-xl font-bold text-indigo-700">
+                        {formatNumberVe(
+                          quote.totalBsForaneo ?? partialForaneoBs ?? 0
+                        )}{" "}
+                        Bs.
+                      </p>
+                      <p className="mt-0.5 truncate text-[11px] text-[var(--ps-text-secondary)]">
+                        {quote.totalBsForaneo != null
+                          ? `Tasa BCV ${formatNumberVe(quote.bcvRate, 2)} Bs/$`
+                          : `Solo ${foraneoItems[0].description}${foraneoItems.length > 1 ? ` (+${foraneoItems.length - 1})` : ""}`}
+                      </p>
+                    </div>
+                  ) : null}
+                  <div className="ps-inset rounded-2xl p-4">
+                    <p className="text-xs text-[var(--ps-text-secondary)]">Vigencia</p>
+                    <p className="mt-1 text-sm font-semibold text-[var(--ps-text)]">
+                      {quote.isConverted
+                        ? `Convertida en Nota N° ${quote.convertedToNoteNumber ?? ""}`
+                        : `Válida hasta el ${formatDateVe(getCaracasDayStartUtc(validUntilIso))}`}
+                    </p>
+                  </div>
+                </div>
+              );
+            })()}
 
             <DesktopPdfFrame
               src={pdfInlineUrl}
@@ -336,12 +390,39 @@ async function PublicDocContent({ params }: PublicDocPageProps) {
               note.status === "PAID" && note.paidBreakdown?.mode === "BS";
             const showDivisasTotal = !isPaidSingleBs;
             const showBsTotal = !isPaidSingleCash;
-            const singleCurrency = !showDivisasTotal || !showBsTotal;
+
+            const foraneoItems = note.items.filter((i) => i.totalRefForaneo != null);
+            let partialForaneoBs: number | null = null;
+            if (
+              note.totalBsForaneo == null &&
+              foraneoItems.length > 0 &&
+              note.bcvRate > 0
+            ) {
+              const refCents = foraneoItems.reduce(
+                (acc, i) => acc + parseCents(i.totalRefForaneo!.toFixed(2)),
+                0n
+              );
+              partialForaneoBs = centsToNumber(
+                convertRefCentsToBsCents(refCents, parseRate(note.bcvRate))
+              );
+            }
+            const showForaneoTotal =
+              showBsTotal &&
+              (note.totalBsForaneo != null || partialForaneoBs !== null);
+            const totalCards =
+              (showDivisasTotal ? 1 : 0) +
+              (showBsTotal ? 1 : 0) +
+              (showForaneoTotal ? 1 : 0) +
+              1;
 
             return (
               <div
                 className={`grid grid-cols-1 gap-3 tabular-nums ${
-                  singleCurrency ? "sm:grid-cols-2" : "sm:grid-cols-3"
+                  totalCards >= 4
+                    ? "sm:grid-cols-2 lg:grid-cols-4"
+                    : totalCards === 3
+                      ? "sm:grid-cols-3"
+                      : "sm:grid-cols-2"
                 }`}
               >
                 {showDivisasTotal ? (
@@ -364,6 +445,26 @@ async function PublicDocContent({ params }: PublicDocPageProps) {
                     </p>
                     <p className="mt-0.5 text-[11px] text-[var(--ps-text-secondary)]">
                       Tasa BCV {formatNumberVe(note.bcvRate, 2)} Bs/$
+                    </p>
+                  </div>
+                ) : null}
+                {showForaneoTotal ? (
+                  <div className="ps-inset rounded-2xl p-4">
+                    <p className="text-xs text-[var(--ps-text-secondary)]">
+                      {note.totalBsForaneo != null
+                        ? "Total Bs. Foráneo"
+                        : `Bs. Foráneo (${foraneoItems.length}/${note.items.length})`}
+                    </p>
+                    <p className="mt-1 text-xl font-bold text-indigo-700">
+                      {formatNumberVe(
+                        note.totalBsForaneo ?? partialForaneoBs ?? 0
+                      )}{" "}
+                      Bs.
+                    </p>
+                    <p className="mt-0.5 truncate text-[11px] text-[var(--ps-text-secondary)]">
+                      {note.totalBsForaneo != null
+                        ? `Tasa BCV ${formatNumberVe(note.bcvRate, 2)} Bs/$`
+                        : `Solo ${foraneoItems[0].description}${foraneoItems.length > 1 ? ` (+${foraneoItems.length - 1})` : ""}`}
                     </p>
                   </div>
                 ) : null}

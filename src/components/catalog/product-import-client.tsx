@@ -340,6 +340,21 @@ export function ProductImportClient({
           ),
       },
       {
+        key: "priceReferencialForaneo",
+        header: "Ref. Foráneo",
+        align: "right",
+        cellClassName: "ps-tabular whitespace-nowrap text-xs",
+        render: (row) =>
+          row.priceDiff?.foraneoChanged ? (
+            <span className="font-semibold text-indigo-700">
+              {formatOptUsd(row.priceDiff.previousForaneo)} →{" "}
+              {formatOptUsd(row.priceDiff.nextForaneo)}
+            </span>
+          ) : (
+            formatOptUsd(row.priceReferencialForaneo)
+          ),
+      },
+      {
         key: "priceStatus",
         header: "Precio",
         render: (row) =>

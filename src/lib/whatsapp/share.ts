@@ -21,12 +21,30 @@ import { notify } from "../notify.ts";
 
 export const WHATSAPP_MESSAGE_VARIANT_COUNT = 10;
 
+// Resume el monto parcial en Bs. Foráneo cuando solo algunos productos del documento tienen tarifa foránea
+export function buildPartialForaneoWhatsAppLabel(
+  items: Array<{ description: string; totalRefForaneo?: number | null }>,
+  bcvRate: number
+): string | null {
+  if (bcvRate <= 0) return null;
+  const withForaneo = items.filter((i) => i.totalRefForaneo != null);
+  if (withForaneo.length === 0 || withForaneo.length === items.length) return null;
+  const refCents = withForaneo.reduce(
+    (acc, i) => acc + parseCents(i.totalRefForaneo!.toFixed(2)),
+    0n
+  );
+  const bsCents = convertRefCentsToBsCents(refCents, parseRate(bcvRate));
+  const extra = withForaneo.length > 1 ? ` +${withForaneo.length - 1}` : "";
+  return `${formatNumberVe(centsToNumber(bsCents))} Bs. _(${withForaneo.length}/${items.length} prod.: ${withForaneo[0].description}${extra})_`;
+}
+
 export interface QuoteWhatsAppMessageInput {
   quoteNumber: string;
   clientName: string;
   totalDivisas: number;
   totalBs: number;
   totalBsForaneo?: number | null;
+  partialForaneoLabel?: string | null;
   bcvRate: number;
   createdAt?: string | null;
   isConverted?: boolean;
@@ -41,6 +59,7 @@ export interface DeliveryNoteWhatsAppMessageInput {
   totalDivisas: number;
   totalBs: number;
   totalBsForaneo?: number | null;
+  partialForaneoLabel?: string | null;
   bcvRate: number;
   pendingRefBalance: number;
   pendingDivisas: number;
@@ -132,6 +151,7 @@ export function buildQuoteWhatsAppMessage({
   totalDivisas,
   totalBs,
   totalBsForaneo,
+  partialForaneoLabel,
   bcvRate,
   createdAt,
   isConverted = false,
@@ -172,7 +192,9 @@ export function buildQuoteWhatsAppMessage({
     `*Total en Bs.:* ${bsStr} _(Tasa BCV ${rateStr})_`,
     ...(totalBsForaneo != null && totalBsForaneo > 0
       ? [`*Total Bs. Foráneo:* ${formatNumberVe(totalBsForaneo)} Bs. _(Tasa BCV ${rateStr})_`]
-      : []),
+      : partialForaneoLabel
+        ? [`*Bs. Foráneo:* ${partialForaneoLabel}`]
+        : []),
     ...(validLabel ? [`*Válida hasta:* ${validLabel}`] : []),
   ];
 
@@ -192,6 +214,7 @@ export function buildDeliveryNoteWhatsAppMessage({
   totalDivisas,
   totalBs,
   totalBsForaneo,
+  partialForaneoLabel,
   bcvRate,
   pendingRefBalance,
   pendingDivisas,
@@ -276,7 +299,9 @@ export function buildDeliveryNoteWhatsAppMessage({
     `*Total en Bs.:* ${bsStr} _(Tasa BCV ${rateStr})_`,
     ...(totalBsForaneo != null && totalBsForaneo > 0
       ? [`*Total Bs. Foráneo:* ${formatNumberVe(totalBsForaneo)} Bs. _(Tasa BCV ${rateStr})_`]
-      : []),
+      : partialForaneoLabel
+        ? [`*Bs. Foráneo:* ${partialForaneoLabel}`]
+        : []),
     hasBalance
       ? `*Saldo pendiente:* ${pendingUsdStr} efec. $ o ${pendingRefStr} ref. _(vence el ${dueLabel})_`
       : `*Estado:* Pagada`,

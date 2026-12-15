@@ -15,6 +15,7 @@ import { notify } from "@/src/lib/notify";
 import type { DeliveryNoteDetail } from "@/src/lib/delivery-notes/queries";
 import {
   buildDeliveryNoteWhatsAppMessage,
+  buildPartialForaneoWhatsAppLabel,
   resolvePublicDocUrl,
 } from "@/src/lib/whatsapp/share";
 import { RegisterPaymentModal } from "./register-payment-modal";
@@ -174,6 +175,10 @@ export function DeliveryNoteDetailModal({
                       totalDivisas: note.totalDivisas,
                       totalBs: note.totalBs,
                       totalBsForaneo: note.totalBsForaneo,
+                      partialForaneoLabel:
+                        note.totalBsForaneo == null
+                          ? buildPartialForaneoWhatsAppLabel(note.items, note.bcvRate)
+                          : null,
                       bcvRate: note.bcvRate,
                       pendingRefBalance: note.pendingRefBalance,
                       pendingDivisas: note.pendingDivisas,

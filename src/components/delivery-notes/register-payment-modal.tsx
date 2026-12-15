@@ -398,6 +398,7 @@ export function PaymentCollectionForm({
     pendingLines,
     cashLineIds,
     bsLineIds,
+    bsForaneoLineIds,
     bsMethodsDraft,
     amountMethods,
     manualCashOrder,

@@ -33,6 +33,7 @@ import {
 } from "@/src/lib/money";
 import type { QuoteDetail } from "@/src/lib/quotes/queries";
 import {
+  buildPartialForaneoWhatsAppLabel,
   buildQuoteWhatsAppMessage,
   resolvePublicDocUrl,
 } from "@/src/lib/whatsapp/share";
@@ -369,6 +370,10 @@ export function QuoteDetailView({
                   totalDivisas: quote.totalDivisas,
                   totalBs: quote.totalBs,
                   totalBsForaneo: quote.totalBsForaneo,
+                  partialForaneoLabel:
+                    quote.totalBsForaneo == null
+                      ? buildPartialForaneoWhatsAppLabel(quote.items, quote.bcvRate)
+                      : null,
                   bcvRate: quote.bcvRate,
                   createdAt: quote.createdAt,
                   isConverted: quote.isConverted,
