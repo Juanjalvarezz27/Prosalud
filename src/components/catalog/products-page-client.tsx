@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FileSpreadsheet, Plus, Tag } from "lucide-react";
+import { Calculator, FileSpreadsheet, Plus, Tag } from "lucide-react";
 import { AppShell } from "@/src/components/layout/app-shell";
 import { ProductsList } from "@/src/components/catalog/products-list";
 import { ProductFormModal } from "@/src/components/catalog/product-form-modal";
@@ -39,6 +39,13 @@ export function ProductsPageClient({
 
   const headerActions = canManage ? (
     <div className="grid w-full grid-cols-1 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:justify-end">
+      <Link
+        href="/productos/costos"
+        className="ps-pressable inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-[var(--ps-radius-md)] border border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)]/60 px-3 py-1.5 text-xs font-semibold text-[var(--ps-teal-700)] shadow-xs transition hover:bg-[var(--ps-teal-soft)] sm:min-h-8 sm:w-auto sm:py-0"
+      >
+        <Calculator className="h-3.5 w-3.5" aria-hidden="true" />
+        Estructura de costos
+      </Link>
       <Button
         variant="outline"
         size="sm"

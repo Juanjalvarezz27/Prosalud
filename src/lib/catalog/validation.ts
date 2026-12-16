@@ -1,5 +1,9 @@
 import { centsToDecimalString, parseCents } from "../money.ts";
 import {
+  validateCostStructureInput,
+  type CostStructureFields,
+} from "./cost-structure.ts";
+import {
   cleanCatalogText,
   computePriceStatus,
   normalizeCatalogKey,
@@ -13,7 +17,7 @@ export interface ValidatedCategoryInput {
   normalizedName: string;
 }
 
-export interface ValidatedProductInput {
+export interface ValidatedProductInput extends CostStructureFields {
   description: string;
   normalizedDescription: string;
   priceDivisas: string | null;
@@ -87,6 +91,10 @@ export function validateProductInput(input: {
   priceDivisas?: unknown;
   priceReferencial?: unknown;
   priceReferencialForaneo?: unknown;
+  costUsd?: unknown;
+  marginDivisasPct?: unknown;
+  refGapPct?: unknown;
+  foraneoGapPct?: unknown;
 }): ValidationResult<ValidatedProductInput> {
   const rawDesc = typeof input.description === "string" ? input.description : "";
   const description = cleanCatalogText(rawDesc);
@@ -110,6 +118,14 @@ export function validateProductInput(input: {
   );
   if (!foraneoRes.ok) return foraneoRes;
 
+  const costRes = validateCostStructureInput({
+    costUsd: input.costUsd,
+    marginDivisasPct: input.marginDivisasPct,
+    refGapPct: input.refGapPct,
+    foraneoGapPct: input.foraneoGapPct,
+  });
+  if (!costRes.ok) return costRes;
+
   const priceStatus = computePriceStatus(divisasRes.data, refRes.data);
 
   return {
@@ -120,6 +136,7 @@ export function validateProductInput(input: {
       priceDivisas: divisasRes.data,
       priceReferencial: refRes.data,
       priceReferencialForaneo: foraneoRes.data,
+      ...costRes.data,
       priceStatus,
     },
   };

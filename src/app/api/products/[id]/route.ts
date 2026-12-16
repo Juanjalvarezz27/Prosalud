@@ -6,6 +6,7 @@ import {
 } from "@/src/lib/api/http";
 import { prisma } from "@/src/lib/prisma";
 import { requireApiPermission } from "@/src/lib/auth/current-user";
+import { hasPermission } from "@/src/lib/auth/permissions";
 import { hasProductDocuments } from "@/src/lib/catalog/deletion";
 import { computeProductPriceSummary } from "@/src/lib/catalog/pricing";
 import { getProductDetailById } from "@/src/lib/catalog/queries";
@@ -25,8 +26,9 @@ export async function GET(_request: NextRequest, context: RouteContext) {
     }
 
     const { id } = await context.params;
+    const includeCosts = hasPermission(auth.user.role, "products:manage");
     const [product, bcv] = await Promise.all([
-      getProductDetailById(id),
+      getProductDetailById(id, { includeCosts }),
       getBcvIndicatorData(false),
     ]);
 
@@ -164,6 +166,10 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       priceDivisas?: unknown;
       priceReferencial?: unknown;
       priceReferencialForaneo?: unknown;
+      costUsd?: unknown;
+      marginDivisasPct?: unknown;
+      refGapPct?: unknown;
+      foraneoGapPct?: unknown;
       isActive?: unknown;
     } | null;
 
@@ -224,6 +230,10 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       priceDivisas: body?.priceDivisas,
       priceReferencial: body?.priceReferencial,
       priceReferencialForaneo: body?.priceReferencialForaneo,
+      costUsd: body?.costUsd,
+      marginDivisasPct: body?.marginDivisasPct,
+      refGapPct: body?.refGapPct,
+      foraneoGapPct: body?.foraneoGapPct,
     });
 
     if (!validated.ok) {
@@ -278,6 +288,10 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
           priceDivisas: validated.data.priceDivisas,
           priceReferencial: validated.data.priceReferencial,
           priceReferencialForaneo: validated.data.priceReferencialForaneo,
+          costUsd: validated.data.costUsd,
+          marginDivisasPct: validated.data.marginDivisasPct,
+          refGapPct: validated.data.refGapPct,
+          foraneoGapPct: validated.data.foraneoGapPct,
           priceStatus: validated.data.priceStatus,
         },
         select: {
@@ -288,6 +302,10 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
           priceDivisas: true,
           priceReferencial: true,
           priceReferencialForaneo: true,
+          costUsd: true,
+          marginDivisasPct: true,
+          refGapPct: true,
+          foraneoGapPct: true,
           priceStatus: true,
           isActive: true,
           updatedAt: true,
@@ -317,6 +335,14 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
           : null,
         priceReferencialForaneo: updated.priceReferencialForaneo
           ? updated.priceReferencialForaneo.toFixed(2)
+          : null,
+        costUsd: updated.costUsd ? updated.costUsd.toFixed(2) : null,
+        marginDivisasPct: updated.marginDivisasPct
+          ? updated.marginDivisasPct.toFixed(2)
+          : null,
+        refGapPct: updated.refGapPct ? updated.refGapPct.toFixed(2) : null,
+        foraneoGapPct: updated.foraneoGapPct
+          ? updated.foraneoGapPct.toFixed(2)
           : null,
         priceStatus: updated.priceStatus,
         isActive: updated.isActive,

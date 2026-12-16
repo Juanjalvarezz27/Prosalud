@@ -36,12 +36,15 @@ async function AuthorizedProductsContent({ searchParams }: ProductosPageProps) {
   }
 
   const resolvedParams = await searchParams;
-  const initialData = await listProductsPaginated(resolvedParams);
+  const canManage = hasPermission(user.role, "products:manage");
+  const initialData = await listProductsPaginated(resolvedParams, {
+    includeCosts: canManage,
+  });
 
   return (
     <ProductsPageClient
       initialData={initialData}
-      canManage={hasPermission(user.role, "products:manage")}
+      canManage={canManage}
       bcvIndicator={bcvIndicator}
       userName={user.name}
       userRole={userRole}

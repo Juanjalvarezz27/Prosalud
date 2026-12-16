@@ -19,6 +19,10 @@ export interface ProductListItem {
   priceDivisas: string | null;
   priceReferencial: string | null;
   priceReferencialForaneo: string | null;
+  costUsd?: string | null;
+  marginDivisasPct?: string | null;
+  refGapPct?: string | null;
+  foraneoGapPct?: string | null;
   priceStatus: ProductPriceStatus;
   isActive: boolean;
   updatedAt: string;
@@ -65,8 +69,10 @@ export interface ProductDetailItem extends ProductListItem {
 
 // Consulta paginada real en servidor para el catálogo de productos (3.2)
 export async function listProductsPaginated(
-  searchParams?: RawSearchParams
+  searchParams?: RawSearchParams,
+  options?: { includeCosts?: boolean }
 ): Promise<ProductListResponse> {
+  const includeCosts = options?.includeCosts === true;
   const { page, pageSize, where, filters } = parseProductListFilters(searchParams);
   const { skip, take } = getPrismaPagination({ page, pageSize });
 
@@ -86,6 +92,10 @@ export async function listProductsPaginated(
         priceDivisas: true,
         priceReferencial: true,
         priceReferencialForaneo: true,
+        costUsd: includeCosts,
+        marginDivisasPct: includeCosts,
+        refGapPct: includeCosts,
+        foraneoGapPct: includeCosts,
         priceStatus: true,
         isActive: true,
         updatedAt: true,
@@ -114,6 +124,18 @@ export async function listProductsPaginated(
     priceReferencialForaneo: row.priceReferencialForaneo
       ? row.priceReferencialForaneo.toFixed(2)
       : null,
+    ...(includeCosts
+      ? {
+          costUsd: row.costUsd ? row.costUsd.toFixed(2) : null,
+          marginDivisasPct: row.marginDivisasPct
+            ? row.marginDivisasPct.toFixed(2)
+            : null,
+          refGapPct: row.refGapPct ? row.refGapPct.toFixed(2) : null,
+          foraneoGapPct: row.foraneoGapPct
+            ? row.foraneoGapPct.toFixed(2)
+            : null,
+        }
+      : {}),
     priceStatus: row.priceStatus,
     isActive: row.isActive,
     updatedAt: row.updatedAt.toISOString(),
@@ -174,8 +196,10 @@ export async function listProductCategoryGroups(
 
 // Consulta de detalle de un producto por ID para vista y API (3.3)
 export async function getProductDetailById(
-  id: string
+  id: string,
+  options?: { includeCosts?: boolean }
 ): Promise<ProductDetailItem | null> {
+  const includeCosts = options?.includeCosts === true;
   const row = await prisma.product.findUnique({
     where: { id },
     select: {
@@ -191,6 +215,10 @@ export async function getProductDetailById(
       priceDivisas: true,
       priceReferencial: true,
       priceReferencialForaneo: true,
+      costUsd: includeCosts,
+      marginDivisasPct: includeCosts,
+      refGapPct: includeCosts,
+      foraneoGapPct: includeCosts,
       priceStatus: true,
       isActive: true,
       createdAt: true,
@@ -219,6 +247,18 @@ export async function getProductDetailById(
     priceReferencialForaneo: row.priceReferencialForaneo
       ? row.priceReferencialForaneo.toFixed(2)
       : null,
+    ...(includeCosts
+      ? {
+          costUsd: row.costUsd ? row.costUsd.toFixed(2) : null,
+          marginDivisasPct: row.marginDivisasPct
+            ? row.marginDivisasPct.toFixed(2)
+            : null,
+          refGapPct: row.refGapPct ? row.refGapPct.toFixed(2) : null,
+          foraneoGapPct: row.foraneoGapPct
+            ? row.foraneoGapPct.toFixed(2)
+            : null,
+        }
+      : {}),
     priceStatus: row.priceStatus,
     isActive: row.isActive,
     createdAt: row.createdAt.toISOString(),

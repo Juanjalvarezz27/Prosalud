@@ -194,71 +194,60 @@ export function ProductDetailContent({
             Precios actuales del catálogo y su equivalente en bolívares.
           </p>
         </div>
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3.5">
-          <article className="rounded-[var(--ps-radius-md)] border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)]/65 p-3 sm:rounded-[var(--ps-radius-lg)] sm:p-5 sm:shadow-xs">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ps-green-800)] sm:text-xs sm:normal-case sm:tracking-normal">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-3.5">
+          {/* Card 1: Divisas */}
+          <article className="rounded-[var(--ps-radius-md)] border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)]/65 p-3.5 sm:rounded-[var(--ps-radius-lg)] sm:p-5 sm:shadow-xs">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--ps-green-800)] sm:text-xs sm:normal-case sm:tracking-normal">
               Divisas ($)
             </p>
-            <p className="ps-tabular mt-1 text-xl font-bold tracking-tight text-[var(--ps-green-800)] sm:mt-3 sm:text-3xl sm:font-semibold">
+            <p className="ps-tabular mt-1.5 text-2xl font-bold tracking-tight text-[var(--ps-green-800)] sm:mt-3 sm:text-3xl sm:font-semibold">
               {pricing.divisasFormatted ?? "—"}
             </p>
-            <p className="mt-1.5 hidden text-xs leading-relaxed text-[var(--ps-text-secondary)] sm:block">
+            <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--ps-text-secondary)] sm:mt-2 sm:text-xs">
               {pricing.divisasFormatted
                 ? "Precio para pagos en divisas."
                 : "Todavía no tiene precio en divisas."}
             </p>
           </article>
 
-          <article className="rounded-[var(--ps-radius-md)] border border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)]/65 p-3 sm:rounded-[var(--ps-radius-lg)] sm:p-5 sm:shadow-xs">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ps-teal-700)] sm:text-xs sm:normal-case sm:tracking-normal">
-              Referencial ($)
+          {/* Card 2: Bolívares (Ref.) con su precio Ref. ($) integrado */}
+          <article className="rounded-[var(--ps-radius-md)] border border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)]/60 p-3.5 sm:rounded-[var(--ps-radius-lg)] sm:p-5 sm:shadow-xs">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--ps-teal-700)] sm:text-xs sm:normal-case sm:tracking-normal">
+                Bolívares (Ref.)
+              </p>
+              {pricing.referencialFormatted ? (
+                <span className="ps-tabular rounded-full border border-[var(--ps-teal-border)] bg-white/85 px-2 py-0.5 text-[11px] font-semibold text-[var(--ps-teal-700)]">
+                  {pricing.referencialFormatted} ref.
+                </span>
+              ) : null}
+            </div>
+            <p className="ps-tabular mt-1.5 text-2xl font-bold tracking-tight text-[var(--ps-teal-700)] sm:mt-3 sm:text-3xl sm:font-semibold">
+              {pricing.referencialBsFormatted ?? pricing.referencialFormatted ?? "—"}
             </p>
-            <p className="ps-tabular mt-1 text-xl font-bold tracking-tight text-[var(--ps-teal-700)] sm:mt-3 sm:text-3xl sm:font-semibold">
-              {pricing.referencialFormatted ?? "—"}
-            </p>
-            <p className="mt-1.5 hidden text-xs leading-relaxed text-[var(--ps-text-secondary)] sm:block">
-              {pricing.referencialFormatted
-                ? "Precio de referencia del catálogo."
-                : "Todavía no tiene precio referencial."}
-            </p>
-          </article>
-
-          <article className="col-span-2 rounded-[var(--ps-radius-md)] border border-[var(--ps-border)] bg-[var(--ps-surface-subtle)] p-3 sm:col-span-1 sm:rounded-[var(--ps-radius-lg)] sm:border-[var(--ps-teal-border)] sm:bg-[var(--ps-teal-soft)]/40 sm:p-5 sm:shadow-xs">
-            <p className="text-[11px] font-semibold text-[var(--ps-teal-700)] sm:text-xs">
-              Equivalente en bolívares (Ref.)
-            </p>
-            <p className="ps-tabular mt-1 text-xl font-bold tracking-tight text-[var(--ps-teal-700)] sm:mt-3 sm:text-3xl sm:font-semibold">
-              {pricing.referencialBsFormatted ?? "—"}
-            </p>
-            <p className="mt-1 text-[11px] leading-relaxed text-[var(--ps-text-secondary)] sm:mt-2 sm:text-xs">
+            <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--ps-text-secondary)] sm:mt-2 sm:text-xs">
               {bsHelperText}
             </p>
           </article>
-        </div>
 
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3.5">
-          <article className="rounded-[var(--ps-radius-md)] border border-indigo-200 bg-indigo-50/55 p-3 sm:rounded-[var(--ps-radius-lg)] sm:p-5 sm:shadow-xs">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-indigo-700 sm:text-xs sm:normal-case sm:tracking-normal">
-              Ref. Foráneo ($)
+          {/* Card 3: Bolívares (Foráneo) con su precio Ref. Foráneo ($) integrado */}
+          <article className="rounded-[var(--ps-radius-md)] border border-indigo-200 bg-indigo-50/55 p-3.5 sm:rounded-[var(--ps-radius-lg)] sm:p-5 sm:shadow-xs">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-indigo-700 sm:text-xs sm:normal-case sm:tracking-normal">
+                Bolívares (Foráneo)
+              </p>
+              {pricing.referencialForaneoFormatted ? (
+                <span className="ps-tabular rounded-full border border-indigo-200 bg-white/85 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
+                  {pricing.referencialForaneoFormatted} ref.
+                </span>
+              ) : null}
+            </div>
+            <p className="ps-tabular mt-1.5 text-2xl font-bold tracking-tight text-indigo-700 sm:mt-3 sm:text-3xl sm:font-semibold">
+              {pricing.referencialForaneoBsFormatted ??
+                pricing.referencialForaneoFormatted ??
+                "—"}
             </p>
-            <p className="ps-tabular mt-1 text-xl font-bold tracking-tight text-indigo-700 sm:mt-3 sm:text-3xl sm:font-semibold">
-              {pricing.referencialForaneoFormatted ?? "—"}
-            </p>
-            <p className="mt-1.5 hidden text-xs leading-relaxed text-[var(--ps-text-secondary)] sm:block">
-              {pricing.referencialForaneoFormatted
-                ? "Precio referencial para ventas foráneas en bolívares."
-                : "Todavía no tiene precio referencial foráneo."}
-            </p>
-          </article>
-
-          <article className="rounded-[var(--ps-radius-md)] border border-indigo-200 bg-indigo-50/35 p-3 sm:rounded-[var(--ps-radius-lg)] sm:p-5 sm:shadow-xs">
-            <p className="text-[11px] font-semibold text-indigo-700 sm:text-xs">
-              Equivalente en bolívares (Foráneo)
-            </p>
-            <p className="ps-tabular mt-1 text-xl font-bold tracking-tight text-indigo-700 sm:mt-3 sm:text-3xl sm:font-semibold">
-              {pricing.referencialForaneoBsFormatted ?? "—"}
-            </p>
-            <p className="mt-1 text-[11px] leading-relaxed text-[var(--ps-text-secondary)] sm:mt-2 sm:text-xs">
+            <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--ps-text-secondary)] sm:mt-2 sm:text-xs">
               {foraneoBsHelperText}
             </p>
           </article>

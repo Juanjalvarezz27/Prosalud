@@ -6,6 +6,7 @@ import {
 } from "@/src/lib/api/http";
 import { prisma } from "@/src/lib/prisma";
 import { requireApiPermission } from "@/src/lib/auth/current-user";
+import { hasPermission } from "@/src/lib/auth/permissions";
 import { listProductsPaginated } from "@/src/lib/catalog/queries";
 import { validateProductInput } from "@/src/lib/catalog/validation";
 
@@ -17,7 +18,10 @@ export async function GET(request: NextRequest) {
       return auth.errorResponse;
     }
 
-    const result = await listProductsPaginated(request.nextUrl.searchParams);
+    const includeCosts = hasPermission(auth.user.role, "products:manage");
+    const result = await listProductsPaginated(request.nextUrl.searchParams, {
+      includeCosts,
+    });
     return NextResponse.json(result);
   });
 }
@@ -36,6 +40,10 @@ export async function POST(request: NextRequest) {
       priceDivisas?: unknown;
       priceReferencial?: unknown;
       priceReferencialForaneo?: unknown;
+      costUsd?: unknown;
+      marginDivisasPct?: unknown;
+      refGapPct?: unknown;
+      foraneoGapPct?: unknown;
     } | null;
 
     const categoryId =
@@ -52,6 +60,10 @@ export async function POST(request: NextRequest) {
       priceDivisas: body?.priceDivisas,
       priceReferencial: body?.priceReferencial,
       priceReferencialForaneo: body?.priceReferencialForaneo,
+      costUsd: body?.costUsd,
+      marginDivisasPct: body?.marginDivisasPct,
+      refGapPct: body?.refGapPct,
+      foraneoGapPct: body?.foraneoGapPct,
     });
 
     if (!validated.ok) {
@@ -100,6 +112,10 @@ export async function POST(request: NextRequest) {
           priceDivisas: validated.data.priceDivisas,
           priceReferencial: validated.data.priceReferencial,
           priceReferencialForaneo: validated.data.priceReferencialForaneo,
+          costUsd: validated.data.costUsd,
+          marginDivisasPct: validated.data.marginDivisasPct,
+          refGapPct: validated.data.refGapPct,
+          foraneoGapPct: validated.data.foraneoGapPct,
           priceStatus: validated.data.priceStatus,
           isActive: true,
         },
@@ -111,6 +127,10 @@ export async function POST(request: NextRequest) {
           priceDivisas: true,
           priceReferencial: true,
           priceReferencialForaneo: true,
+          costUsd: true,
+          marginDivisasPct: true,
+          refGapPct: true,
+          foraneoGapPct: true,
           priceStatus: true,
           isActive: true,
           updatedAt: true,
@@ -141,6 +161,14 @@ export async function POST(request: NextRequest) {
             : null,
           priceReferencialForaneo: created.priceReferencialForaneo
             ? created.priceReferencialForaneo.toFixed(2)
+            : null,
+          costUsd: created.costUsd ? created.costUsd.toFixed(2) : null,
+          marginDivisasPct: created.marginDivisasPct
+            ? created.marginDivisasPct.toFixed(2)
+            : null,
+          refGapPct: created.refGapPct ? created.refGapPct.toFixed(2) : null,
+          foraneoGapPct: created.foraneoGapPct
+            ? created.foraneoGapPct.toFixed(2)
             : null,
           priceStatus: created.priceStatus,
           isActive: created.isActive,
