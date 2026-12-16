@@ -40,10 +40,19 @@ const TABLE_COLS = {
   totalRefRightX: PDF_LETTER.width - PDF_LETTER.marginX - 8,
 } as const;
 
+const PAID_TABLE_COLS = {
+  qtyX: PDF_LETTER.marginX + 6,
+  descX: PDF_LETTER.marginX + 44,
+  descMaxW: 256,
+  tierRightX: PDF_LETTER.marginX + 402,
+  paidRightX: PDF_LETTER.width - PDF_LETTER.marginX - 8,
+} as const;
+
 function drawItemsTableHeader(
   page: ReturnType<PDFDocument["addPage"]>,
   topY: number,
-  fonts: Awaited<ReturnType<typeof loadPdfThemeFonts>>
+  fonts: Awaited<ReturnType<typeof loadPdfThemeFonts>>,
+  paidReceiptMode = false
 ): number {
   const barHeight = 23;
   const barY = topY - barHeight;
@@ -71,34 +80,52 @@ function drawItemsTableHeader(
     font: fonts.semiBold,
     color: PDF_COLORS.white,
   });
-  drawRightAlignedText(page, "Unit. Div.$", {
-    rightX: TABLE_COLS.unitDivRightX,
-    y: textY,
-    font: fonts.semiBold,
-    size: 8,
-    color: PDF_COLORS.white,
-  });
-  drawRightAlignedText(page, "Unit. Ref.$", {
-    rightX: TABLE_COLS.unitRefRightX,
-    y: textY,
-    font: fonts.semiBold,
-    size: 8,
-    color: PDF_COLORS.white,
-  });
-  drawRightAlignedText(page, "Tot. Div.$", {
-    rightX: TABLE_COLS.totalDivRightX,
-    y: textY,
-    font: fonts.semiBold,
-    size: 8,
-    color: PDF_COLORS.white,
-  });
-  drawRightAlignedText(page, "Tot. Ref.$", {
-    rightX: TABLE_COLS.totalRefRightX,
-    y: textY,
-    font: fonts.semiBold,
-    size: 8,
-    color: PDF_COLORS.white,
-  });
+
+  if (paidReceiptMode) {
+    drawRightAlignedText(page, "Tarifa", {
+      rightX: PAID_TABLE_COLS.tierRightX,
+      y: textY,
+      font: fonts.semiBold,
+      size: 8,
+      color: PDF_COLORS.white,
+    });
+    drawRightAlignedText(page, "Monto pagado", {
+      rightX: PAID_TABLE_COLS.paidRightX,
+      y: textY,
+      font: fonts.semiBold,
+      size: 8,
+      color: PDF_COLORS.white,
+    });
+  } else {
+    drawRightAlignedText(page, "Unit. Div.$", {
+      rightX: TABLE_COLS.unitDivRightX,
+      y: textY,
+      font: fonts.semiBold,
+      size: 8,
+      color: PDF_COLORS.white,
+    });
+    drawRightAlignedText(page, "Unit. Ref.$", {
+      rightX: TABLE_COLS.unitRefRightX,
+      y: textY,
+      font: fonts.semiBold,
+      size: 8,
+      color: PDF_COLORS.white,
+    });
+    drawRightAlignedText(page, "Tot. Div.$", {
+      rightX: TABLE_COLS.totalDivRightX,
+      y: textY,
+      font: fonts.semiBold,
+      size: 8,
+      color: PDF_COLORS.white,
+    });
+    drawRightAlignedText(page, "Tot. Ref.$", {
+      rightX: TABLE_COLS.totalRefRightX,
+      y: textY,
+      font: fonts.semiBold,
+      size: 8,
+      color: PDF_COLORS.white,
+    });
+  }
 
   return barY;
 }
@@ -149,6 +176,11 @@ export async function buildDeliveryNotePdf(
   const bcvRateFormatted = `${formatNumberVe(note.bcvRate, 2)} Bs/$`;
   const rightEdge = PDF_LETTER.width - PDF_LETTER.marginX;
   const statusInfo = getStatusLine(note, dueDateStr);
+  const isPaidReceipt = note.status === "PAID" && Boolean(note.paidBreakdown);
+  const usePaidReceiptTable =
+    isPaidReceipt &&
+    note.items.length > 0 &&
+    note.items.every((item) => Boolean(item.paymentSummary));
 
   const addFreshPage = (compact: boolean) => {
     const p = pdfDoc.addPage([PDF_LETTER.width, PDF_LETTER.height]);
@@ -348,24 +380,31 @@ export async function buildDeliveryNotePdf(
   }
 
   cursorY = clientBlockY - 14;
-  cursorY = drawItemsTableHeader(page, cursorY, fonts);
+  cursorY = drawItemsTableHeader(page, cursorY, fonts, usePaidReceiptTable);
 
   const ensureSpace = (neededHeight: number, withTableHeader = false) => {
     if (cursorY - neededHeight >= PDF_LETTER.marginBottom + 10) return;
     const added = addFreshPage(true);
     page = added.p;
     cursorY = withTableHeader
-      ? drawItemsTableHeader(page, added.nextY, fonts)
+      ? drawItemsTableHeader(page, added.nextY, fonts, usePaidReceiptTable)
       : added.nextY;
   };
 
   // Filas de productos
   note.items.forEach((item, index) => {
-    const descLines = wrapText(item.description, fonts.medium, 8.3, TABLE_COLS.descMaxW);
+    const descMaxW = usePaidReceiptTable
+      ? PAID_TABLE_COLS.descMaxW
+      : TABLE_COLS.descMaxW;
+    const descLines = wrapText(item.description, fonts.medium, 8.3, descMaxW);
     const hasDiscount = item.discountLineRef > 0;
+    const paidSummary = usePaidReceiptTable ? item.paymentSummary ?? null : null;
     const hasForaneoItem =
-      item.priceReferencialForaneo != null && item.totalRefForaneo != null;
-    const extraMetaLines = (hasDiscount ? 1 : 0) + (hasForaneoItem ? 1 : 0);
+      !usePaidReceiptTable &&
+      item.priceReferencialForaneo != null &&
+      item.totalRefForaneo != null;
+    const extraMetaLines =
+      (hasDiscount ? 1 : 0) + (hasForaneoItem ? 1 : 0);
     const rowHeight = Math.max(
       23,
       descLines.length * 10.5 + extraMetaLines * 10.5 + 11
@@ -433,55 +472,99 @@ export async function buildDeliveryNotePdf(
       lineY -= 10.5;
     }
 
-    if (hasForaneoItem) {
-      page.drawText(
-        safePdfText(
-          `Ref. Foráneo: $${formatNumberVe(item.priceReferencialForaneo!)} unit. · $${formatNumberVe(item.totalRefForaneo!)} tot.`,
-          fonts.medium
-        ),
-        {
-          x: TABLE_COLS.descX,
-          y: lineY,
-          size: 7.2,
-          font: fonts.medium,
-          color: PDF_COLORS.tealDark,
-        }
-      );
-    }
+    if (usePaidReceiptTable && paidSummary) {
+      const tierLabel =
+        paidSummary.mode === "CASH_USD"
+          ? "Efectivo $"
+          : paidSummary.mode === "MIXED"
+            ? "Pago mixto"
+            : "Bolívares";
+      const paidAmountLabel =
+        paidSummary.mode === "CASH_USD"
+          ? `$${formatNumberVe(paidSummary.cashUsdPaid)}`
+          : paidSummary.mode === "MIXED"
+            ? `$${formatNumberVe(paidSummary.cashUsdPaid)} + ${
+                paidSummary.bsPaid > 0
+                  ? `${formatNumberVe(paidSummary.bsPaid)} Bs.`
+                  : "Bs."
+              }`
+            : paidSummary.bsPaid > 0
+              ? `${formatNumberVe(paidSummary.bsPaid)} Bs.`
+              : paidSummary.mode === "BS_FORANEO" && item.totalRefForaneo != null
+                ? `$${formatNumberVe(item.totalRefForaneo)} ref.`
+                : `$${formatNumberVe(item.totalRef)} ref.`;
 
-    drawRightAlignedText(page, `$${formatNumberVe(item.priceDivisas)}`, {
-      rightX: TABLE_COLS.unitDivRightX,
-      y: firstLineY,
-      font: fonts.regular,
-      size: 8.1,
-      color: PDF_COLORS.textSecondary,
-    });
-    drawRightAlignedText(page, `$${formatNumberVe(item.priceReferencial)}`, {
-      rightX: TABLE_COLS.unitRefRightX,
-      y: firstLineY,
-      font: fonts.regular,
-      size: 8.1,
-      color: PDF_COLORS.textSecondary,
-    });
-    drawRightAlignedText(page, `$${formatNumberVe(item.totalDivisas)}`, {
-      rightX: TABLE_COLS.totalDivRightX,
-      y: firstLineY,
-      font: fonts.semiBold,
-      size: 8.3,
-      color: PDF_COLORS.green,
-    });
-    drawRightAlignedText(page, `$${formatNumberVe(item.totalRef)}`, {
-      rightX: TABLE_COLS.totalRefRightX,
-      y: firstLineY,
-      font: fonts.semiBold,
-      size: 8.3,
-      color: PDF_COLORS.tealDark,
-    });
+      drawRightAlignedText(page, safePdfText(tierLabel, fonts.medium), {
+        rightX: PAID_TABLE_COLS.tierRightX,
+        y: firstLineY,
+        font: fonts.medium,
+        size: 8.1,
+        color:
+          paidSummary.mode === "CASH_USD"
+            ? PDF_COLORS.green
+            : PDF_COLORS.textSecondary,
+      });
+      drawRightAlignedText(page, safePdfText(paidAmountLabel, fonts.semiBold), {
+        rightX: PAID_TABLE_COLS.paidRightX,
+        y: firstLineY,
+        font: fonts.semiBold,
+        size: 8.3,
+        color:
+          paidSummary.mode === "CASH_USD"
+            ? PDF_COLORS.green
+            : PDF_COLORS.tealDark,
+      });
+    } else {
+      if (hasForaneoItem) {
+        page.drawText(
+          safePdfText(
+            `Ref. Foráneo: $${formatNumberVe(item.priceReferencialForaneo!)} unit. · $${formatNumberVe(item.totalRefForaneo!)} tot.`,
+            fonts.medium
+          ),
+          {
+            x: TABLE_COLS.descX,
+            y: lineY,
+            size: 7.2,
+            font: fonts.medium,
+            color: PDF_COLORS.tealDark,
+          }
+        );
+      }
+
+      drawRightAlignedText(page, `$${formatNumberVe(item.priceDivisas)}`, {
+        rightX: TABLE_COLS.unitDivRightX,
+        y: firstLineY,
+        font: fonts.regular,
+        size: 8.1,
+        color: PDF_COLORS.textSecondary,
+      });
+      drawRightAlignedText(page, `$${formatNumberVe(item.priceReferencial)}`, {
+        rightX: TABLE_COLS.unitRefRightX,
+        y: firstLineY,
+        font: fonts.regular,
+        size: 8.1,
+        color: PDF_COLORS.textSecondary,
+      });
+      drawRightAlignedText(page, `$${formatNumberVe(item.totalDivisas)}`, {
+        rightX: TABLE_COLS.totalDivRightX,
+        y: firstLineY,
+        font: fonts.semiBold,
+        size: 8.3,
+        color: PDF_COLORS.green,
+      });
+      drawRightAlignedText(page, `$${formatNumberVe(item.totalRef)}`, {
+        rightX: TABLE_COLS.totalRefRightX,
+        y: firstLineY,
+        font: fonts.semiBold,
+        size: 8.3,
+        color: PDF_COLORS.tealDark,
+      });
+    }
 
     cursorY = rowBottomY;
   });
 
-  // Totales originales congelados (alineados a la derecha)
+  // Totales: recibo real si está pagada, o totales originales congelados si está abierta/anulada
   const hasGlobalDiscount = note.discountTotalRef > 0;
   const hasForaneoTotal =
     note.totalRefForaneo != null && note.totalBsForaneo != null;
@@ -498,8 +581,11 @@ export async function buildDeliveryNotePdf(
     partialForaneoBs = Number(bsCents) / 100;
   }
   const hasAnyForaneoSummary = hasForaneoTotal || partialForaneoBs !== null;
-  const totalsNeedHeight =
-    (hasGlobalDiscount ? 96 : 78) + (hasAnyForaneoSummary ? 34 : 0);
+  const totalsNeedHeight = isPaidReceipt
+    ? note.paidBreakdown?.mode === "MIXED"
+      ? 92
+      : 60
+    : (hasGlobalDiscount ? 96 : 78) + (hasAnyForaneoSummary ? 34 : 0);
   ensureSpace(totalsNeedHeight + 20, false);
 
   cursorY -= 16;
@@ -515,100 +601,161 @@ export async function buildDeliveryNotePdf(
 
   let tY = cursorY - 16;
 
-  if (hasGlobalDiscount) {
-    const globalDiscountDivisas = Math.max(
-      0,
-      Math.round(
-        (note.items.reduce((sum, item) => sum + item.totalDivisas, 0) -
-          note.totalDivisas) *
-          100
-      ) / 100
-    );
-    page.drawText("Descuento global aplicado", {
+  if (isPaidReceipt && note.paidBreakdown) {
+    if (note.paidBreakdown.mode === "CASH_USD") {
+      page.drawText("Total cancelado (Efectivo $)", {
+        x: summaryX,
+        y: tY + 4,
+        size: 9.2,
+        font: fonts.medium,
+        color: PDF_COLORS.textSecondary,
+      });
+      page.drawText(
+        safePdfText(`Tasa BCV pago ${bcvRateFormatted} (${bcvRateDateStr})`, fonts.regular),
+        {
+          x: summaryX,
+          y: tY - 7,
+          size: 7.4,
+          font: fonts.regular,
+          color: PDF_COLORS.textSecondary,
+        }
+      );
+      drawRightAlignedText(page, `$${formatNumberVe(note.paidBreakdown.totalCashUsd)}`, {
+        rightX: rightEdge,
+        y: tY - 1,
+        font: fonts.bold,
+        size: 16,
+        color: PDF_COLORS.green,
+      });
+    } else if (note.paidBreakdown.mode === "BS") {
+      page.drawText("Total cancelado (Bolívares)", {
+        x: summaryX,
+        y: tY + 4,
+        size: 9.2,
+        font: fonts.medium,
+        color: PDF_COLORS.textSecondary,
+      });
+      page.drawText(
+        safePdfText(`Tasa BCV pago ${bcvRateFormatted} (${bcvRateDateStr})`, fonts.regular),
+        {
+          x: summaryX,
+          y: tY - 7,
+          size: 7.4,
+          font: fonts.regular,
+          color: PDF_COLORS.textSecondary,
+        }
+      );
+      drawRightAlignedText(page, `${formatNumberVe(note.paidBreakdown.totalBs)} Bs.`, {
+        rightX: rightEdge,
+        y: tY - 1,
+        font: fonts.bold,
+        size: 15.5,
+        color: PDF_COLORS.tealDark,
+      });
+    } else {
+      page.drawText("Cancelado en efectivo $", {
+        x: summaryX,
+        y: tY,
+        size: 9.2,
+        font: fonts.medium,
+        color: PDF_COLORS.textSecondary,
+      });
+      drawRightAlignedText(page, `$${formatNumberVe(note.paidBreakdown.totalCashUsd)}`, {
+        rightX: rightEdge,
+        y: tY - 2,
+        font: fonts.bold,
+        size: 15.5,
+        color: PDF_COLORS.green,
+      });
+
+      tY -= 14;
+      page.drawLine({
+        start: { x: summaryX, y: tY },
+        end: { x: rightEdge, y: tY },
+        thickness: 0.5,
+        color: PDF_COLORS.border,
+      });
+      tY -= 18;
+
+      page.drawText("Cancelado en Bolívares", {
+        x: summaryX,
+        y: tY + 4,
+        size: 9.2,
+        font: fonts.medium,
+        color: PDF_COLORS.textSecondary,
+      });
+      page.drawText(
+        safePdfText(`Tasa BCV pago ${bcvRateFormatted} (${bcvRateDateStr})`, fonts.regular),
+        {
+          x: summaryX,
+          y: tY - 7,
+          size: 7.4,
+          font: fonts.regular,
+          color: PDF_COLORS.textSecondary,
+        }
+      );
+      drawRightAlignedText(page, `${formatNumberVe(note.paidBreakdown.totalBs)} Bs.`, {
+        rightX: rightEdge,
+        y: tY - 1,
+        font: fonts.bold,
+        size: 15.5,
+        color: PDF_COLORS.tealDark,
+      });
+    }
+  } else {
+    if (hasGlobalDiscount) {
+      const globalDiscountDivisas = Math.max(
+        0,
+        Math.round(
+          (note.items.reduce((sum, item) => sum + item.totalDivisas, 0) -
+            note.totalDivisas) *
+            100
+        ) / 100
+      );
+      page.drawText("Descuento global aplicado", {
+        x: summaryX,
+        y: tY,
+        size: 8.4,
+        font: fonts.medium,
+        color: PDF_COLORS.warnText,
+      });
+      drawRightAlignedText(
+        page,
+        `${globalDiscountDivisas > 0 ? `-$${formatNumberVe(globalDiscountDivisas)} efec. / ` : ""}-$${formatNumberVe(note.discountTotalRef)} ref.`,
+        {
+          rightX: rightEdge,
+          y: tY,
+          font: fonts.semiBold,
+          size: 8.6,
+          color: PDF_COLORS.warnText,
+        }
+      );
+      tY -= 14;
+      page.drawLine({
+        start: { x: summaryX, y: tY + 6 },
+        end: { x: rightEdge, y: tY + 6 },
+        thickness: 0.5,
+        color: PDF_COLORS.border,
+      });
+      tY -= 8;
+    }
+
+    page.drawText("Total en efectivo $", {
       x: summaryX,
       y: tY,
-      size: 8.4,
+      size: 9.2,
       font: fonts.medium,
-      color: PDF_COLORS.warnText,
-    });
-    drawRightAlignedText(
-      page,
-      `${globalDiscountDivisas > 0 ? `-$${formatNumberVe(globalDiscountDivisas)} efec. / ` : ""}-$${formatNumberVe(note.discountTotalRef)} ref.`,
-      {
-        rightX: rightEdge,
-        y: tY,
-        font: fonts.semiBold,
-        size: 8.6,
-        color: PDF_COLORS.warnText,
-      }
-    );
-    tY -= 14;
-    page.drawLine({
-      start: { x: summaryX, y: tY + 6 },
-      end: { x: rightEdge, y: tY + 6 },
-      thickness: 0.5,
-      color: PDF_COLORS.border,
-    });
-    tY -= 8;
-  }
-
-  page.drawText("Total en efectivo $", {
-    x: summaryX,
-    y: tY,
-    size: 9.2,
-    font: fonts.medium,
-    color: PDF_COLORS.textSecondary,
-  });
-  drawRightAlignedText(page, `$${formatNumberVe(note.totalDivisas)}`, {
-    rightX: rightEdge,
-    y: tY - 2,
-    font: fonts.bold,
-    size: 16,
-    color: PDF_COLORS.green,
-  });
-
-  tY -= 14;
-  page.drawLine({
-    start: { x: summaryX, y: tY },
-    end: { x: rightEdge, y: tY },
-    thickness: 0.5,
-    color: PDF_COLORS.border,
-  });
-  tY -= 18;
-
-  page.drawText("Total en Bs. (ref. × tasa)", {
-    x: summaryX,
-    y: tY + 4,
-    size: 9.2,
-    font: fonts.medium,
-    color: PDF_COLORS.textSecondary,
-  });
-  page.drawText(
-    safePdfText(`Ref. $${formatNumberVe(note.totalRef)} · Tasa ${bcvRateFormatted}`, fonts.regular),
-    {
-      x: summaryX,
-      y: tY - 7,
-      size: 7.4,
-      font: fonts.regular,
       color: PDF_COLORS.textSecondary,
-    }
-  );
-  drawRightAlignedText(page, `${formatNumberVe(note.totalBs)} Bs.`, {
-    rightX: rightEdge,
-    y: tY - 1,
-    font: fonts.bold,
-    size: 15.5,
-    color: PDF_COLORS.tealDark,
-  });
+    });
+    drawRightAlignedText(page, `$${formatNumberVe(note.totalDivisas)}`, {
+      rightX: rightEdge,
+      y: tY - 2,
+      font: fonts.bold,
+      size: 16,
+      color: PDF_COLORS.green,
+    });
 
-  if (hasAnyForaneoSummary) {
-    const displayRef = hasForaneoTotal ? note.totalRefForaneo! : partialForaneoRef!;
-    const displayBs = hasForaneoTotal ? note.totalBsForaneo! : partialForaneoBs!;
-    const titleLabel = hasForaneoTotal
-      ? "Total en Bs. (Foráneo)"
-      : `Bs. Foráneo (${foraneoItems.length}/${note.items.length} prod.)`;
-
-    tY -= 16;
+    tY -= 14;
     page.drawLine({
       start: { x: summaryX, y: tY },
       end: { x: rightEdge, y: tY },
@@ -617,7 +764,7 @@ export async function buildDeliveryNotePdf(
     });
     tY -= 18;
 
-    page.drawText(safePdfText(titleLabel, fonts.medium), {
+    page.drawText("Total en Bs. (ref. × tasa)", {
       x: summaryX,
       y: tY + 4,
       size: 9.2,
@@ -625,10 +772,7 @@ export async function buildDeliveryNotePdf(
       color: PDF_COLORS.textSecondary,
     });
     page.drawText(
-      safePdfText(
-        `Ref. Foráneo $${formatNumberVe(displayRef)} · Tasa ${bcvRateFormatted}`,
-        fonts.regular
-      ),
+      safePdfText(`Ref. $${formatNumberVe(note.totalRef)} · Tasa ${bcvRateFormatted}`, fonts.regular),
       {
         x: summaryX,
         y: tY - 7,
@@ -637,13 +781,58 @@ export async function buildDeliveryNotePdf(
         color: PDF_COLORS.textSecondary,
       }
     );
-    drawRightAlignedText(page, `${formatNumberVe(displayBs)} Bs.`, {
+    drawRightAlignedText(page, `${formatNumberVe(note.totalBs)} Bs.`, {
       rightX: rightEdge,
       y: tY - 1,
       font: fonts.bold,
       size: 15.5,
       color: PDF_COLORS.tealDark,
     });
+
+    if (hasAnyForaneoSummary) {
+      const displayRef = hasForaneoTotal ? note.totalRefForaneo! : partialForaneoRef!;
+      const displayBs = hasForaneoTotal ? note.totalBsForaneo! : partialForaneoBs!;
+      const titleLabel = hasForaneoTotal
+        ? "Total en Bs. (Foráneo)"
+        : `Bs. Foráneo (${foraneoItems.length}/${note.items.length} prod.)`;
+
+      tY -= 16;
+      page.drawLine({
+        start: { x: summaryX, y: tY },
+        end: { x: rightEdge, y: tY },
+        thickness: 0.5,
+        color: PDF_COLORS.border,
+      });
+      tY -= 18;
+
+      page.drawText(safePdfText(titleLabel, fonts.medium), {
+        x: summaryX,
+        y: tY + 4,
+        size: 9.2,
+        font: fonts.medium,
+        color: PDF_COLORS.textSecondary,
+      });
+      page.drawText(
+        safePdfText(
+          `Ref. Foráneo $${formatNumberVe(displayRef)} · Tasa ${bcvRateFormatted}`,
+          fonts.regular
+        ),
+        {
+          x: summaryX,
+          y: tY - 7,
+          size: 7.4,
+          font: fonts.regular,
+          color: PDF_COLORS.textSecondary,
+        }
+      );
+      drawRightAlignedText(page, `${formatNumberVe(displayBs)} Bs.`, {
+        rightX: rightEdge,
+        y: tY - 1,
+        font: fonts.bold,
+        size: 15.5,
+        color: PDF_COLORS.tealDark,
+      });
+    }
   }
 
   cursorY = tY - 22;
@@ -740,7 +929,13 @@ export async function buildDeliveryNotePdf(
         color: PDF_COLORS.surfaceSubtle,
       });
 
-      const amountLabel = `-$${formatNumberVe(payment.totalRefCanceled)} ref.`;
+      const amountLabel = isPaidReceipt
+        ? payment.totalCashUsd > 0 && payment.totalBs > 0
+          ? `$${formatNumberVe(payment.totalCashUsd)} + ${formatNumberVe(payment.totalBs)} Bs.`
+          : payment.totalCashUsd > 0
+            ? `$${formatNumberVe(payment.totalCashUsd)}`
+            : `${formatNumberVe(payment.totalBs)} Bs.`
+        : `-$${formatNumberVe(payment.totalRefCanceled)} ref.`;
       const amountW = fonts.semiBold.widthOfTextAtSize(safePdfText(amountLabel, fonts.semiBold), 8.1);
       const headerMaxW = Math.max(60, PDF_LETTER.contentWidth - 20 - amountW - 12);
       const headerLine = `${formatDateTimeVe(payment.paidAt)} · Tasa ${formatNumberVe(payment.bcvRate, 2)} Bs/$ · ${payment.creatorName}`;

@@ -63,6 +63,12 @@ export interface DeliveryNoteWhatsAppMessageInput {
   bcvRate: number;
   pendingRefBalance: number;
   pendingDivisas: number;
+  paidBreakdown?: {
+    mode: "CASH_USD" | "BS" | "MIXED";
+    totalCashUsd: number;
+    totalBs: number;
+    usedForaneo?: boolean;
+  } | null;
   dueDate: string;
   isVoided?: boolean;
   publicUrl?: string | null;
@@ -218,6 +224,7 @@ export function buildDeliveryNoteWhatsAppMessage({
   bcvRate,
   pendingRefBalance,
   pendingDivisas,
+  paidBreakdown,
   dueDate,
   isVoided = false,
   publicUrl,
@@ -293,19 +300,30 @@ export function buildDeliveryNoteWhatsAppMessage({
   ];
 
   const greeting = greetings[idx % greetings.length];
-  const details = [
-    `*Nota de Entrega:* N° ${noteNumber}`,
-    `*Total en efectivo ($):* ${usdStr}`,
-    `*Total en Bs.:* ${bsStr} _(Tasa BCV ${rateStr})_`,
-    ...(totalBsForaneo != null && totalBsForaneo > 0
-      ? [`*Total Bs. Foráneo:* ${formatNumberVe(totalBsForaneo)} Bs. _(Tasa BCV ${rateStr})_`]
-      : partialForaneoLabel
-        ? [`*Bs. Foráneo:* ${partialForaneoLabel}`]
-        : []),
-    hasBalance
-      ? `*Saldo pendiente:* ${pendingUsdStr} efec. $ o ${pendingRefStr} ref. _(vence el ${dueLabel})_`
-      : `*Estado:* Pagada`,
-  ];
+  const isPaidWithBreakdown = !hasBalance && Boolean(paidBreakdown);
+  const details = isPaidWithBreakdown && paidBreakdown
+    ? [
+        `*Nota de Entrega:* N° ${noteNumber}`,
+        paidBreakdown.mode === "CASH_USD"
+          ? `*Total cancelado:* $${formatNumberVe(paidBreakdown.totalCashUsd)} _(Efectivo $)_`
+          : paidBreakdown.mode === "BS"
+            ? `*Total cancelado:* ${formatNumberVe(paidBreakdown.totalBs)} Bs. _(Tasa BCV ${rateStr})_`
+            : `*Total cancelado:* $${formatNumberVe(paidBreakdown.totalCashUsd)} + ${formatNumberVe(paidBreakdown.totalBs)} Bs. _(Tasa BCV ${rateStr})_`,
+        `*Estado:* Pagada`,
+      ]
+    : [
+        `*Nota de Entrega:* N° ${noteNumber}`,
+        `*Total en efectivo ($):* ${usdStr}`,
+        `*Total en Bs.:* ${bsStr} _(Tasa BCV ${rateStr})_`,
+        ...(totalBsForaneo != null && totalBsForaneo > 0
+          ? [`*Total Bs. Foráneo:* ${formatNumberVe(totalBsForaneo)} Bs. _(Tasa BCV ${rateStr})_`]
+          : partialForaneoLabel
+            ? [`*Bs. Foráneo:* ${partialForaneoLabel}`]
+            : []),
+        hasBalance
+          ? `*Saldo pendiente:* ${pendingUsdStr} efec. $ o ${pendingRefStr} ref. _(vence el ${dueLabel})_`
+          : `*Estado:* Pagada`,
+      ];
 
   const sections = [greeting, details.join("\n")];
   if (publicUrl) {

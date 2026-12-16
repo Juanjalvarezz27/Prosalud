@@ -330,6 +330,8 @@ model PaymentAllocation {
   deliveryNoteItemId String
   deliveryNoteItem   DeliveryNoteItem @relation(fields: [deliveryNoteItemId], references: [id], onDelete: Cascade)
   cashUsdApplied     Decimal          @default(0.00) @db.Decimal(14, 2)
+  bsApplied          Decimal          @default(0.00) @db.Decimal(18, 2)
+  usedForaneo        Boolean          @default(false)
   refCanceledByCash  Decimal          @default(0.00) @db.Decimal(14, 2)
   refCanceledByBs    Decimal          @default(0.00) @db.Decimal(14, 2)
   totalRefCanceled   Decimal          @db.Decimal(14, 2)

@@ -8,6 +8,7 @@ import { calculateQuoteTotals } from "../src/lib/quotes/totals.ts";
 import { computeDeliveryNoteLineAllocations } from "../src/lib/delivery-notes/balances.ts";
 import { calculatePaymentAllocation } from "../src/lib/payments/calculator.ts";
 import { parseCents, parseRate } from "../src/lib/money.ts";
+import { buildDeliveryNoteWhatsAppMessage } from "../src/lib/whatsapp/share.ts";
 
 describe("Precio Referencial Foráneo - Catálogo, Cotizaciones, Notas y Pagos", () => {
   it("valida priceReferencialForaneo opcional sin romper priceStatus COMPLETO", () => {
@@ -234,5 +235,103 @@ describe("Precio Referencial Foráneo - Catálogo, Cotizaciones, Notas y Pagos",
       },
     });
     assert.equal(rechazado.ok, false);
+  });
+
+  it("distribuye bsAppliedCents exactos y marca usedForaneo por línea en BY_PRODUCTS y BY_AMOUNT", () => {
+    const rate = parseRate("939.56000000");
+    const lines = [
+      {
+        id: "l1",
+        lineOrder: 0,
+        description: "Agar Blood",
+        totalRefCents: parseCents("45.95"),
+        totalDivisasCents: parseCents("25.20"),
+        totalRefForaneoCents: parseCents("10.00"),
+        pendingRefCents: parseCents("45.95"),
+      },
+      {
+        id: "l2",
+        lineOrder: 1,
+        description: "Agar Mueller",
+        totalRefCents: parseCents("51.06"),
+        totalDivisasCents: parseCents("28.00"),
+        totalRefForaneoCents: null,
+        pendingRefCents: parseCents("51.06"),
+      },
+    ];
+
+    const byProducts = calculatePaymentAllocation({
+      lines,
+      bcvRate: rate,
+      input: {
+        mode: "BY_PRODUCTS",
+        cashUsdLineIds: [],
+        bsLineIds: ["l2"],
+        bsForaneoLineIds: ["l1"],
+      },
+    });
+
+    assert.equal(byProducts.ok, true);
+    if (byProducts.ok) {
+      const sumBs = byProducts.lineApplications.reduce(
+        (acc, a) => acc + a.bsAppliedCents,
+        0n
+      );
+      assert.equal(sumBs, byProducts.totalBsCents);
+      const l1App = byProducts.lineApplications.find((a) => a.deliveryNoteItemId === "l1");
+      const l2App = byProducts.lineApplications.find((a) => a.deliveryNoteItemId === "l2");
+      assert.equal(l1App?.usedForaneo, true);
+      assert.equal(l2App?.usedForaneo, false);
+      assert.ok((l1App?.bsAppliedCents ?? 0n) > 0n);
+      assert.ok((l2App?.bsAppliedCents ?? 0n) > 0n);
+    }
+
+    const byAmount = calculatePaymentAllocation({
+      lines,
+      bcvRate: rate,
+      input: {
+        mode: "BY_AMOUNT",
+        cashUsdCents: 0n,
+        bsCents: parseCents("50000.00"),
+      },
+    });
+
+    assert.equal(byAmount.ok, true);
+    if (byAmount.ok) {
+      const sumBs = byAmount.lineApplications.reduce(
+        (acc, a) => acc + a.bsAppliedCents,
+        0n
+      );
+      assert.equal(sumBs, 5000000n);
+      assert.equal(
+        byAmount.lineApplications.every((a) => a.usedForaneo === false),
+        true
+      );
+    }
+  });
+
+  it("construye mensaje de WhatsApp de nota pagada como recibo real sin totales hipotéticos", () => {
+    const msgBsForaneo = buildDeliveryNoteWhatsAppMessage({
+      noteNumber: "09",
+      clientName: "Anhelab C.A",
+      totalDivisas: 53.2,
+      totalBs: 91146.53,
+      bcvRate: 939.56,
+      pendingRefBalance: 0,
+      pendingDivisas: 0,
+      paidBreakdown: {
+        mode: "BS",
+        totalCashUsd: 0,
+        totalBs: 57369.42,
+        usedForaneo: true,
+      },
+      dueDate: "2026-12-25",
+      variantIndex: 0,
+    });
+
+    assert.ok(msgBsForaneo.includes("*Total cancelado:* 57.369,42 Bs."));
+    assert.ok(!msgBsForaneo.includes("Foráneo"));
+    assert.ok(!msgBsForaneo.includes("*Total en efectivo ($):*"));
+    assert.ok(!msgBsForaneo.includes("91.146,53 Bs."));
   });
 });

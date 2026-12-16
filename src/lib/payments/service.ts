@@ -42,6 +42,17 @@ export interface ValidatedPaymentRequest {
   selectedCashLineIds?: string[];
 }
 
+export interface PaymentAllocationHistoryItem {
+  deliveryNoteItemId: string;
+  description?: string;
+  cashUsdApplied: number;
+  bsApplied: number;
+  usedForaneo: boolean;
+  refCanceledByCash: number;
+  refCanceledByBs: number;
+  totalRefCanceled: number;
+}
+
 export interface PaymentHistoryItem {
   id: string;
   mode: PaymentMode;
@@ -58,6 +69,7 @@ export interface PaymentHistoryItem {
     amount: number;
     reference: string | null;
   }>;
+  allocations?: PaymentAllocationHistoryItem[];
 }
 
 type ServiceResult<T> =
@@ -328,6 +340,8 @@ export async function applyValidatedPaymentInTx(params: {
         create: calc.lineApplications.map((app) => ({
           deliveryNoteItemId: app.deliveryNoteItemId,
           cashUsdApplied: centsToDecimalString(app.cashUsdAppliedCents),
+          bsApplied: centsToDecimalString(app.bsAppliedCents),
+          usedForaneo: app.usedForaneo,
           refCanceledByCash: centsToDecimalString(app.refCanceledByCashCents),
           refCanceledByBs: centsToDecimalString(app.refCanceledByBsCents),
           totalRefCanceled: centsToDecimalString(app.totalRefCanceledCents),
@@ -442,7 +456,14 @@ export async function listPaymentsForDeliveryNote(
   const rows = await prisma.payment.findMany({
     where: { deliveryNoteId: noteId },
     orderBy: { paidAt: "desc" },
-    include: { methods: true },
+    include: {
+      methods: true,
+      allocations: {
+        include: {
+          deliveryNoteItem: { select: { descriptionSnapshot: true } },
+        },
+      },
+    },
   });
 
   return rows.map((row) => ({
@@ -460,6 +481,16 @@ export async function listPaymentsForDeliveryNote(
       method: m.method,
       amount: Number(m.amount),
       reference: m.reference,
+    })),
+    allocations: row.allocations.map((a) => ({
+      deliveryNoteItemId: a.deliveryNoteItemId,
+      description: a.deliveryNoteItem.descriptionSnapshot,
+      cashUsdApplied: Number(a.cashUsdApplied),
+      bsApplied: Number(a.bsApplied),
+      usedForaneo: a.usedForaneo,
+      refCanceledByCash: Number(a.refCanceledByCash),
+      refCanceledByBs: Number(a.refCanceledByBs),
+      totalRefCanceled: Number(a.totalRefCanceled),
     })),
   }));
 }

@@ -384,12 +384,52 @@ async function PublicDocContent({ params }: PublicDocPageProps) {
           </div>
 
           {(() => {
-            const isPaidSingleCash =
-              note.status === "PAID" && note.paidBreakdown?.mode === "CASH_USD";
-            const isPaidSingleBs =
-              note.status === "PAID" && note.paidBreakdown?.mode === "BS";
-            const showDivisasTotal = !isPaidSingleBs;
-            const showBsTotal = !isPaidSingleCash;
+            if (note.status === "PAID" && note.paidBreakdown) {
+              const showCash = note.paidBreakdown.totalCashUsd > 0;
+              const showBs = note.paidBreakdown.totalBs > 0;
+              const paidCardsCount = (showCash ? 1 : 0) + (showBs ? 1 : 0) + 1;
+
+              return (
+                <div
+                  className={`grid grid-cols-1 gap-3 tabular-nums ${
+                    paidCardsCount >= 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"
+                  }`}
+                >
+                  {showCash ? (
+                    <div className="ps-inset rounded-2xl p-4">
+                      <p className="text-xs text-[var(--ps-text-secondary)]">
+                        Total cancelado en Efectivo $
+                      </p>
+                      <p className="mt-1 text-xl font-bold text-[var(--ps-green-800)]">
+                        ${formatNumberVe(note.paidBreakdown.totalCashUsd)}
+                      </p>
+                    </div>
+                  ) : null}
+                  {showBs ? (
+                    <div className="ps-inset rounded-2xl p-4">
+                      <p className="text-xs text-[var(--ps-text-secondary)]">
+                        Total cancelado en Bolívares
+                      </p>
+                      <p className="mt-1 text-xl font-bold text-[var(--ps-teal-700)]">
+                        {formatNumberVe(note.paidBreakdown.totalBs)} Bs.
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-[var(--ps-text-secondary)]">
+                        Tasa BCV pago {formatNumberVe(note.bcvRate, 2)} Bs/$
+                      </p>
+                    </div>
+                  ) : null}
+                  <div className="ps-inset rounded-2xl p-4">
+                    <p className="text-xs text-[var(--ps-text-secondary)]">Estado</p>
+                    <p className="mt-1 text-sm font-semibold text-[var(--ps-green-800)]">
+                      {statusMeta.label} · Saldo pendiente $0,00
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[var(--ps-text-secondary)]">
+                      Emitida el {formatDateVe(note.issuedAt)}
+                    </p>
+                  </div>
+                </div>
+              );
+            }
 
             const foraneoItems = note.items.filter((i) => i.totalRefForaneo != null);
             let partialForaneoBs: number | null = null;
@@ -407,47 +447,34 @@ async function PublicDocContent({ params }: PublicDocPageProps) {
               );
             }
             const showForaneoTotal =
-              showBsTotal &&
-              (note.totalBsForaneo != null || partialForaneoBs !== null);
-            const totalCards =
-              (showDivisasTotal ? 1 : 0) +
-              (showBsTotal ? 1 : 0) +
-              (showForaneoTotal ? 1 : 0) +
-              1;
+              note.totalBsForaneo != null || partialForaneoBs !== null;
+            const totalCards = 3 + (showForaneoTotal ? 1 : 0);
 
             return (
               <div
                 className={`grid grid-cols-1 gap-3 tabular-nums ${
-                  totalCards >= 4
-                    ? "sm:grid-cols-2 lg:grid-cols-4"
-                    : totalCards === 3
-                      ? "sm:grid-cols-3"
-                      : "sm:grid-cols-2"
+                  totalCards >= 4 ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"
                 }`}
               >
-                {showDivisasTotal ? (
-                  <div className="ps-inset rounded-2xl p-4">
-                    <p className="text-xs text-[var(--ps-text-secondary)]">
-                      Total en efectivo $
-                    </p>
-                    <p className="mt-1 text-xl font-bold text-[var(--ps-green-800)]">
-                      ${formatNumberVe(note.totalDivisas)}
-                    </p>
-                  </div>
-                ) : null}
-                {showBsTotal ? (
-                  <div className="ps-inset rounded-2xl p-4">
-                    <p className="text-xs text-[var(--ps-text-secondary)]">
-                      Total en Bolívares
-                    </p>
-                    <p className="mt-1 text-xl font-bold text-[var(--ps-teal-700)]">
-                      {formatNumberVe(note.totalBs)} Bs.
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-[var(--ps-text-secondary)]">
-                      Tasa BCV {formatNumberVe(note.bcvRate, 2)} Bs/$
-                    </p>
-                  </div>
-                ) : null}
+                <div className="ps-inset rounded-2xl p-4">
+                  <p className="text-xs text-[var(--ps-text-secondary)]">
+                    Total en efectivo $
+                  </p>
+                  <p className="mt-1 text-xl font-bold text-[var(--ps-green-800)]">
+                    ${formatNumberVe(note.totalDivisas)}
+                  </p>
+                </div>
+                <div className="ps-inset rounded-2xl p-4">
+                  <p className="text-xs text-[var(--ps-text-secondary)]">
+                    Total en Bolívares
+                  </p>
+                  <p className="mt-1 text-xl font-bold text-[var(--ps-teal-700)]">
+                    {formatNumberVe(note.totalBs)} Bs.
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[var(--ps-text-secondary)]">
+                    Tasa BCV {formatNumberVe(note.bcvRate, 2)} Bs/$
+                  </p>
+                </div>
                 {showForaneoTotal ? (
                   <div className="ps-inset rounded-2xl p-4">
                     <p className="text-xs text-[var(--ps-text-secondary)]">

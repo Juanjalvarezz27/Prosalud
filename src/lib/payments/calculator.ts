@@ -37,6 +37,8 @@ export interface CalculatedLineApplication {
   description: string;
   previousPendingRefCents: Cents;
   cashUsdAppliedCents: Cents;
+  bsAppliedCents: Cents;
+  usedForaneo: boolean;
   refCanceledByCashCents: Cents;
   refCanceledByBsCents: Cents;
   totalRefCanceledCents: Cents;
@@ -90,6 +92,8 @@ export function calculatePaymentAllocation(params: {
         line,
         remainingRefCents: line.pendingRefCents,
         cashUsdAppliedCents: 0n,
+        bsAppliedCents: 0n,
+        usedForaneo: false,
         refCanceledByCashCents: 0n,
         refCanceledByBsCents: 0n,
       },
@@ -133,6 +137,11 @@ export function calculatePaymentAllocation(params: {
 
     if (bsLineSet.size > 0 || bsForaneoLineSet.size > 0) {
       let bsLinesRefSum = 0n;
+      const bsEntries: Array<{
+        entry: NonNullable<ReturnType<typeof stateByLine.get>>;
+        refBaseCents: Cents;
+      }> = [];
+
       for (const id of bsLineSet) {
         if (bsForaneoLineSet.has(id)) {
           return {
@@ -147,9 +156,11 @@ export function calculatePaymentAllocation(params: {
             error: "Una de las líneas seleccionadas en Bs. no existe o ya no tiene saldo pendiente.",
           };
         }
-        entry.refCanceledByBsCents += entry.remainingRefCents;
-        bsLinesRefSum += entry.remainingRefCents;
+        const refBase = entry.remainingRefCents;
+        entry.refCanceledByBsCents += refBase;
+        bsLinesRefSum += refBase;
         entry.remainingRefCents = 0n;
+        bsEntries.push({ entry, refBaseCents: refBase });
       }
 
       for (const id of bsForaneoLineSet) {
@@ -173,11 +184,27 @@ export function calculatePaymentAllocation(params: {
           lineTotalDivisasCents: totalForaneo,
         });
         entry.refCanceledByBsCents += entry.remainingRefCents;
+        entry.usedForaneo = true;
         bsLinesRefSum += foraneoNeeded;
         entry.remainingRefCents = 0n;
+        bsEntries.push({ entry, refBaseCents: foraneoNeeded });
       }
 
       totalBsCents = convertRefCentsToBsCents(bsLinesRefSum, bcvRate);
+
+      // Distribuye los Bs totales por línea asegurando suma exacta igual a totalBsCents
+      let assignedBs = 0n;
+      for (let i = 0; i < bsEntries.length; i++) {
+        const item = bsEntries[i];
+        if (i === bsEntries.length - 1) {
+          item.entry.bsAppliedCents += totalBsCents - assignedBs;
+        } else {
+          const lineBs = convertRefCentsToBsCents(item.refBaseCents, bcvRate);
+          const clamped = lineBs > totalBsCents - assignedBs ? totalBsCents - assignedBs : lineBs;
+          item.entry.bsAppliedCents += clamped;
+          assignedBs += clamped;
+        }
+      }
     } else if (input.bsCents && input.bsCents > 0n) {
       totalBsCents = input.bsCents;
       const bsApplyError = applyBsAmountToRemainingLines(
@@ -285,6 +312,8 @@ export function calculatePaymentAllocation(params: {
         description: line.description,
         previousPendingRefCents: line.pendingRefCents,
         cashUsdAppliedCents: entry.cashUsdAppliedCents,
+        bsAppliedCents: entry.bsAppliedCents,
+        usedForaneo: entry.usedForaneo,
         refCanceledByCashCents: entry.refCanceledByCashCents,
         refCanceledByBsCents: entry.refCanceledByBsCents,
         totalRefCanceledCents: totalLineCanceled,
@@ -317,6 +346,7 @@ export function calculatePaymentAllocation(params: {
 function applyBsAmountToRemainingLines(
   orderedStates: Array<{
     remainingRefCents: Cents;
+    bsAppliedCents: Cents;
     refCanceledByBsCents: Cents;
   }>,
   bsCents: Cents,
@@ -345,6 +375,12 @@ function applyBsAmountToRemainingLines(
     return "El monto en Bs. supera el saldo pendiente de la nota.";
   }
 
+  const affected: Array<{
+    state: (typeof orderedStates)[number];
+    refApplied: Cents;
+  }> = [];
+  let totalRefApplied = 0n;
+
   for (const state of orderedStates) {
     if (refToCancel <= 0n) break;
     if (state.remainingRefCents <= 0n) continue;
@@ -356,6 +392,26 @@ function applyBsAmountToRemainingLines(
     state.refCanceledByBsCents += applied;
     state.remainingRefCents -= applied;
     refToCancel -= applied;
+    affected.push({ state, refApplied: applied });
+    totalRefApplied += applied;
+  }
+
+  // Prorratea bsCents entre las líneas afectadas asegurando suma exacta
+  if (affected.length > 0 && totalRefApplied > 0n) {
+    let assignedBs = 0n;
+    for (let i = 0; i < affected.length; i++) {
+      const item = affected[i];
+      if (i === affected.length - 1) {
+        item.state.bsAppliedCents += bsCents - assignedBs;
+      } else {
+        const share =
+          (bsCents * item.refApplied + totalRefApplied / 2n) / totalRefApplied;
+        const clamped =
+          share > bsCents - assignedBs ? bsCents - assignedBs : share;
+        item.state.bsAppliedCents += clamped;
+        assignedBs += clamped;
+      }
+    }
   }
 
   return null;

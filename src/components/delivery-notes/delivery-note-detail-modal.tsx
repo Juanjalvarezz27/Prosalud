@@ -182,6 +182,7 @@ export function DeliveryNoteDetailModal({
                       bcvRate: note.bcvRate,
                       pendingRefBalance: note.pendingRefBalance,
                       pendingDivisas: note.pendingDivisas,
+                      paidBreakdown: note.paidBreakdown,
                       dueDate: note.dueDate,
                       isVoided: note.status === "VOIDED",
                       publicUrl: resolvePublicDocUrl(note.publicSharePath),
@@ -199,7 +200,7 @@ export function DeliveryNoteDetailModal({
                   <span>Registrar pago</span>
                 </Button>
               ) : null}
-              {note.status !== "VOIDED" && canVoid ? (
+              {note.status !== "VOIDED" && note.status !== "PAID" && canVoid ? (
                 <Button
                   size="sm"
                   variant="danger"

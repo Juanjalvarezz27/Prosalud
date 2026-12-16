@@ -94,6 +94,7 @@ export function DeliveryNoteDetailView({
   const router = useRouter();
   const [payOpen, setPayOpen] = React.useState(false);
   const statusMeta = getDeliveryNoteStatusMeta(note.status);
+  const isPaidReceipt = note.status === "PAID" && Boolean(note.paidBreakdown);
 
   const partialForaneo = React.useMemo(() => {
     if (note.totalBsForaneo != null) return null;
@@ -181,168 +182,288 @@ export function DeliveryNoteDetailView({
         </div>
       </section>
 
-      {/* Líneas congeladas con saldo referencial */}
+      {/* Líneas congeladas con saldo referencial o tarifa aplicada al pagar */}
       <section className="space-y-3 sm:ps-layer-1 sm:rounded-[var(--ps-radius-lg)] sm:p-5">
         <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between">
           <h3 className="text-base font-semibold text-[var(--ps-text)]">
             Productos ({note.items.length})
           </h3>
           <span className="text-xs text-[var(--ps-text-secondary)]">
-            Precios congelados al emitir
+            {isPaidReceipt
+              ? "Tarifa aplicada en el pago"
+              : "Precios congelados al emitir"}
           </span>
         </div>
 
         <div className="space-y-2.5">
-          {note.items.map((item) => (
-            <div
-              key={item.id}
-              className="flex flex-col gap-2 rounded-[var(--ps-radius-md)] border border-[var(--ps-border)] bg-[var(--ps-surface-subtle)] p-3.5 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-[var(--ps-text)]">
-                  {item.description}
-                </p>
-                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums">
-                  <span className="rounded-full border border-[var(--ps-border)] bg-white px-2 py-0.5 text-[11px] font-medium text-[var(--ps-text-secondary)]">
-                    {item.quantity} {item.quantity === 1 ? "unidad" : "unidades"}
-                  </span>
+          {note.items.map((item) => {
+            const summary = isPaidReceipt ? item.paymentSummary : null;
+            return (
+              <div
+                key={item.id}
+                className="flex flex-col gap-2 rounded-[var(--ps-radius-md)] border border-[var(--ps-border)] bg-[var(--ps-surface-subtle)] p-3.5 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-[var(--ps-text)]">
+                    {item.description}
+                  </p>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums">
+                    <span className="rounded-full border border-[var(--ps-border)] bg-white px-2 py-0.5 text-[11px] font-medium text-[var(--ps-text-secondary)]">
+                      {item.quantity} {item.quantity === 1 ? "unidad" : "unidades"}
+                    </span>
+                  </div>
+                  {item.discountLineRef > 0 ? (() => {
+                    const lineDiscountDivisas = Math.max(
+                      0,
+                      Math.round((item.quantity * Number(item.priceDivisas) - item.totalDivisas) * 100) / 100
+                    );
+                    return (
+                      <div className="mt-1">
+                        <Badge variant="warning">
+                          Descuento: {lineDiscountDivisas > 0 ? `-$${formatNumberVe(lineDiscountDivisas)} efec. · ` : ""}-${formatNumberVe(item.discountLineRef)} ref.
+                        </Badge>
+                      </div>
+                    );
+                  })() : null}
                 </div>
-                {item.discountLineRef > 0 ? (() => {
-                  const lineDiscountDivisas = Math.max(
-                    0,
-                    Math.round((item.quantity * Number(item.priceDivisas) - item.totalDivisas) * 100) / 100
-                  );
-                  return (
-                    <div className="mt-1">
-                      <Badge variant="warning">
-                        Descuento: {lineDiscountDivisas > 0 ? `-$${formatNumberVe(lineDiscountDivisas)} efec. · ` : ""}-${formatNumberVe(item.discountLineRef)} ref.
-                      </Badge>
-                    </div>
-                  );
-                })() : null}
-              </div>
 
-              <div className="w-full tabular-nums sm:w-auto sm:min-w-80">
-                <div className="grid grid-cols-3 gap-2">
-                  <div className="rounded-[var(--ps-radius-sm)] border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)]/70 px-2.5 py-2 text-center">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ps-green-800)]">
-                      Divisas
-                    </p>
-                    <p className="mt-0.5 text-sm font-bold text-[var(--ps-green-800)]">
-                      ${formatNumberVe(item.totalDivisas)}
-                    </p>
+                {summary ? (
+                  <div className="w-full tabular-nums sm:w-auto sm:min-w-48">
+                    {summary.mode === "BS_FORANEO" ? (
+                      <div className="rounded-[var(--ps-radius-sm)] border border-indigo-200 bg-indigo-50/75 px-3 py-2 text-left sm:text-right">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-indigo-700">
+                          Pagado en Bs. Foráneo
+                        </p>
+                        <p className="mt-0.5 text-sm font-bold text-indigo-700">
+                          {summary.bsPaid > 0
+                            ? `${formatNumberVe(summary.bsPaid)} Bs.`
+                            : item.totalRefForaneo != null
+                              ? `$${formatNumberVe(item.totalRefForaneo)} foráneo`
+                              : "Pagado en Bs."}
+                        </p>
+                        {summary.bsPaid > 0 && item.totalRefForaneo != null ? (
+                          <p className="text-[11px] text-indigo-600/80">
+                            ${formatNumberVe(item.totalRefForaneo)} ref. foráneo
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : summary.mode === "BS_REF" ? (
+                      <div className="rounded-[var(--ps-radius-sm)] border border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)]/75 px-3 py-2 text-left sm:text-right">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ps-teal-700)]">
+                          Pagado en Bs. Ref.
+                        </p>
+                        <p className="mt-0.5 text-sm font-bold text-[var(--ps-teal-700)]">
+                          {summary.bsPaid > 0
+                            ? `${formatNumberVe(summary.bsPaid)} Bs.`
+                            : `$${formatNumberVe(item.totalRef)} ref.`}
+                        </p>
+                        {summary.bsPaid > 0 ? (
+                          <p className="text-[11px] text-[var(--ps-text-secondary)]">
+                            ${formatNumberVe(item.totalRef)} ref.
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : summary.mode === "CASH_USD" ? (
+                      <div className="rounded-[var(--ps-radius-sm)] border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)]/75 px-3 py-2 text-left sm:text-right">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ps-green-800)]">
+                          Pagado en Efectivo $
+                        </p>
+                        <p className="mt-0.5 text-sm font-bold text-[var(--ps-green-800)]">
+                          ${formatNumberVe(summary.cashUsdPaid)}
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="rounded-[var(--ps-radius-sm)] border border-[var(--ps-border)] bg-white px-3 py-2 text-left sm:text-right">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ps-text-secondary)]">
+                          Pago mixto{summary.usedForaneo ? " · Foráneo" : ""}
+                        </p>
+                        <p className="mt-0.5 text-sm font-bold text-[var(--ps-text)]">
+                          <span className="text-[var(--ps-green-800)]">
+                            ${formatNumberVe(summary.cashUsdPaid)}
+                          </span>
+                          {" + "}
+                          <span className="text-[var(--ps-teal-700)]">
+                            {summary.bsPaid > 0
+                              ? `${formatNumberVe(summary.bsPaid)} Bs.`
+                              : "Bs."}
+                          </span>
+                        </p>
+                      </div>
+                    )}
                   </div>
-                  <div className="rounded-[var(--ps-radius-sm)] border border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)]/70 px-2.5 py-2 text-center">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ps-teal-700)]">
-                      Ref.
-                    </p>
-                    <p className="mt-0.5 text-sm font-bold text-[var(--ps-teal-700)]">
-                      ${formatNumberVe(item.totalRef)}
-                    </p>
+                ) : (
+                  <div className="w-full tabular-nums sm:w-auto sm:min-w-80">
+                    <div className="grid grid-cols-3 gap-2">
+                      <div className="rounded-[var(--ps-radius-sm)] border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)]/70 px-2.5 py-2 text-center">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ps-green-800)]">
+                          Divisas
+                        </p>
+                        <p className="mt-0.5 text-sm font-bold text-[var(--ps-green-800)]">
+                          ${formatNumberVe(item.totalDivisas)}
+                        </p>
+                      </div>
+                      <div className="rounded-[var(--ps-radius-sm)] border border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)]/70 px-2.5 py-2 text-center">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ps-teal-700)]">
+                          Ref.
+                        </p>
+                        <p className="mt-0.5 text-sm font-bold text-[var(--ps-teal-700)]">
+                          ${formatNumberVe(item.totalRef)}
+                        </p>
+                      </div>
+                      <div className="rounded-[var(--ps-radius-sm)] border border-indigo-200 bg-indigo-50/70 px-2.5 py-2 text-center">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-indigo-700">
+                          Foráneo
+                        </p>
+                        <p className="mt-0.5 text-sm font-bold text-indigo-700">
+                          {item.totalRefForaneo != null
+                            ? `$${formatNumberVe(item.totalRefForaneo)}`
+                            : "—"}
+                        </p>
+                      </div>
+                    </div>
                   </div>
-                  <div className="rounded-[var(--ps-radius-sm)] border border-indigo-200 bg-indigo-50/70 px-2.5 py-2 text-center">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-indigo-700">
-                      Foráneo
-                    </p>
-                    <p className="mt-0.5 text-sm font-bold text-indigo-700">
-                      {item.totalRefForaneo != null
-                        ? `$${formatNumberVe(item.totalRefForaneo)}`
-                        : "—"}
-                    </p>
-                  </div>
-                </div>
+                )}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </section>
 
-      {/* Totales dobles congelados, tasa BCV y saldo pendiente */}
+      {/* Recibo de pago real (si está pagada) o totales congelados + saldo pendiente */}
       <section className="ps-layer-2 rounded-[var(--ps-radius-xl)] border border-[var(--ps-border)] p-4 sm:p-5 space-y-4">
-        {(() => {
-          const isPaidSingleCash =
-            note.status === "PAID" && note.paidBreakdown?.mode === "CASH_USD";
-          const isPaidSingleBs =
-            note.status === "PAID" && note.paidBreakdown?.mode === "BS";
-          const showDivisasTotal = !isPaidSingleBs;
-          const showBsTotal = !isPaidSingleCash;
-          const showForaneoTotal = showBsTotal;
-          const singleCurrency = !showDivisasTotal || !showBsTotal;
-
-          return (
-            <div
-              className={
-                singleCurrency
-                  ? showForaneoTotal
-                    ? "grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4"
-                    : "grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4"
-                  : "grid grid-cols-2 gap-3 lg:grid-cols-4 sm:gap-4"
-              }
-            >
-              {showDivisasTotal ? (
-                <div className="text-left sm:text-center">
-                  <p className="text-[11px] sm:text-xs text-[var(--ps-text-secondary)]">
-                    Total Divisas ($)
+        {isPaidReceipt && note.paidBreakdown ? (
+          <>
+            <div className="flex flex-col gap-4 rounded-[var(--ps-radius-lg)] border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)]/55 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-[var(--ps-green-800)]">
+                    {note.paidBreakdown.mode === "CASH_USD"
+                      ? "Total cancelado · Efectivo $"
+                      : note.paidBreakdown.mode === "BS"
+                        ? "Total cancelado · Bolívares"
+                        : "Total cancelado · Pago mixto ($ + Bs.)"}
                   </p>
-                  <p className="mt-0.5 text-xl sm:text-2xl font-bold tabular-nums text-[var(--ps-green-800)]">
+                  {note.paidBreakdown.usedForaneo ? (
+                    <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700">
+                      Incluye tarifa Foráneo
+                    </span>
+                  ) : null}
+                </div>
+                <div className="flex flex-wrap items-baseline gap-2.5 tabular-nums">
+                  {note.paidBreakdown.totalCashUsd > 0 ? (
+                    <span className="text-2xl font-bold text-[var(--ps-green-800)]">
+                      ${formatNumberVe(note.paidBreakdown.totalCashUsd)}
+                    </span>
+                  ) : null}
+                  {note.paidBreakdown.totalCashUsd > 0 && note.paidBreakdown.totalBs > 0 ? (
+                    <span className="text-sm font-semibold text-[var(--ps-text-secondary)]">
+                      +
+                    </span>
+                  ) : null}
+                  {note.paidBreakdown.totalBs > 0 ? (
+                    <span className="text-2xl font-bold text-[var(--ps-teal-700)]">
+                      {formatNumberVe(note.paidBreakdown.totalBs)} Bs.
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+
+              <div className="border-t border-[var(--ps-green-border)]/60 pt-3 text-left sm:border-t-0 sm:border-l sm:pl-4 sm:pt-0 sm:text-right tabular-nums">
+                <p className="text-xs font-medium text-[var(--ps-text-secondary)]">
+                  Tasa BCV pago · {formatDateVe(getCaracasDayStartUtc(note.bcvRateDate))}
+                </p>
+                <p className="mt-0.5 text-lg font-bold text-[var(--ps-text)]">
+                  {formatNumberVe(note.bcvRate, 2)} Bs/$
+                </p>
+                <p className="mt-0.5 text-xs font-semibold text-[var(--ps-green-800)]">
+                  Saldada · Saldo pendiente $0,00
+                </p>
+              </div>
+            </div>
+
+            <details className="group rounded-[var(--ps-radius-md)] border border-[var(--ps-border)]/70 bg-[var(--ps-surface-subtle)]/70 px-3.5 py-2.5 text-xs text-[var(--ps-text-secondary)]">
+              <summary className="cursor-pointer select-none font-medium text-[var(--ps-text-secondary)] hover:text-[var(--ps-text)]">
+                Ver precios de lista originales al emitir
+              </summary>
+              <div className="mt-3 grid grid-cols-2 gap-3 border-t border-[var(--ps-border)]/70 pt-3 sm:grid-cols-3 tabular-nums">
+                <div>
+                  <p className="text-[11px]">Lista Divisas ($)</p>
+                  <p className="font-semibold text-[var(--ps-green-800)]">
                     ${formatNumberVe(note.totalDivisas)}
                   </p>
                 </div>
-              ) : null}
-
-              {showBsTotal ? (
-                <div className="text-left sm:text-center">
-                  <p className="text-[11px] sm:text-xs text-[var(--ps-text-secondary)]">
-                    Total Bs (${formatNumberVe(note.totalRef)} ref.)
-                  </p>
-                  <p className="mt-0.5 text-xl sm:text-2xl font-bold tabular-nums text-[var(--ps-teal-700)]">
+                <div>
+                  <p className="text-[11px]">Lista Bs. (${formatNumberVe(note.totalRef)} ref.)</p>
+                  <p className="font-semibold text-[var(--ps-teal-700)]">
                     {formatNumberVe(note.totalBs)} Bs.
                   </p>
                 </div>
-              ) : null}
-
-              {showForaneoTotal ? (
-                <div className="col-span-2 min-w-0 text-left sm:col-span-1 sm:text-center">
-                  <p className="text-[11px] sm:text-xs text-[var(--ps-text-secondary)]">
-                    {note.totalRefForaneo != null
-                      ? `Total Bs Foráneo ($${formatNumberVe(note.totalRefForaneo)} ref.)`
-                      : partialForaneo
-                        ? `Bs Foráneo ($${formatNumberVe(partialForaneo.totalRef)} · ${partialForaneo.count}/${partialForaneo.totalItems})`
-                        : "Total Bs Foráneo"}
-                  </p>
-                  <p className="mt-0.5 text-xl sm:text-2xl font-bold tabular-nums text-indigo-700">
+                <div>
+                  <p className="text-[11px]">Lista Bs. Foráneo</p>
+                  <p className="font-semibold text-indigo-700">
                     {note.totalBsForaneo != null
                       ? `${formatNumberVe(note.totalBsForaneo)} Bs.`
                       : partialForaneo
-                        ? `${formatNumberVe(partialForaneo.totalBs)} Bs.`
+                        ? `${formatNumberVe(partialForaneo.totalBs)} Bs. (${partialForaneo.count}/${partialForaneo.totalItems})`
                         : "—"}
                   </p>
-                  {partialForaneo ? (
-                    <p
-                      title={partialForaneo.firstProductName}
-                      className="mt-0.5 max-w-full truncate text-[11px] text-[var(--ps-text-secondary)] sm:mx-auto"
-                    >
-                      Solo {partialForaneo.firstProductName}
-                      {partialForaneo.count > 1 ? ` (+${partialForaneo.count - 1})` : ""}
-                    </p>
-                  ) : null}
                 </div>
-              ) : null}
+              </div>
+            </details>
+          </>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 sm:gap-4">
+              <div className="text-left sm:text-center">
+                <p className="text-[11px] sm:text-xs text-[var(--ps-text-secondary)]">
+                  Total Divisas ($)
+                </p>
+                <p className="mt-0.5 text-xl sm:text-2xl font-bold tabular-nums text-[var(--ps-green-800)]">
+                  ${formatNumberVe(note.totalDivisas)}
+                </p>
+              </div>
 
-              <div
-                className={
-                  singleCurrency
-                    ? "border-t border-[var(--ps-border)] pt-2.5 text-left sm:border-t-0 sm:pt-0 sm:text-center"
-                    : "col-span-2 border-t border-[var(--ps-border)] pt-2.5 text-left sm:col-span-1 sm:border-t-0 sm:pt-0 sm:text-center"
-                }
-              >
+              <div className="text-left sm:text-center">
+                <p className="text-[11px] sm:text-xs text-[var(--ps-text-secondary)]">
+                  Total Bs (${formatNumberVe(note.totalRef)} ref.)
+                </p>
+                <p className="mt-0.5 text-xl sm:text-2xl font-bold tabular-nums text-[var(--ps-teal-700)]">
+                  {formatNumberVe(note.totalBs)} Bs.
+                </p>
+              </div>
+
+              <div className="col-span-2 min-w-0 text-left sm:col-span-1 sm:text-center">
+                <p className="text-[11px] sm:text-xs text-[var(--ps-text-secondary)]">
+                  {note.totalRefForaneo != null
+                    ? `Total Bs Foráneo ($${formatNumberVe(note.totalRefForaneo)} ref.)`
+                    : partialForaneo
+                      ? `Bs Foráneo ($${formatNumberVe(partialForaneo.totalRef)} · ${partialForaneo.count}/${partialForaneo.totalItems})`
+                      : "Total Bs Foráneo"}
+                </p>
+                <p className="mt-0.5 text-xl sm:text-2xl font-bold tabular-nums text-indigo-700">
+                  {note.totalBsForaneo != null
+                    ? `${formatNumberVe(note.totalBsForaneo)} Bs.`
+                    : partialForaneo
+                      ? `${formatNumberVe(partialForaneo.totalBs)} Bs.`
+                      : "—"}
+                </p>
+                {partialForaneo ? (
+                  <p
+                    title={partialForaneo.firstProductName}
+                    className="mt-0.5 max-w-full truncate text-[11px] text-[var(--ps-text-secondary)] sm:mx-auto"
+                  >
+                    Solo {partialForaneo.firstProductName}
+                    {partialForaneo.count > 1 ? ` (+${partialForaneo.count - 1})` : ""}
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="col-span-2 border-t border-[var(--ps-border)] pt-2.5 text-left sm:col-span-1 sm:border-t-0 sm:pt-0 sm:text-center">
                 <p className="flex flex-wrap items-baseline justify-start sm:justify-center gap-x-1.5 text-xs font-medium text-[var(--ps-text-secondary)]">
                   <span>
-                    {note.status === "PAID"
-                      ? "Tasa BCV pago"
-                      : note.status === "VOIDED"
-                        ? "Tasa BCV emisión"
-                        : "Tasa BCV vigente"}
+                    {note.status === "VOIDED"
+                      ? "Tasa BCV emisión"
+                      : "Tasa BCV vigente"}
                   </span>
                   <span className="text-[11px] font-normal tabular-nums">
                     · {formatDateVe(getCaracasDayStartUtc(note.bcvRateDate))}
@@ -368,52 +489,22 @@ export function DeliveryNoteDetailView({
                 })() : null}
               </div>
             </div>
-          );
-        })()}
 
-        {note.status === "PAID" && note.paidBreakdown ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--ps-radius-md)] border border-[var(--ps-green-border)] bg-[var(--ps-green-soft)]/55 px-4 py-3">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--ps-green-800)]">
-                {note.paidBreakdown.mode === "CASH_USD"
-                  ? "Nota pagada · 100% en Efectivo $"
-                  : note.paidBreakdown.mode === "BS"
-                    ? "Nota pagada · 100% en Bolívares"
-                    : "Nota pagada · Pago mixto ($ + Bs.)"}
-              </p>
-              <p className="mt-0.5 text-xs text-[var(--ps-text-secondary)]">
-                Total efectivamente cancelado por el cliente
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-3 tabular-nums">
-              {note.paidBreakdown.totalCashUsd > 0 ? (
-                <span className="text-base font-bold text-[var(--ps-green-800)]">
-                  ${formatNumberVe(note.paidBreakdown.totalCashUsd)} efec. $
+            {note.status !== "VOIDED" && note.pendingRefBalance > 0 ? (
+              <div className="border-t border-[var(--ps-border)] pt-3.5">
+                <span className="mb-2 block text-xs font-semibold text-[var(--ps-text)]">
+                  Saldo pendiente por cobrar
                 </span>
-              ) : null}
-              {note.paidBreakdown.totalCashUsd > 0 && note.paidBreakdown.totalBs > 0 ? (
-                <span className="text-xs font-semibold text-[var(--ps-text-secondary)]">+</span>
-              ) : null}
-              {note.paidBreakdown.totalBs > 0 ? (
-                <span className="text-base font-bold text-[var(--ps-teal-700)]">
-                  {formatNumberVe(note.paidBreakdown.totalBs)} Bs.
-                </span>
-              ) : null}
-            </div>
-          </div>
-        ) : note.status !== "VOIDED" && note.pendingRefBalance > 0 ? (
-          <div className="border-t border-[var(--ps-border)] pt-3.5">
-            <span className="mb-2 block text-xs font-semibold text-[var(--ps-text)]">
-              Saldo pendiente por cobrar
-            </span>
-            <DualBalanceChoice
-              compact
-              divisas={note.pendingDivisas}
-              refAmount={note.pendingRefBalance}
-              bcvRate={bcvIndicator?.hasRate ? bcvIndicator.value : null}
-            />
-          </div>
-        ) : null}
+                <DualBalanceChoice
+                  compact
+                  divisas={note.pendingDivisas}
+                  refAmount={note.pendingRefBalance}
+                  bcvRate={bcvIndicator?.hasRate ? bcvIndicator.value : null}
+                />
+              </div>
+            ) : null}
+          </>
+        )}
       </section>
 
       {note.notes ? (
@@ -561,6 +652,48 @@ export function DeliveryNoteDetailView({
                       );
                     })}
                   </div>
+
+                  {payment.mode === "BY_PRODUCTS" &&
+                  payment.allocations &&
+                  payment.allocations.length > 0 ? (
+                    <div className="border-t border-[var(--ps-border)]/70 pt-2.5 space-y-1.5">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--ps-text-secondary)]">
+                        Aplicación por producto
+                      </p>
+                      <div className="flex flex-wrap gap-1.5 tabular-nums">
+                        {payment.allocations.map((alloc) => {
+                          const label =
+                            alloc.cashUsdApplied > 0 && alloc.bsApplied > 0
+                              ? `Mixto: $${formatNumberVe(alloc.cashUsdApplied)} + ${formatNumberVe(alloc.bsApplied)} Bs.`
+                              : alloc.cashUsdApplied > 0
+                                ? `Efectivo $${formatNumberVe(alloc.cashUsdApplied)}`
+                                : alloc.usedForaneo
+                                  ? `Bs. Foráneo ${formatNumberVe(alloc.bsApplied)} Bs.`
+                                  : alloc.bsApplied > 0
+                                    ? `Bs. Ref. ${formatNumberVe(alloc.bsApplied)} Bs.`
+                                    : `Bs. ($${formatNumberVe(alloc.refCanceledByBs)} ref.)`;
+                          const tone =
+                            alloc.usedForaneo
+                              ? "border-indigo-200 bg-indigo-50 text-indigo-700"
+                              : alloc.cashUsdApplied > 0 && alloc.bsApplied === 0
+                                ? "border-[var(--ps-green-border)] bg-[var(--ps-green-soft)] text-[var(--ps-green-800)]"
+                                : "border-[var(--ps-teal-border)] bg-[var(--ps-teal-soft)] text-[var(--ps-teal-700)]";
+                          return (
+                            <span
+                              key={alloc.deliveryNoteItemId}
+                              className={`inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${tone}`}
+                            >
+                              <span className="truncate max-w-44 font-semibold">
+                                {alloc.description || "Producto"}
+                              </span>
+                              <span aria-hidden="true">·</span>
+                              <span className="shrink-0">{label}</span>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
               );
             })}
@@ -616,6 +749,7 @@ export function DeliveryNoteDetailView({
                   bcvRate: note.bcvRate,
                   pendingRefBalance: note.pendingRefBalance,
                   pendingDivisas: note.pendingDivisas,
+                  paidBreakdown: note.paidBreakdown,
                   dueDate: note.dueDate,
                   isVoided: note.status === "VOIDED",
                   publicUrl: resolvePublicDocUrl(note.publicSharePath),

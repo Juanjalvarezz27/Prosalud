@@ -330,9 +330,11 @@ function DeliveryNoteCard({
                       ? "Pagado en Bolívares"
                       : "Pago mixto ($ + Bs.)"}
                 </span>
-                <span className="text-[11px] font-medium tabular-nums text-[var(--ps-text-secondary)]">
-                  ${formatNumberVe(note.totalRef)} ref.
-                </span>
+                {note.paidBreakdown.usedForaneo ? (
+                  <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700">
+                    Foráneo
+                  </span>
+                ) : null}
               </div>
               {note.paidBreakdown.totalCashUsd > 0 ? (
                 <div className="flex items-baseline justify-between gap-2">

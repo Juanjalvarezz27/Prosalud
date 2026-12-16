@@ -33,17 +33,35 @@ export interface PaidBreakdown {
   mode: PaidBreakdownMode;
   totalCashUsd: number;
   totalBs: number;
+  usedForaneo?: boolean;
+}
+
+export type ItemPaymentMode = "CASH_USD" | "BS_REF" | "BS_FORANEO" | "MIXED";
+
+export interface DeliveryNoteItemPaymentSummary {
+  mode: ItemPaymentMode;
+  cashUsdPaid: number;
+  bsPaid: number;
+  usedForaneo: boolean;
 }
 
 export function summarizePaidBreakdown(
-  payments: Array<{ totalCashUsd: { toString(): string } | number; totalBs: { toString(): string } | number }>
+  payments: Array<{
+    totalCashUsd: { toString(): string } | number;
+    totalBs: { toString(): string } | number;
+    allocations?: Array<{ usedForaneo: boolean }>;
+  }>
 ): PaidBreakdown | null {
   if (payments.length === 0) return null;
   let cashCents = 0n;
   let bsCents = 0n;
+  let usedForaneo = false;
   for (const payment of payments) {
     cashCents += parseCents(Number(payment.totalCashUsd).toFixed(2));
     bsCents += parseCents(Number(payment.totalBs).toFixed(2));
+    if (payment.allocations?.some((a) => a.usedForaneo)) {
+      usedForaneo = true;
+    }
   }
   if (cashCents <= 0n && bsCents <= 0n) return null;
   const mode: PaidBreakdownMode =
@@ -56,6 +74,7 @@ export function summarizePaidBreakdown(
     mode,
     totalCashUsd: Number(centsToDecimalString(cashCents)),
     totalBs: Number(centsToDecimalString(bsCents)),
+    usedForaneo,
   };
 }
 export type DeliveryNoteStatusFilter =
@@ -113,6 +132,7 @@ export interface DeliveryNoteDetailItemLine {
   totalDivisas: number;
   totalRefForaneo?: number | null;
   pendingRefBalance: number;
+  paymentSummary?: DeliveryNoteItemPaymentSummary | null;
 }
 
 export interface DeliveryNoteDetail extends DeliveryNoteListItem {
@@ -418,6 +438,11 @@ export async function listDeliveryNotes(
             totalBs: true,
             bcvRateSnapshot: true,
             bcvRateDateSnapshot: true,
+            allocations: {
+              select: {
+                usedForaneo: true,
+              },
+            },
           },
         },
       },
@@ -500,7 +525,10 @@ async function getDeliveryNoteDetailByWhere(
         items: { orderBy: { lineOrder: "asc" } },
         payments: {
           orderBy: { paidAt: "desc" },
-          include: { methods: true },
+          include: {
+            methods: true,
+            allocations: true,
+          },
         },
       },
     }),
@@ -516,6 +544,60 @@ async function getDeliveryNoteDetailByWhere(
       ? 0
       : sumPendingDivisasNumber(row.items);
   const bcvMetrics = resolveDeliveryNoteBcvMetrics(row, pendingRef, activeRate);
+
+  // Agrega asignaciones de pago por línea para mostrar cómo se canceló cada producto
+  const itemDescriptionMap = new Map(
+    row.items.map((item) => [item.id, item.descriptionSnapshot])
+  );
+  const paymentAggByItem = new Map<
+    string,
+    {
+      cashCents: bigint;
+      bsCents: bigint;
+      refByBsCents: bigint;
+      usedForaneo: boolean;
+    }
+  >();
+
+  for (const p of row.payments) {
+    for (const a of p.allocations) {
+      const current = paymentAggByItem.get(a.deliveryNoteItemId) ?? {
+        cashCents: 0n,
+        bsCents: 0n,
+        refByBsCents: 0n,
+        usedForaneo: false,
+      };
+      current.cashCents += parseCents(Number(a.cashUsdApplied).toFixed(2));
+      current.bsCents += parseCents(Number(a.bsApplied).toFixed(2));
+      current.refByBsCents += parseCents(Number(a.refCanceledByBs).toFixed(2));
+      if (a.usedForaneo) current.usedForaneo = true;
+      paymentAggByItem.set(a.deliveryNoteItemId, current);
+    }
+  }
+
+  const buildItemPaymentSummary = (
+    itemId: string
+  ): DeliveryNoteItemPaymentSummary | null => {
+    const agg = paymentAggByItem.get(itemId);
+    if (!agg) return null;
+    const hasCash = agg.cashCents > 0n;
+    const hasBs = agg.bsCents > 0n || agg.refByBsCents > 0n;
+    if (!hasCash && !hasBs) return null;
+    const mode: ItemPaymentMode =
+      hasCash && hasBs
+        ? "MIXED"
+        : hasCash
+          ? "CASH_USD"
+          : agg.usedForaneo
+            ? "BS_FORANEO"
+            : "BS_REF";
+    return {
+      mode,
+      cashUsdPaid: Number(centsToDecimalString(agg.cashCents)),
+      bsPaid: Number(centsToDecimalString(agg.bsCents)),
+      usedForaneo: agg.usedForaneo,
+    };
+  };
 
   return {
     id: row.id,
@@ -583,6 +665,8 @@ async function getDeliveryNoteDetailByWhere(
       totalRefForaneo:
         item.totalRefForaneo !== null ? Number(item.totalRefForaneo) : null,
       pendingRefBalance: Number(item.pendingRefBalance),
+      paymentSummary:
+        row.status === "VOIDED" ? null : buildItemPaymentSummary(item.id),
     })),
     payments: row.payments.map((p) => ({
       id: p.id,
@@ -599,6 +683,16 @@ async function getDeliveryNoteDetailByWhere(
         method: m.method,
         amount: Number(m.amount),
         reference: m.reference,
+      })),
+      allocations: p.allocations.map((a) => ({
+        deliveryNoteItemId: a.deliveryNoteItemId,
+        description: itemDescriptionMap.get(a.deliveryNoteItemId) ?? "",
+        cashUsdApplied: Number(a.cashUsdApplied),
+        bsApplied: Number(a.bsApplied),
+        usedForaneo: a.usedForaneo,
+        refCanceledByCash: Number(a.refCanceledByCash),
+        refCanceledByBs: Number(a.refCanceledByBs),
+        totalRefCanceled: Number(a.totalRefCanceled),
       })),
     })),
   };
