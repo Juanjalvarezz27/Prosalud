@@ -14,6 +14,7 @@ import {
   LogOut,
   Menu,
   Package,
+  ReceiptText,
   RefreshCw,
   Tags,
   Users,
@@ -59,6 +60,9 @@ function PageTitleIcon({ pathname }: { pathname: string }) {
   }
   if (pathname === "/cobranza" || pathname.startsWith("/cobranza/")) {
     return <CircleDollarSign {...props} />;
+  }
+  if (pathname === "/facturacion" || pathname.startsWith("/facturacion/")) {
+    return <ReceiptText {...props} />;
   }
   if (pathname === "/productos/categorias") return <Tags {...props} />;
   if (pathname === "/productos/importar") return <FileSpreadsheet {...props} />;
@@ -334,7 +338,7 @@ export function AppShell({
   }, [menuOpen]);
 
   return (
-    <div className="ps-canvas flex min-h-dvh w-full flex-col lg:h-dvh lg:overflow-hidden">
+    <div className="fiscal-no-print ps-canvas flex min-h-dvh w-full flex-col lg:h-dvh lg:overflow-hidden">
       <div className="flex min-h-0 w-full flex-1 gap-4 p-3 sm:p-4">
         {/* Barra lateral flotante en escritorio (Capa 3 · Vidrio esmerilado) */}
         <aside className="ps-layer-3 hidden h-full w-60 shrink-0 flex-col justify-between gap-2.5 rounded-[var(--ps-radius-xl)] p-3 lg:flex">

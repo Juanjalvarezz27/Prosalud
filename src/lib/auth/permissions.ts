@@ -20,7 +20,11 @@ export type Permission =
   | "users:manage"
   | "company:manage"
   | "bcv:set_manual"
-  | "stats:read";
+  | "stats:read"
+  | "fiscal:read"
+  | "fiscal:create"
+  | "fiscal:void"
+  | "fiscal:config";
 
 const PERMISSION_MATRIX: Record<Permission, readonly SessionRole[]> = {
   "products:read": ["ADMIN", "TRABAJADOR"],
@@ -42,6 +46,10 @@ const PERMISSION_MATRIX: Record<Permission, readonly SessionRole[]> = {
   "company:manage": ["ADMIN"],
   "bcv:set_manual": ["ADMIN"],
   "stats:read": ["ADMIN"],
+  "fiscal:read": ["ADMIN", "TRABAJADOR"],
+  "fiscal:create": ["ADMIN", "TRABAJADOR"],
+  "fiscal:void": ["ADMIN"],
+  "fiscal:config": ["ADMIN"],
 };
 
 const PERMISSION_DENIED_MESSAGES: Partial<Record<Permission, string>> = {
@@ -55,6 +63,8 @@ const PERMISSION_DENIED_MESSAGES: Partial<Record<Permission, string>> = {
   "company:manage": "Solo el administrador puede editar los datos de la empresa.",
   "bcv:set_manual": "Solo el administrador puede fijar la tasa BCV manualmente.",
   "stats:read": "Solo el administrador puede consultar las estadísticas.",
+  "fiscal:void": "Solo el administrador puede anular documentos fiscales.",
+  "fiscal:config": "Solo el administrador puede modificar la configuración fiscal.",
 };
 
 export function hasPermission(role: SessionRole, permission: Permission): boolean {

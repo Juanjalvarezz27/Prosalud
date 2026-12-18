@@ -6,6 +6,7 @@ import {
   FileText,
   LayoutDashboard,
   Package,
+  ReceiptText,
   ShieldCheck,
   Tags,
   Users,
@@ -66,6 +67,13 @@ export const APP_NAV_ITEMS: NavItem[] = [
     label: "Cobranza",
     href: "/cobranza",
     icon: Wallet,
+    section: "operaciones",
+  },
+  {
+    id: "facturacion",
+    label: "Facturación",
+    href: "/facturacion",
+    icon: ReceiptText,
     section: "operaciones",
   },
   {

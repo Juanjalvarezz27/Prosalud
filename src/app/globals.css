@@ -281,3 +281,30 @@ button:disabled {
     transform: none;
   }
 }
+
+/* Aislamiento total de impresión para Facturación Fiscal (Forma Libre / Copia / Calibración) */
+@media print {
+  body.fiscal-printing-active {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body.fiscal-printing-active .fiscal-no-print {
+    display: none !important;
+  }
+
+  body.fiscal-printing-active .fiscal-print-host {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+  }
+}

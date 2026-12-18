@@ -87,11 +87,13 @@ model Product {
   refGapPct               Decimal?           @db.Decimal(6, 2)
   foraneoGapPct           Decimal?           @db.Decimal(6, 2)
   priceStatus             ProductPriceStatus @default(SIN_PRECIO)
-  isActive              Boolean            @default(true)
-  createdAt             DateTime           @default(now())
-  updatedAt             DateTime           @updatedAt
-  quoteItems            QuoteItem[]
-  deliveryNoteItems     DeliveryNoteItem[]
+  tipoImpuesto            TipoImpuestoFiscal @default(GRAVADO_16)
+  isActive                Boolean            @default(true)
+  createdAt               DateTime           @default(now())
+  updatedAt               DateTime           @updatedAt
+  quoteItems              QuoteItem[]
+  deliveryNoteItems       DeliveryNoteItem[]
+  facturaFiscalItems      FacturaFiscalItem[]
 
   @@unique([categoryId, normalizedDescription])
   @@index([normalizedDescription])
@@ -105,13 +107,15 @@ model Client {
   name          String   @db.VarChar(150)
   rif           String   @db.VarChar(20)
   normalizedRif String   @unique @db.VarChar(20)
-  address       String?  @db.VarChar(300)
-  phone         String?  @db.VarChar(20)
-  isActive      Boolean  @default(true)
-  createdById   String?
-  createdBy     User?          @relation(fields: [createdById], references: [id], onDelete: SetNull)
-  quotes        Quote[]
-  deliveryNotes DeliveryNote[]
+  address         String?  @db.VarChar(300)
+  domicilioFiscal String?  @db.VarChar(300)
+  phone           String?  @db.VarChar(20)
+  isActive        Boolean  @default(true)
+  createdById     String?
+  createdBy       User?           @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  quotes          Quote[]
+  deliveryNotes   DeliveryNote[]
+  facturasFiscales FacturaFiscal[]
   createdAt     DateTime       @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -246,6 +250,7 @@ model DeliveryNote {
   updatedAt             DateTime           @updatedAt
   items                 DeliveryNoteItem[]
   payments              Payment[]
+  facturasFiscales      FacturaFiscal[]
 
   @@index([issuedAt, sequenceNumber])
   @@index([status, pendingRefBalance, dueDate])
@@ -371,4 +376,176 @@ model LoginRateLimit {
   resetAt DateTime
 
   @@index([resetAt])
+}
+
+// --- MÓDULO INDEPENDIENTE DE FACTURACIÓN FISCAL (VENEZUELA - SENIAT) ---
+
+enum TipoImpuestoFiscal {
+  GRAVADO_16
+  REDUCIDO_8
+  EXENTO
+}
+
+enum TipoContribuyenteFiscal {
+  ORDINARIO
+  ESPECIAL
+}
+
+enum ModoPrecioCatalogoFiscal {
+  MAS_IVA
+  IVA_INCLUIDO
+}
+
+enum ModoEmisionFiscal {
+  FORMA_LIBRE_FISICA
+  DIGITAL_API
+}
+
+enum FormatoPapelFiscal {
+  CARTA
+  MEDIA_CARTA
+  PERSONALIZADO
+}
+
+enum TipoDocumentoFiscal {
+  FACTURA
+  NOTA_CREDITO
+  NOTA_DEBITO
+}
+
+enum EstadoDocumentoFiscal {
+  EMITIDA
+  ANULADA
+}
+
+enum CondicionPagoFiscal {
+  CONTADO
+  CREDITO
+}
+
+enum AccionAuditoriaFiscal {
+  EMISION
+  ANULACION
+  IMPRESION_ORIGINAL
+  IMPRESION_COPIA
+  NOTA_CREDITO
+  NOTA_DEBITO
+  CAMBIO_CONFIG
+}
+
+model ConfiguracionFiscal {
+  id                       String                   @id @default("default") @db.VarChar(30)
+  razonSocial              String                   @db.VarChar(180)
+  rif                      String                   @db.VarChar(20)
+  domicilioFiscal          String                   @db.VarChar(350)
+  telefono                 String                   @db.VarChar(40)
+  tipoContribuyente        TipoContribuyenteFiscal  @default(ORDINARIO)
+  modoPrecioCatalogo       ModoPrecioCatalogoFiscal @default(IVA_INCLUIDO)
+  serieFactura             String                   @default("") @db.VarChar(20)
+  proximoNumeroFactura     Int                      @default(1)
+  digitosCorrelativo       Int                      @default(5)
+  proximoNumeroNotaCredito Int                      @default(1)
+  proximoNumeroNotaDebito  Int                      @default(1)
+  prefijoControl           String                   @default("00-") @db.VarChar(20)
+  proximoNumeroControl     Int                      @default(1)
+  digitosControl           Int                      @default(5)
+  modoEmisionActivo        ModoEmisionFiscal        @default(FORMA_LIBRE_FISICA)
+  formatoPapel             FormatoPapelFiscal       @default(CARTA)
+  anchoHojaMm              Decimal                  @default(215.9) @db.Decimal(6, 1)
+  altoHojaMm               Decimal                  @default(279.4) @db.Decimal(6, 1)
+  margenSuperiorMm         Decimal                  @default(42.0) @db.Decimal(6, 1)
+  margenInferiorMm         Decimal                  @default(25.0) @db.Decimal(6, 1)
+  margenIzquierdoMm        Decimal                  @default(12.0) @db.Decimal(6, 1)
+  margenDerechoMm          Decimal                  @default(12.0) @db.Decimal(6, 1)
+  tamanoFuentePt           Decimal                  @default(9.5) @db.Decimal(4, 1)
+  createdAt                DateTime                 @default(now())
+  updatedAt                DateTime                 @updatedAt
+}
+
+model FacturaFiscal {
+  id                     String                 @id @default(cuid())
+  tipoDocumento          TipoDocumentoFiscal
+  numeroDocumento        String                 @db.VarChar(40)
+  numeroControl          String                 @unique @db.VarChar(40)
+  estado                 EstadoDocumentoFiscal  @default(EMITIDA)
+  fechaEmision           DateTime               @default(now())
+  condicionPago          CondicionPagoFiscal
+  fechaVencimiento       DateTime?
+  tasaBcv                Decimal                @db.Decimal(18, 4)
+  fechaTasaBcv           DateTime
+  modoEmision            ModoEmisionFiscal      @default(FORMA_LIBRE_FISICA)
+  clienteId              String?
+  cliente                Client?                @relation(fields: [clienteId], references: [id], onDelete: SetNull)
+  notaEntregaId          String?
+  notaEntrega            DeliveryNote?          @relation(fields: [notaEntregaId], references: [id], onDelete: SetNull)
+  facturaAfectadaId      String?
+  facturaAfectada        FacturaFiscal?         @relation("FacturaAfectadaRel", fields: [facturaAfectadaId], references: [id], onDelete: Restrict)
+  documentosDerivados    FacturaFiscal[]        @relation("FacturaAfectadaRel")
+  emisorRazonSocial      String                 @db.VarChar(180)
+  emisorRif              String                 @db.VarChar(20)
+  emisorDomicilioFiscal  String                 @db.VarChar(350)
+  emisorTelefono         String                 @db.VarChar(40)
+  clienteNombre          String                 @db.VarChar(180)
+  clienteRif             String                 @db.VarChar(20)
+  clienteDomicilioFiscal String                 @db.VarChar(350)
+  clienteTelefono        String                 @db.VarChar(40)
+  subtotalExentoBs       Decimal                @default(0.00) @db.Decimal(18, 2)
+  baseImponible16Bs      Decimal                @default(0.00) @db.Decimal(18, 2)
+  iva16Bs                Decimal                @default(0.00) @db.Decimal(18, 2)
+  baseImponible8Bs       Decimal                @default(0.00) @db.Decimal(18, 2)
+  iva8Bs                 Decimal                @default(0.00) @db.Decimal(18, 2)
+  baseIgtfBs             Decimal                @default(0.00) @db.Decimal(18, 2)
+  igtf3Bs                Decimal                @default(0.00) @db.Decimal(18, 2)
+  totalAntesIgtfBs       Decimal                @default(0.00) @db.Decimal(18, 2)
+  totalBs                Decimal                @db.Decimal(18, 2)
+  totalRefUsdBcv         Decimal                @db.Decimal(18, 2)
+  observaciones          String?                @db.VarChar(500)
+  motivoAnulacion        String?                @db.VarChar(500)
+  anuladaEn              DateTime?
+  anuladaPorId           String?                @db.VarChar(80)
+  anuladaPorNombre       String?                @db.VarChar(120)
+  creadoPorId            String                 @db.VarChar(80)
+  creadoPorNombre        String                 @db.VarChar(120)
+  createdAt              DateTime               @default(now())
+  items                  FacturaFiscalItem[]
+  auditorias             AuditoriaFiscal[]
+
+  @@unique([tipoDocumento, numeroDocumento])
+  @@index([fechaEmision, numeroDocumento])
+  @@index([tipoDocumento, estado, fechaEmision])
+  @@index([clienteId, fechaEmision])
+  @@index([notaEntregaId, estado])
+  @@index([facturaAfectadaId])
+}
+
+model FacturaFiscalItem {
+  id                   String             @id @default(cuid())
+  facturaId            String
+  factura              FacturaFiscal      @relation(fields: [facturaId], references: [id], onDelete: Restrict)
+  orden                Int
+  productoId           String?
+  producto             Product?           @relation(fields: [productoId], references: [id], onDelete: SetNull)
+  codigo               String?            @db.VarChar(50)
+  descripcion          String             @db.VarChar(300)
+  cantidad             Decimal            @db.Decimal(14, 3)
+  tipoImpuesto         TipoImpuestoFiscal @default(GRAVADO_16)
+  alicuotaIva          Decimal            @db.Decimal(5, 2)
+  precioUnitarioBaseBs Decimal            @db.Decimal(18, 2)
+  subtotalBaseBs       Decimal            @db.Decimal(18, 2)
+
+  @@index([facturaId, orden])
+  @@index([productoId])
+}
+
+model AuditoriaFiscal {
+  id            String                @id @default(cuid())
+  facturaId     String?
+  factura       FacturaFiscal?        @relation(fields: [facturaId], references: [id], onDelete: Restrict)
+  accion        AccionAuditoriaFiscal
+  usuarioNombre String                @db.VarChar(120)
+  detalleJson   Json?
+  createdAt     DateTime              @default(now())
+
+  @@index([facturaId, createdAt])
+  @@index([accion, createdAt])
 }
